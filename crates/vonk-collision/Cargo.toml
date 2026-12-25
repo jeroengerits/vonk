@@ -1,0 +1,70 @@
+[package]
+name = "vonk-collision"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+description = "Convex collision detection, contact manifolds and linear casts for vonk"
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+vonk-math.workspace = true
+vonk-geometry.workspace = true
+
+[dev-dependencies]
+vonk-spatial.workspace = true
+criterion.workspace = true
+
+[[test]]
+name = "query"
+path = "src/query.test.rs"
+
+[[test]]
+name = "sat"
+path = "src/sat.test.rs"
+
+[[test]]
+name = "minkowski"
+path = "src/minkowski.test.rs"
+
+[[test]]
+name = "gjk"
+path = "src/gjk.test.rs"
+
+[[test]]
+name = "epa"
+path = "src/epa.test.rs"
+
+[[test]]
+name = "clipping"
+path = "src/clipping.test.rs"
+
+[[test]]
+name = "manifold"
+path = "src/manifold.test.rs"
+
+[[test]]
+name = "advancement"
+path = "src/advancement.test.rs"
+
+[[test]]
+name = "toi"
+path = "src/toi.test.rs"
+
+[[test]]
+name = "lib"
+path = "src/lib.test.rs"
+
+[[bench]]
+name = "vonk-collision"
+harness = false
+
+[[test]]
+name = "math64"
+path = "src/math64.test.rs"
+
+[[test]]
+name = "shapes"
+path = "src/shapes.test.rs"

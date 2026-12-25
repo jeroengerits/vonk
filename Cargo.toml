@@ -1,5 +1,6 @@
 [workspace]
 members = [
+    "crates/vonk-collision",
     "crates/vonk-core",
     "crates/vonk-geometry",
     "crates/vonk-math",

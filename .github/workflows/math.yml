@@ -1,0 +1,49 @@
+name: vonk-math
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  merge_group:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.101.0 --profile minimal --no-self-update
+      - run: cargo +1.101.0 test --locked -p vonk-math
+      - run: cargo +1.101.0 test --locked --release -p vonk-math
+
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      RUSTUP_TOOLCHAIN: stable
+      RUSTDOCFLAGS: -D warnings -D missing_docs
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --component clippy,rustfmt,llvm-tools-preview --no-self-update
+      - run: bash .github/check-test-targets.sh
+      - run: cargo fmt -p vonk-math --check
+      - run: cargo clippy --locked -p vonk-math --all-targets -- -D warnings
+      - run: cargo doc --locked -p vonk-math --no-deps
+      - uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87
+        with:
+          tool: cargo-llvm-cov
+          fallback: none
+      - run: cargo llvm-cov --locked -p vonk-math --lib --tests --ignore-filename-regex '\.test\.rs$' --fail-under-lines 95

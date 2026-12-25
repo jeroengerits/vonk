@@ -1,0 +1,6 @@
+[alias]
+xtest = "test --locked --workspace --lib --bins --tests"
+xdoctest = "test --locked --workspace --doc"
+xdocs = "doc --locked --workspace --no-deps"
+xcheck = "check --locked --workspace --all-targets"
+xlint = "clippy --locked --workspace --all-targets -- -D warnings"

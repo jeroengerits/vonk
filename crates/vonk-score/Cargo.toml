@@ -1,0 +1,21 @@
+[package]
+name = "vonk-score"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "Persistent personal records and ranking"
+
+[lints]
+workspace = true
+
+[dependencies]
+vonk-storage.workspace = true
+vonk-serialization.workspace = true
+
+[dev-dependencies]
+tempfile = "3"
+
+[[test]]
+name = "lib"
+path = "src/lib.test.rs"

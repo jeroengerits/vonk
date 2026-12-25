@@ -1,0 +1,33 @@
+[package]
+name = "starbounder"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "Pilot an inertial spacecraft through seeded asteroid fields"
+publish = false
+
+[lints]
+workspace = true
+
+[features]
+default = ["desktop"]
+desktop = ["vonk-core/desktop"]
+debug-tools = ["vonk-core/debug-tools"]
+sprites = []
+ecs = ["vonk-core/ecs"]
+
+[dependencies]
+vonk-core.workspace = true
+vonk-collision.workspace = true
+vonk-geometry.workspace = true
+vonk-math.workspace = true
+
+[[test]]
+name = "flight"
+path = "src/flight.test.rs"
+
+[[test]]
+name = "main"
+path = "src/main.test.rs"
+required-features = ["desktop"]

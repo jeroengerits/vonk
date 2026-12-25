@@ -1,0 +1,33 @@
+[package]
+name = "vonk-render"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "Software RGB canvas for 2D games"
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+vonk-animation.workspace = true
+
+[[test]]
+name = "texture"
+path = "src/texture.test.rs"
+[[test]]
+name = "sprite"
+path = "src/sprite.test.rs"
+[[test]]
+name = "atlas"
+path = "src/atlas.test.rs"
+[[test]]
+name = "camera"
+path = "src/camera.test.rs"
+[[test]]
+name = "scene"
+path = "src/scene.test.rs"
+
+[[test]]
+name = "lib"
+path = "src/lib.test.rs"

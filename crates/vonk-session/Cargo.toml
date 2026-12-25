@@ -1,0 +1,20 @@
+[package]
+name = "vonk-session"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "Seeded simulation recording and playback"
+
+[lints]
+workspace = true
+
+[dependencies]
+vonk-event.workspace = true
+
+[dev-dependencies]
+tempfile = "3"
+
+[[test]]
+name = "lib"
+path = "src/lib.test.rs"

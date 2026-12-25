@@ -1,6 +1,6 @@
 [package]
 name = "vonk-math"
-version = "0.1.0"
+version.workspace = true
 edition.workspace = true
 repository.workspace = true
 description = "Vectors, matrices, transformations and linear algebra for vonk"

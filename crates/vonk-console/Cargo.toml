@@ -1,0 +1,22 @@
+[package]
+name = "vonk-console"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "Create and iterate on desktop Vonk games from the terminal"
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+tempfile = "3"
+
+[[bin]]
+name = "vonk"
+path = "src/main.rs"
+
+[[test]]
+name = "main"
+path = "src/main.test.rs"

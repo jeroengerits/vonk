@@ -6,9 +6,14 @@ registered=$(cargo metadata --locked --format-version 1 --no-deps |
         "\($manifest) \(.name) \(.src_path)"' | sort)
 
 expected_targets() {
-    for source in "$PWD"/crates/*/src/*.rs; do
+    for test_file in "$PWD"/crates/vonk-event/tests/*.rs; do
+        [[ -f "$test_file" ]] || continue
+        name=${test_file##*/}
+        echo "$PWD/crates/vonk-event/Cargo.toml ${name%.rs} $test_file"
+    done
+    for source in "$PWD"/crates/*/src/*.rs "$PWD"/games/*/src/*.rs; do
         case "$source" in
-            */vonk-core/src/lib.rs|*/vonk-sandbox/src/main.rs|*.test.rs) continue ;;
+            */vonk-sandbox/src/main.rs|*.test.rs) continue ;;
         esac
         package=${source%/src/*}
         module=${source##*/}
@@ -23,7 +28,7 @@ expected_targets() {
 
 expected=$(expected_targets | sort)
 
-for test_file in "$PWD"/crates/*/src/*.test.rs; do
+for test_file in "$PWD"/crates/*/src/*.test.rs "$PWD"/games/*/src/*.test.rs; do
     if [[ ! -f "${test_file%.test.rs}.rs" ]]; then
         echo "Test without source module: $test_file" >&2
         exit 1

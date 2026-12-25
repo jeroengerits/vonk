@@ -1,0 +1,14 @@
+[package]
+name = "vonk-ui"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "Keyboard and pointer navigation for menus"
+
+[lints]
+workspace = true
+
+[[test]]
+name = "lib"
+path = "src/lib.test.rs"

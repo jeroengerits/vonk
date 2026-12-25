@@ -1,0 +1,57 @@
+[package]
+name = "vonk-geometry"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+description = "Shapes, geometric queries and algorithms for vonk"
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+vonk-math.workspace = true
+
+[[test]]
+name = "lib"
+path = "src/lib.test.rs"
+
+[[test]]
+name = "paths"
+path = "src/paths.test.rs"
+
+[[test]]
+name = "faces"
+path = "src/faces.test.rs"
+
+[[test]]
+name = "bounds"
+path = "src/bounds.test.rs"
+
+[[test]]
+name = "solids"
+path = "src/solids.test.rs"
+
+[[test]]
+name = "polygons"
+path = "src/polygons.test.rs"
+
+[[test]]
+name = "traits"
+path = "src/traits.test.rs"
+
+[[test]]
+name = "traversal"
+path = "src/traversal.test.rs"
+
+[[test]]
+name = "contours"
+path = "src/contours.test.rs"
+
+[[test]]
+name = "subdivisions"
+path = "src/subdivisions.test.rs"
+
+[[test]]
+name = "algorithms"
+path = "src/algorithms.test.rs"

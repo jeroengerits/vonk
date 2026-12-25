@@ -1,0 +1,55 @@
+[package]
+name = "vonk-core"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+description = "Core library for the vonk game engine"
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+gpu = ["desktop","vonk-runtime/gpu","vonk-window/gpu"]
+ecs = ["dep:vonk-ecs"]
+debug-tools = ["dep:vonk-debug"]
+desktop = ["vonk-window/desktop", "vonk-runtime/desktop"]
+
+[dependencies]
+vonk-ecs = { workspace = true, optional = true }
+vonk-debug = { workspace = true, optional = true }
+vonk-animation.workspace = true
+vonk-board.workspace = true
+vonk-particle.workspace = true
+vonk-pathfinding.workspace = true
+vonk-runtime.workspace = true
+vonk-score.workspace = true
+vonk-session.workspace = true
+vonk-storage.workspace = true
+vonk-app.workspace = true
+vonk-asset.workspace = true
+vonk-audio.workspace = true
+vonk-input.workspace = true
+vonk-random.workspace = true
+vonk-render.workspace = true
+vonk-state.workspace = true
+vonk-text.workspace = true
+vonk-ui.workspace = true
+vonk-window.workspace = true
+vonk-config.workspace = true
+vonk-event.workspace = true
+vonk-id.workspace = true
+vonk-serialization.workspace = true
+vonk-time.workspace = true
+
+[dev-dependencies]
+vonk-collection.workspace = true
+vonk-collision.workspace = true
+vonk-geometry.workspace = true
+vonk-math.workspace = true
+vonk-spatial.workspace = true
+vonk-string.workspace = true
+
+[[test]]
+name = "lib"
+path = "src/lib.test.rs"

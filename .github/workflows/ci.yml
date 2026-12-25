@@ -1,0 +1,177 @@
+name: CI
+
+on:
+  pull_request:
+  merge_group:
+  push:
+    branches: [main, dev]
+  schedule:
+    - cron: '17 4 * * 2'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: '0'
+  RUST_BACKTRACE: short
+
+jobs:
+  event-memory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --no-self-update
+      - run: cargo +stable test --locked -p vonk-event --no-default-features
+
+  event-sqlite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --no-self-update
+      - run: cargo +stable test --locked -p vonk-event --features sqlite
+
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      packages: ${{ steps.scope.outputs.packages }}
+      matrix: ${{ steps.scope.outputs.matrix }}
+      release: ${{ steps.scope.outputs.release }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - id: scope
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          packages=$(bash .github/ci/scope.sh "$BASE")
+          echo "packages=$packages" >> "$GITHUB_OUTPUT"
+          echo "Packages: $packages" >> "$GITHUB_STEP_SUMMARY"
+          bash .github/ci/matrix.sh "$packages" >> "$GITHUB_OUTPUT"
+
+  test:
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    name: ${{ matrix.os }} / ${{ matrix.rust }} / ${{ matrix.features }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Install desktop dependencies
+        if: runner.os == 'macOS' && matrix.features != 'release'
+        run: brew install sdl2 pkgconf
+      - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --no-self-update
+        env:
+          RUSTUP_TOOLCHAIN: ${{ matrix.rust }}
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        env:
+          RUSTUP_TOOLCHAIN: ${{ matrix.rust }}
+        with:
+          save-if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+          key: ${{ matrix.features }}
+      - name: Build, test, run doctests and examples
+        if: matrix.features != 'release'
+        env:
+          PACKAGES: ${{ needs.plan.outputs.packages }}
+          RUSTUP_TOOLCHAIN: ${{ matrix.rust }}
+          MODE: ${{ matrix.features }}
+        run: bash .github/ci/rust.sh "$MODE"
+      - name: Test optimized crates and doctests
+        if: needs.plan.outputs.release != '' && matrix.features != 'minimal' && matrix.rust == 'stable'
+        env:
+          RELEASE: ${{ needs.plan.outputs.release }}
+        run: |
+          read -ra packages <<< "$RELEASE"
+          cargo +stable test --locked --release "${packages[@]/#/-p}"
+      - name: Release build
+        if: matrix.os == 'ubuntu-latest' && matrix.features == 'all' && github.event_name != 'pull_request'
+        run: cargo +stable build --release --locked --workspace --all-features
+
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Validate workflows and scripts
+        run: |
+          curl -fsSL --retry 3 https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz -o "$RUNNER_TEMP/actionlint.tgz"
+          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  $RUNNER_TEMP/actionlint.tgz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/actionlint.tgz" -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint"
+          shellcheck .github/ci/*.sh .github/check-test-targets.sh
+          bash .github/ci/self-test.sh
+      - run: rustup toolchain install stable --profile minimal --component clippy,rustfmt --no-self-update
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+      - run: bash .github/ci/quality.sh
+        env:
+          RUSTUP_TOOLCHAIN: stable
+
+  coverage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --component llvm-tools-preview --no-self-update
+      - uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
+        with:
+          tool: cargo-llvm-cov
+          fallback: none
+      - name: Require 95% line coverage
+        run: bash .github/ci/coverage.sh
+        env:
+          RUSTUP_TOOLCHAIN: stable
+          CARGO_TERM_COLOR: never
+      - if: always()
+        run: |
+          if [[ -f target/coverage/summary.txt ]]; then
+            awk '/^TOTAL/{print "Line coverage: " $10 " (" $9 " missed of " $8 "). Target: 100%."}' target/coverage/summary.txt >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: coverage-${{ github.run_attempt }}
+          path: target/coverage/
+          retention-days: 7
+          if-no-files-found: error
+
+  policy:
+    uses: ./.github/workflows/policy.yml
+
+  required:
+    if: always()
+    needs: [plan, test, quality, coverage, policy]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "- \(.key): \(.value.result)"' <<< "$RESULTS" >> "$GITHUB_STEP_SUMMARY"
+          jq -e 'all(.[]; .result == "success")' <<< "$RESULTS"

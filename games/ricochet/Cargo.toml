@@ -1,0 +1,34 @@
+[package]
+name = "ricochet"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "A brick breaker with moving bumpers and falling power-ups"
+publish = false
+
+[lints]
+workspace = true
+
+[features]
+default = ["desktop"]
+desktop = ["vonk-core/desktop"]
+debug-tools = ["vonk-core/debug-tools"]
+sprites = []
+ecs = ["vonk-core/ecs"]
+
+[dependencies]
+vonk-checksum.workspace = true
+vonk-core.workspace = true
+vonk-collision.workspace = true
+vonk-geometry.workspace = true
+vonk-math.workspace = true
+
+[[test]]
+name = "game"
+path = "src/game.test.rs"
+
+[[test]]
+name = "main"
+path = "src/main.test.rs"
+required-features = ["desktop"]

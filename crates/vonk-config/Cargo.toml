@@ -1,0 +1,22 @@
+[package]
+name = "vonk-config"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "Validated typed settings and explicit environment overrides"
+
+[lints]
+workspace = true
+
+[[test]]
+name = "lib"
+path = "src/lib.test.rs"
+
+[[test]]
+name = "settings"
+path = "src/settings.test.rs"
+
+[[test]]
+name = "environment"
+path = "src/environment.test.rs"

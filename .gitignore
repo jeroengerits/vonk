@@ -1,5 +1,6 @@
 # Rust build output
 target/
+/generated/
 *.rs.bk
 
 # Local Cargo state (keep .cargo/config.toml)
@@ -14,7 +15,9 @@ target/
 .cargo/credentials.toml
 
 # AI assistants and local instructions
+/PLANS/
 AGENTS.md
+!/AGENTS.md
 AGENTS.local.md
 CLAUDE.md
 CLAUDE.local.md
@@ -26,6 +29,13 @@ GEMINI.md
 .cursorrules
 .gemini/
 .opencode/
+!/.opencode/
+/.opencode/*
+!/.opencode/skills/
+/.opencode/skills/*
+!/.opencode/skills/vonk-*/
+/.opencode/skills/vonk-*/*
+!/.opencode/skills/vonk-*/SKILL.md
 opencode.json
 opencode.jsonc
 .aider*
@@ -35,6 +45,9 @@ opencode.jsonc
 /.github/instructions/
 /.github/agents/
 /.github/prompts/
+
+# Inactive local workflow drafts
+/.github/ci/*.yml.disabled
 
 # Local environment settings
 .env
@@ -48,7 +61,6 @@ opencode.jsonc
 *.profdata
 *.profraw.gz
 *.dSYM/
-/criterion/
 /coverage/
 /lcov.info
 /flamegraph.svg

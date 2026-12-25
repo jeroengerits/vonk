@@ -1,0 +1,22 @@
+[package]
+name = "vonk-runtime"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "Desktop and headless frame execution"
+
+[lints]
+workspace = true
+
+[dependencies]
+vonk-render = {workspace=true,optional=true}
+vonk-window.workspace = true
+
+[features]
+gpu = ["desktop","vonk-window/gpu","dep:vonk-render"]
+desktop = ["vonk-window/desktop"]
+
+[[test]]
+name = "lib"
+path = "src/lib.test.rs"

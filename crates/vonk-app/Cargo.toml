@@ -1,0 +1,17 @@
+[package]
+name = "vonk-app"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "Fixed-step application lifecycle and frame decisions"
+
+[lints]
+workspace = true
+
+[dependencies]
+vonk-time.workspace = true
+
+[[test]]
+name = "lib"
+path = "src/lib.test.rs"

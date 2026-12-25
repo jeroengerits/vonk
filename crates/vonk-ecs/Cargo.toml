@@ -1,0 +1,41 @@
+[package]
+name = "vonk-ecs"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "Deterministic component storage and phased game systems"
+
+[lints]
+workspace = true
+
+[dependencies]
+vonk-id.workspace = true
+
+[dev-dependencies]
+vonk-event.workspace = true
+vonk-random.workspace = true
+vonk-session.workspace = true
+vonk-debug.workspace = true
+
+[[test]]
+name = "lib"
+path = "src/lib.test.rs"
+[[test]]
+name = "world"
+path = "src/world.test.rs"
+[[test]]
+name = "entity"
+path = "src/entity.test.rs"
+[[test]]
+name = "storage"
+path = "src/storage.test.rs"
+[[test]]
+name = "query"
+path = "src/query.test.rs"
+[[test]]
+name = "schedule"
+path = "src/schedule.test.rs"
+[[test]]
+name = "commands"
+path = "src/commands.test.rs"

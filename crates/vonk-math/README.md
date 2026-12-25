@@ -3,6 +3,9 @@
 Coordinates, interpolation, transformations and fixed-size linear algebra
 in safe Rust with no runtime dependencies. Import `vonk_math::prelude::*` for
 common scene types and `ApproxEq`. All public items are available at the root.
+See [vonk-geometry](../vonk-geometry/README.md) for shapes and query traits,
+[vonk-spatial](../vonk-spatial/README.md) for indexes and the
+[import guide](../../README.md#imports) for a complete ray query.
 
 ## From two points to a direction
 

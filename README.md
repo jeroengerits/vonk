@@ -30,6 +30,9 @@ that a simulation produces the same results after saving and restoring its state
 
 ## Games
 
+To generate a new desktop game and iterate on it with `vonk create`, see
+[Vonk Console](crates/vonk-console/README.md).
+
 On macOS, install SDL2 and pkg-config with `brew install sdl2 pkgconf`.
 Other desktop builds use bundled SDL2 and require CMake and a C toolchain.
 Select a game for controls and setup details.

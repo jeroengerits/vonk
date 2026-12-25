@@ -16,6 +16,7 @@ members = [
     "crates/vonk-collection",
     "crates/vonk-collision",
     "crates/vonk-config",
+    "crates/vonk-console",
     "crates/vonk-core",
     "crates/vonk-ecs",
     "crates/vonk-debug",

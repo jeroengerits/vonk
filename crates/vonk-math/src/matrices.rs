@@ -256,8 +256,8 @@ impl Expansion {
 
     /// Tests whether cancellation leaves a determinant within its rounding-error bound.
     fn is_negligible(self) -> bool {
-        // A 4×4 expansion has at most eight rounding steps along any
-        // product's path to the sum (the first f32 × f32 product is exact).
+        // Eight epsilons conservatively bound rounding along each product's
+        // path to the sum. The first f32 × f32 product is exact in f64.
         self.value.abs() <= 8.0 * f64::EPSILON * self.magnitude
     }
 }
@@ -469,8 +469,8 @@ mod matrix3 {
     }
     impl Matrix3 {
         /// Creates a matrix from three rows.
-        pub const fn new(x: VectorN<f32, 3>, y: VectorN<f32, 3>, z: VectorN<f32, 3>) -> Self {
-            Self { rows: [x, y, z] }
+        pub const fn new(x: VectorN<f32, 3>, y: VectorN<f32, 3>, w: VectorN<f32, 3>) -> Self {
+            Self { rows: [x, y, w] }
         }
 
         /// Creates a planar rotation from a typed angle.

@@ -174,5 +174,5 @@ conversion to an affine map followed by repeated applications. Measure
 conversion separately to see how much work can be shared across points.
 
 ```sh
-cargo bench --locked -p vonk-math --bench vonk-math -- '^(Transform[23]/to_affine|(Transform|Affine)[23]/transform_point[23])$'
+cargo bench --locked -p vonk-math --bench vonk-math -- '^(Transform2/to_affine|(Transform|Affine)2/transform_point2)$'
 ```

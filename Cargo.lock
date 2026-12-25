@@ -729,6 +729,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "vonk-console"
+version = "0.0.1"
+dependencies = [
+ "tempfile",
+]
+
+[[package]]
 name = "vonk-core"
 version = "0.0.1"
 dependencies = [

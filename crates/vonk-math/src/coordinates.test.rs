@@ -65,6 +65,14 @@ fn homogeneous_weights_distinguish_positions_from_directions() {
     );
 }
 
+#[test]
+fn projective_transform_preserves_weight_until_division() {
+    let m = Matrix3::from_array([[1., 0., 3.], [0., 1., 0.], [1., 0., 1.]]);
+    let result = m * Homogeneous2::from_point(Point2::new(1., 6.));
+    assert_eq!(result.to_vector().to_array(), [4., 6., 2.]);
+    assert_eq!(result.try_point(), Some(Point2::new(2., 3.)));
+}
+
 /// Separates valid negative exterior weights from undefined weights on a degenerate triangle.
 #[test]
 fn exterior_weights_and_degenerate_triangles() {

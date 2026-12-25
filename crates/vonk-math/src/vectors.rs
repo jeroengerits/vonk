@@ -218,7 +218,6 @@ macro_rules! impl_vector_components {
     };
 }
 
-/// Defines geometric operations shared across dimensions.
 macro_rules! impl_vector_math {
     ($vector:ident, $($component:ident),+) => {
         impl $vector {

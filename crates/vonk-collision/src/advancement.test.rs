@@ -16,7 +16,6 @@ fn insufficient_separation_after_refinement_reports_stalled() {
             absolute,
             time_tolerance: 0.1,
             max_iterations: 32,
-            ..Query::default()
         };
         let a = Obb2::try_new(
             Point2::ORIGIN,

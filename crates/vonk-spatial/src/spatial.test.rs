@@ -43,6 +43,34 @@ fn compare_query<B>(index: &dyn AabbQuery<B>, bounds: B, expected: &[u64]) {
     compare(index.query_aabb(bounds), expected);
 }
 
+#[test]
+fn flat_bounds_cross_split_planes_without_stale_or_duplicate_candidates() -> Result<(), SpatialError>
+{
+    let rect = |x, y, u, v| Aabb2::try_new(Point2::new(x, y), Point2::new(u, v)).unwrap();
+    let root = rect(-8., -8., 8., 8.);
+    let mut region = QuadTree::try_new(root, 1, 6)?;
+    let mut hash = SpatialHash::<2>::try_new(Point2::ORIGIN, 1.)?;
+    let mut dynamic = DynamicAabbTree::<2>::try_new(1.)?;
+    let mut tree = RTree::<2>::new();
+    let indexes: [&mut dyn MutableSpatialIndex<Aabb2>; 4] =
+        [&mut region, &mut hash, &mut dynamic, &mut tree];
+    let origin = rect(0., 0., 0., 0.);
+    let edge = rect(-8., -0., 8., 0.);
+    for index in indexes {
+        index.insert(u64::MAX, edge)?;
+        index.insert(0, rect(0., -8., 0., 8.))?;
+        index.insert(7, rect(-2., -2., 0., 0.))?;
+        compare(index.query_aabb(origin), &[0, 7, u64::MAX]);
+        index.update(7, rect(f32::from_bits(1), 0., 2., 2.))?;
+        compare(index.query_aabb(origin), &[0, u64::MAX]);
+        assert_eq!(index.remove(u64::MAX)?, edge);
+        index.insert(u64::MAX, rect(8., 8., 8., 8.))?;
+        compare(index.query_aabb(edge), &[0, 7]);
+        compare(index.query_aabb(root), &[0, 7, u64::MAX]);
+    }
+    Ok(())
+}
+
 /// Exercises failed mutations through the shared mutable-index contract.
 fn check_rejections<B: Copy + PartialEq + std::fmt::Debug>(
     index: &mut dyn MutableSpatialIndex<B>,

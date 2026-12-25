@@ -23,9 +23,9 @@ fn analytic(a: &dyn Shape<2>, b: &dyn Shape<2>, v: V) -> Option<Option<f64>> {
 }
 
 /// Places coincident witnesses on the shared patch of the translated boxes at contact.
-fn box_contact(a: Bounds, b: Bounds, da: V, db: V) -> Penetration<2> {
-    let [l, h] = a.limits().map(|x| x + da);
-    let [m, k] = b.limits().map(|x| x + db);
+fn box_contact(a: Bounds, b: Bounds, relative: V, db: V) -> Penetration<2> {
+    let [l, h] = a.limits().map(|x| x + relative);
+    let [m, k] = b.limits();
     let mut normal = V::ZERO;
     let mut depth = f64::INFINITY;
     let mut p = V::ZERO;
@@ -41,6 +41,7 @@ fn box_contact(a: Bounds, b: Bounds, da: V, db: V) -> Penetration<2> {
             }
         }
     }
+    let p = p + db;
     Penetration {
         a: p.array(),
         b: p.array(),
@@ -149,7 +150,7 @@ impl Query {
         } else {
             a.axis_box()
                 .zip(b.axis_box())
-                .map(|(x, y)| box_contact(x, y, da * time, db * time))
+                .map(|(x, y)| box_contact(x, y, v * time, db * time))
         };
         Ok(Some(TimeOfImpact { time, contact }))
     }

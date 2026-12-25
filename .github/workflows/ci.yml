@@ -48,6 +48,7 @@ jobs:
     outputs:
       packages: ${{ steps.scope.outputs.packages }}
       matrix: ${{ steps.scope.outputs.matrix }}
+      release: ${{ steps.scope.outputs.release }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -78,7 +79,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Install desktop dependencies
-        if: runner.os == 'macOS' && matrix.features != 'math-release'
+        if: runner.os == 'macOS' && matrix.features != 'release'
         run: brew install sdl2 pkgconf
       - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --no-self-update
         env:
@@ -90,15 +91,19 @@ jobs:
           save-if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
           key: ${{ matrix.features }}
       - name: Build, test, run doctests and examples
-        if: matrix.features != 'math-release'
+        if: matrix.features != 'release'
         env:
           PACKAGES: ${{ needs.plan.outputs.packages }}
           RUSTUP_TOOLCHAIN: ${{ matrix.rust }}
           MODE: ${{ matrix.features }}
         run: bash .github/ci/rust.sh "$MODE"
-      - name: Test optimized math and doctests
-        if: contains(fromJSON(needs.plan.outputs.packages), 'vonk-math') && matrix.features != 'minimal' && matrix.rust == 'stable'
-        run: cargo +stable test --locked --release -p vonk-math
+      - name: Test optimized crates and doctests
+        if: needs.plan.outputs.release != '' && matrix.features != 'minimal' && matrix.rust == 'stable'
+        env:
+          RELEASE: ${{ needs.plan.outputs.release }}
+        run: |
+          read -ra packages <<< "$RELEASE"
+          cargo +stable test --locked --release "${packages[@]/#/-p}"
       - name: Release build
         if: matrix.os == 'ubuntu-latest' && matrix.features == 'all' && github.event_name != 'pull_request'
         run: cargo +stable build --release --locked --workspace --all-features

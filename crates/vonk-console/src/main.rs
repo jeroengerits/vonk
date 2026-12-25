@@ -170,8 +170,13 @@ impl Drop for Game {
 
 fn generate(draft: &Path, request: &str, feedback: &str) -> io::Result<String> {
     let response = tempfile::NamedTempFile::new_in(draft)?;
-    let mut child = Command::new("codex")
-        .args(["exec", "--sandbox", "read-only", "-o"])
+    let mut command = Command::new("codex");
+    command.arg("exec");
+    if let Some(model) = env::var_os("VONK_MODEL").filter(|value| !value.is_empty()) {
+        command.arg("--model").arg(model);
+    }
+    let mut child = command
+        .args(["--sandbox", "read-only", "-o"])
         .arg(response.path())
         .arg("-")
         .stdin(Stdio::piped())
@@ -195,7 +200,9 @@ Include meaningful headless #[test] gameplay tests. No external assets, unsafe c
     drop(input);
     let status = child.wait()?;
     if !status.success() {
-        return Err(io::Error::other(format!("Codex failed: {status}")));
+        return Err(io::Error::other(format!(
+            "Codex failed: {status}. Check `codex login status` and set VONK_MODEL to a model available to your account."
+        )));
     }
     sent?;
     let output = fs::read_to_string(response.path())?;

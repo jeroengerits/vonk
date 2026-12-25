@@ -257,7 +257,7 @@ impl ValidatedQuery<'_> {
         }
         match (a.kind(), b.kind()) {
             (Kind::Poly(x), Kind::Poly(y)) => Ok(sat::test(&x, &y).is_some()),
-            (Kind::Ball(x, r), Kind::Ball(y, s)) => Ok((y - x).len() <= r + s),
+            (Kind::Ball(x), Kind::Ball(y)) => Ok(x.intersects(y)),
             _ => {
                 let pair = Pair::new(self, a, b)?;
                 Ok(gjk::solve(&pair)?.closest.v.len() <= pair.tolerance)
@@ -341,11 +341,18 @@ impl ValidatedQuery<'_> {
                 }
                 Ok(Some(p))
             }
-            (Kind::Ball(x, r), Kind::Ball(y, s)) => {
+            (Kind::Ball(first), Kind::Ball(second)) => {
+                if !first.intersects(second) {
+                    return Ok(None);
+                }
+                let x = V::from(first.center().to_array());
+                let y = V::from(second.center().to_array());
+                let r = f64::from(first.radius());
+                let s = f64::from(second.radius());
                 let delta = y - x;
-                let depth = r + s - delta.len();
+                let depth = (r + s - delta.len()).max(0.);
                 let n = delta.unit().unwrap_or(V::AXES[0]);
-                Ok((depth >= 0.).then(|| Penetration {
+                Ok(Some(Penetration {
                     depth,
                     normal: n.array(),
                     a: (x + n * r).array(),

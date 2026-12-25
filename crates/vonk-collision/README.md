@@ -38,6 +38,9 @@ operand. Smooth contacts use `[0, 0]`. These indices are local to the query.
 distance precision. `shape_cast` returns `ShapeHit` against a stationary target.
 `time_of_impact` takes two full displacements and returns `TimeOfImpact` in
 `[0, 1]`, including initial overlap at zero. Orientations stay fixed.
+For two axis-aligned boxes, the contact normal is computed from relative
+motion. A large shared translation can round away small differences in
+world-space witness coordinates while the normal remains well defined.
 Use `swept_bounds2` before broad-phase filtering.
 Pass each ordered `CollisionPair` and its cast result to `first_impact` so a
 failed candidate propagates. `earliest_hit` accepts already resolved hits.

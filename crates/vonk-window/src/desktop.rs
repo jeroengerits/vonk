@@ -412,6 +412,7 @@ fn map_key(code: Scancode) -> Option<Key> {
         Scancode::R => Key::R,
         Scancode::M => Key::M,
         Scancode::S => Key::S,
+        Scancode::W => Key::W,
         Scancode::L => Key::L,
         Scancode::P => Key::P,
         Scancode::Q => Key::Q,

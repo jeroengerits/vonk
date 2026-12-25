@@ -1,5 +1,27 @@
 use vonk_collection::CollectionExt;
 
+#[test]
+fn borrowed_rankings_match_stable_sort_at_every_cutoff() {
+    for mut pattern in 0..3_usize.pow(5) {
+        let items = [0, 1, 2, 3, 4].map(|id| {
+            let key = pattern % 3;
+            pattern /= 3;
+            (id, key)
+        });
+        for n in 0..=items.len() {
+            let input = &items[..n];
+            let mut ascending: Vec<_> = input.iter().collect();
+            let mut descending = ascending.clone();
+            ascending.sort_by_key(|item| item.1);
+            descending.sort_by_key(|item| std::cmp::Reverse(item.1));
+            for k in 0..=n + 1 {
+                assert_eq!(input.iter().bottom_by(k, |x| x.1), ascending[..k.min(n)]);
+                assert_eq!(input.iter().top_by(k, |x| x.1), descending[..k.min(n)]);
+            }
+        }
+    }
+}
+
 /// Tracks extrema and frequency ties as samples move above and below the initial value.
 #[test]
 fn extrema_and_modes_follow_changes_in_both_directions() {

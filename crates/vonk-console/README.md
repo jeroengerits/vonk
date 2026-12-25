@@ -11,6 +11,10 @@ vonk create "a falling-block puzzle where matching colors clear rows"
 
 Or skip installation with `cargo run --locked -p vonk-console -- create "a lunar lander"`.
 
+If Codex rejects your configured model, use `VONK_MODEL=<model-id> vonk create "a lunar lander"`
+with a model available to your account. This overrides the model for the session
+and its repair attempts without editing your Codex settings.
+
 Only approve a session you trust. Codex can read the checkout and send project
 context and prompts to its configured provider. Its read-only sandbox applies
 to generation only. Cargo builds, tests and games run with your permissions.

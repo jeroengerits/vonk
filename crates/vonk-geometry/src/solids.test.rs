@@ -50,6 +50,25 @@ use vonk_geometry::{
 };
 use vonk_math::{PI, Point2, UnitInterval, UnitVector2, Vector2};
 
+#[test]
+fn tangent_motion_starts_outside_even_when_the_length_rounds_to_the_radius() {
+    let disk = Circle::try_new(Point2::ORIGIN, 1.).unwrap();
+    let step = 2_f32.powi(-30);
+    for (p, motion) in [
+        (Point2::new(1., step), [0., -f64::from(step)]),
+        (Point2::new(step, -1.), [-f64::from(step), 0.]),
+    ] {
+        let point = Circle::try_new(p, 0.).unwrap();
+        assert_eq!(point.shape_cast_f64(&disk, motion), Some(1.));
+        assert_eq!(point.shape_cast_f64(&disk, [0.; 2]), None);
+        assert!(!disk.contains(p));
+        assert!(!disk.intersects(point));
+        assert_eq!(disk.distance(p), step * step / 2.);
+        assert_eq!(disk.signed_distance(p), disk.distance(p));
+        assert_eq!(disk.distance_to(&point), disk.distance(p));
+    }
+}
+
 /// Checks zero-radius and final-instant contacts that must survive an inclusive cast.
 #[test]
 fn sweep_preserves_exact_endpoint_and_zero_radius_hits() {

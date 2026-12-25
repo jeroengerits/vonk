@@ -9,7 +9,7 @@ impl Planar for [(); 2] {}
 
 pub enum Kind {
     Poly(Poly),
-    Ball(V, f64),
+    Ball(Circle),
     Smooth,
 }
 #[derive(Clone, Copy)]
@@ -130,7 +130,7 @@ impl Data for Circle {
     }
     /// Retains the exact center and radius for ball-specific narrow-phase queries.
     fn kind(&self) -> Kind {
-        Kind::Ball(V::from(self.center().to_array()), f64::from(self.radius()))
+        Kind::Ball(*self)
     }
     /// Supplies center and radius without allocating a support polytope.
     fn ball(&self) -> Option<(V, f64)> {

@@ -1,5 +1,6 @@
 # Rust build output
 target/
+/generated/
 *.rs.bk
 
 # Local Cargo state (keep .cargo/config.toml)
@@ -16,6 +17,7 @@ target/
 # AI assistants and local instructions
 /PLANS/
 AGENTS.md
+!/AGENTS.md
 AGENTS.local.md
 CLAUDE.md
 CLAUDE.local.md
@@ -27,6 +29,13 @@ GEMINI.md
 .cursorrules
 .gemini/
 .opencode/
+!/.opencode/
+/.opencode/*
+!/.opencode/skills/
+/.opencode/skills/*
+!/.opencode/skills/vonk-*/
+/.opencode/skills/vonk-*/*
+!/.opencode/skills/vonk-*/SKILL.md
 opencode.json
 opencode.jsonc
 .aider*

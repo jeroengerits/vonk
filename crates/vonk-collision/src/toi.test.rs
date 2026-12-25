@@ -1,5 +1,24 @@
 use vonk_collision::Query;
 
+#[test]
+fn common_translation_preserves_box_normal_and_finite_witnesses() {
+    use vonk_geometry::Aabb2;
+    use vonk_math::Point2;
+    let a = Aabb2::try_new(Point2::ORIGIN, Point2::new(2., 2.)).unwrap();
+    let b = Aabb2::try_new(Point2::new(0., 4.), Point2::new(2., 6.)).unwrap();
+    for drift in [0., 1e30, f64::MAX] {
+        let hit = Query::default()
+            .time_of_impact(&a, [drift, 2.], &b, [drift, 0.])
+            .unwrap()
+            .unwrap();
+        assert_eq!(hit.time, 1.);
+        let contact = hit.contact.unwrap();
+        assert_eq!(contact.normal, [0., 1.]);
+        assert_eq!(contact.a, [drift + 1., 4.]);
+        assert_eq!(contact.a, contact.b);
+    }
+}
+
 /// Checks the common face witness in world coordinates after both boxes move.
 #[test]
 fn moving_boxes_meet_at_the_center_of_the_shared_face() {

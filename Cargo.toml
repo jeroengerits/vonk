@@ -1,42 +1,60 @@
 [workspace]
 members = [
-    "crates/vonk-animation",
-    "crates/vonk-board",
-    "crates/vonk-particle",
-    "crates/vonk-pathfinding",
-    "crates/vonk-runtime",
-    "crates/vonk-score",
-    "crates/vonk-session",
-    "crates/vonk-storage",
-    "games/lantern",
-    "crates/vonk-app",
-    "crates/vonk-asset",
-    "crates/vonk-audio",
-    "crates/vonk-checksum",
+    # Keep these groups in sync with README.md#packages.
+    # Foundations
     "crates/vonk-collection",
-    "crates/vonk-collision",
-    "crates/vonk-config",
-    "crates/vonk-console",
-    "crates/vonk-core",
-    "crates/vonk-ecs",
-    "crates/vonk-debug",
-    "crates/vonk-event",
-    "crates/vonk-geometry",
     "crates/vonk-id",
-    "crates/vonk-input",
     "crates/vonk-math",
     "crates/vonk-random",
-    "crates/vonk-render",
-    "crates/vonk-sandbox",
-    "crates/vonk-serialization",
-    "crates/vonk-spatial",
-    "crates/vonk-state",
     "crates/vonk-string",
-    "crates/vonk-text",
     "crates/vonk-time",
+
+    # Geometry and collision
+    "crates/vonk-geometry",
+    "crates/vonk-spatial",
+    "crates/vonk-collision",
+
+    # Simulation
+    "crates/vonk-ecs",
+    "crates/vonk-event",
+    "crates/vonk-session",
+    "crates/vonk-state",
+
+    # Game rules
+    "crates/vonk-board",
+    "crates/vonk-pathfinding",
+    "crates/vonk-score",
+
+    # Data and persistence
+    "crates/vonk-asset",
+    "crates/vonk-checksum",
+    "crates/vonk-config",
+    "crates/vonk-serialization",
+    "crates/vonk-storage",
+
+    # Presentation
+    "crates/vonk-animation",
+    "crates/vonk-audio",
+    "crates/vonk-particle",
+    "crates/vonk-render",
+    "crates/vonk-text",
     "crates/vonk-ui",
+
+    # Application and platform
+    "crates/vonk-app",
+    "crates/vonk-input",
+    "crates/vonk-runtime",
     "crates/vonk-window",
+
+    # Engine and tools
+    "crates/vonk-core",
+    "crates/vonk-console",
+    "crates/vonk-debug",
+    "crates/vonk-sandbox",
+
+    # Games
     "games/emberfall",
+    "games/lantern",
     "games/ricochet",
     "games/starbounder",
 ]
@@ -44,44 +62,44 @@ resolver = "3"
 
 [workspace.package]
 repository = "https://github.com/jeroengerits/vonk"
-version = "0.0.1"
+version = "0.1.0"
 edition = "2024"
 rust-version = "1.101"
 
 [workspace.dependencies]
-vonk-animation = { path = "crates/vonk-animation", version = "0.0.1" }
-vonk-board = { path = "crates/vonk-board", version = "0.0.1" }
-vonk-particle = { path = "crates/vonk-particle", version = "0.0.1" }
-vonk-pathfinding = { path = "crates/vonk-pathfinding", version = "0.0.1" }
-vonk-runtime = { path = "crates/vonk-runtime", version = "0.0.1" }
-vonk-score = { path = "crates/vonk-score", version = "0.0.1" }
-vonk-session = { path = "crates/vonk-session", version = "0.0.1" }
-vonk-storage = { path = "crates/vonk-storage", version = "0.0.1" }
-vonk-app = { path = "crates/vonk-app", version = "0.0.1" }
-vonk-asset = { path = "crates/vonk-asset", version = "0.0.1" }
-vonk-audio = { path = "crates/vonk-audio", version = "0.0.1" }
-vonk-input = { path = "crates/vonk-input", version = "0.0.1" }
-vonk-random = { path = "crates/vonk-random", version = "0.0.1" }
-vonk-render = { path = "crates/vonk-render", version = "0.0.1" }
-vonk-state = { path = "crates/vonk-state", version = "0.0.1" }
-vonk-text = { path = "crates/vonk-text", version = "0.0.1" }
-vonk-ui = { path = "crates/vonk-ui", version = "0.0.1" }
-vonk-window = { path = "crates/vonk-window", version = "0.0.1" }
-vonk-checksum = { path = "crates/vonk-checksum", version = "0.0.1" }
-vonk-collection = { path = "crates/vonk-collection", version = "0.0.1" }
-vonk-collision = { path = "crates/vonk-collision", version = "0.0.1" }
-vonk-config = { path = "crates/vonk-config", version = "0.0.1" }
-vonk-event = { path = "crates/vonk-event", version = "0.0.1" }
-vonk-id = { path = "crates/vonk-id", version = "0.0.1" }
-vonk-serialization = { path = "crates/vonk-serialization", version = "0.0.1" }
-vonk-string = { path = "crates/vonk-string", version = "0.0.1" }
-vonk-time = { path = "crates/vonk-time", version = "0.0.1" }
-vonk-core = { path = "crates/vonk-core", version = "0.0.1" }
-vonk-ecs = { path = "crates/vonk-ecs", version = "0.0.1" }
-vonk-debug = { path = "crates/vonk-debug", version = "0.0.1" }
+vonk-animation = { path = "crates/vonk-animation", version = "0.1.0" }
+vonk-board = { path = "crates/vonk-board", version = "0.1.0" }
+vonk-particle = { path = "crates/vonk-particle", version = "0.1.0" }
+vonk-pathfinding = { path = "crates/vonk-pathfinding", version = "0.1.0" }
+vonk-runtime = { path = "crates/vonk-runtime", version = "0.1.0" }
+vonk-score = { path = "crates/vonk-score", version = "0.1.0" }
+vonk-session = { path = "crates/vonk-session", version = "0.1.0" }
+vonk-storage = { path = "crates/vonk-storage", version = "0.1.0" }
+vonk-app = { path = "crates/vonk-app", version = "0.1.0" }
+vonk-asset = { path = "crates/vonk-asset", version = "0.1.0" }
+vonk-audio = { path = "crates/vonk-audio", version = "0.1.0" }
+vonk-input = { path = "crates/vonk-input", version = "0.1.0" }
+vonk-random = { path = "crates/vonk-random", version = "0.1.0" }
+vonk-render = { path = "crates/vonk-render", version = "0.1.0" }
+vonk-state = { path = "crates/vonk-state", version = "0.1.0" }
+vonk-text = { path = "crates/vonk-text", version = "0.1.0" }
+vonk-ui = { path = "crates/vonk-ui", version = "0.1.0" }
+vonk-window = { path = "crates/vonk-window", version = "0.1.0" }
+vonk-checksum = { path = "crates/vonk-checksum", version = "0.1.0" }
+vonk-collection = { path = "crates/vonk-collection", version = "0.1.0" }
+vonk-collision = { path = "crates/vonk-collision", version = "0.1.0" }
+vonk-config = { path = "crates/vonk-config", version = "0.1.0" }
+vonk-event = { path = "crates/vonk-event", version = "0.1.0" }
+vonk-id = { path = "crates/vonk-id", version = "0.1.0" }
+vonk-serialization = { path = "crates/vonk-serialization", version = "0.1.0" }
+vonk-string = { path = "crates/vonk-string", version = "0.1.0" }
+vonk-time = { path = "crates/vonk-time", version = "0.1.0" }
+vonk-core = { path = "crates/vonk-core", version = "0.1.0" }
+vonk-ecs = { path = "crates/vonk-ecs", version = "0.1.0" }
+vonk-debug = { path = "crates/vonk-debug", version = "0.1.0" }
 vonk-math = { path = "crates/vonk-math", version = "0.1.0" }
-vonk-geometry = { path = "crates/vonk-geometry", version = "0.0.1" }
-vonk-spatial = { path = "crates/vonk-spatial", version = "0.0.1" }
+vonk-geometry = { path = "crates/vonk-geometry", version = "0.1.0" }
+vonk-spatial = { path = "crates/vonk-spatial", version = "0.1.0" }
 
 [workspace.lints.clippy]
 cast_sign_loss = "warn"

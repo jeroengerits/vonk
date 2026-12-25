@@ -1,5 +1,22 @@
 use vonk_collision::Query;
 
+#[test]
+fn near_tangent_point_is_separated_until_the_end_of_the_cast() {
+    use vonk_geometry::Circle;
+    use vonk_math::Point2;
+    let q = Query::default();
+    let step = 2_f32.powi(-30);
+    let disk = Circle::try_new(Point2::ORIGIN, 1.).unwrap();
+    let point = Circle::try_new(Point2::new(1., step), 0.).unwrap();
+    assert_eq!(q.intersects(&point, &disk), Ok(false));
+    assert_eq!(q.penetration(&disk, &point), Ok(None));
+    let hit = q
+        .shape_cast(&point, [0., -f64::from(step)], &disk)
+        .unwrap()
+        .unwrap();
+    assert_eq!(hit.fraction, 1.);
+}
+
 /// Face overlap can be established even when a world-space bounding box cannot fit in `f32`.
 #[test]
 fn overlapping_boxes_report_unrepresentable_manifold_bounds() {

@@ -3,6 +3,9 @@
 Use `AabbQuery<Aabb2>` to search a BVH or any of the mutable indexes below.
 Each matching ID appears once.
 Touching boxes count, and callers should handle results in any order.
+Flat boxes and points participate in the same closed-boundary test.
+After an update, searches use the replacement bounds, even if the previous
+and current boxes share an index cell.
 `MutableSpatialIndex` adds insertion, updates and removal for `RTree`,
 `SpatialHash`, `DynamicAabbTree` and `QuadTree`. Each index
 retains its own construction parameters and domain restrictions.

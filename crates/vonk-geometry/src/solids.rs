@@ -95,7 +95,7 @@ macro_rules! properties {
             type Point = $p;
             /// Returns radial distance from the center minus the radius.
             fn signed_distance(&self, p: $p) -> f32 {
-                ((p.wide() - self.center.wide()).length() - f64::from(self.radius)) as f32
+                radial_gap(p.wide() - self.center.wide(), f64::from(self.radius)) as f32
             }
         }
         impl SignedDistance for $cap {
@@ -200,13 +200,32 @@ fn radial<const N: usize>(p: Wide<N>, center: Wide<N>, radius: f64) -> Wide<N> {
     }
 }
 
+fn ball_power<const N: usize>(offset: Wide<N>, radius: f64) -> f64 {
+    let mut terms = offset.0.map(|x| x * x);
+    for i in 1..N {
+        if terms[i] > terms[0] {
+            terms.swap(0, i);
+        }
+    }
+    terms.into_iter().fold(-radius * radius, |sum, x| sum + x)
+}
+
+fn radial_gap<const N: usize>(offset: Wide<N>, radius: f64) -> f64 {
+    let length = offset.length();
+    if length == radius && radius > 0. {
+        ball_power(offset, radius) / (length + radius)
+    } else {
+        length - radius
+    }
+}
+
 /// Returns the first representable forward ray hit on the closed ball.
 fn ball_hit<const N: usize>(offset: Wide<N>, direction: Wide<N>, radius: f64) -> Option<f32> {
     hit(ball_entry(offset, direction, radius)?)
 }
 /// Returns the first nonnegative ball-entry parameter, including zero for an interior origin.
 fn ball_entry<const N: usize>(offset: Wide<N>, direction: Wide<N>, radius: f64) -> Option<f64> {
-    let separation = offset.dot(offset) - radius * radius;
+    let separation = ball_power(offset, radius);
     if separation <= 0. {
         return Some(0.);
     }
@@ -343,15 +362,15 @@ macro_rules! radial_shapes {
         impl crate::Contains<Self> for $ball {
             /// Tests full containment using center separation and both radii.
             fn contains_target(&self, b: &Self) -> bool {
-                (self.center.wide() - b.center.wide()).length()
-                    <= f64::from(self.radius) - f64::from(b.radius)
+                radial_gap(self.center.wide() - b.center.wide(),
+                    f64::from(self.radius) - f64::from(b.radius)) <= 0.
             }
         }
         impl crate::Distance<Self> for $ball {
             /// Returns the gap between closed balls, clamping overlap to zero.
             fn distance_to(&self, b: &Self) -> f32 {
-                ((self.center.wide() - b.center.wide()).length()
-                    - (f64::from(self.radius) + f64::from(b.radius)))
+                radial_gap(self.center.wide() - b.center.wide(),
+                    f64::from(self.radius) + f64::from(b.radius))
                 .max(0.) as f32
             }
         }
@@ -382,12 +401,12 @@ macro_rules! radial_shapes {
             }
             /// Includes the boundary.
             pub fn contains(self, p: $p) -> bool {
-                (p.wide() - self.center.wide()).length() <= f64::from(self.radius)
+                ball_power(p.wide() - self.center.wide(), f64::from(self.radius)) <= 0.
             }
             /// Tests overlap including external tangency.
             pub fn intersects(self, other: Self) -> bool {
-                (self.center.wide() - other.center.wide()).length()
-                    <= f64::from(self.radius) + f64::from(other.radius)
+                ball_power(self.center.wide() - other.center.wide(),
+                    f64::from(self.radius) + f64::from(other.radius)) <= 0.
             }
             /// Projects exterior points radially and leaves points inside the ball unchanged.
             pub fn closest_point(self, p: $p) -> $p {
@@ -397,7 +416,7 @@ macro_rules! radial_shapes {
             }
             /// Distance to the closed ball, zero inside.
             pub fn distance(self, p: $p) -> f32 {
-                ((p.wide() - self.center.wide()).length() - f64::from(self.radius)).max(0.) as f32
+                self.signed_distance(p).max(0.)
             }
             /// Returns the first forward contact distance, including tangencies.
             ///

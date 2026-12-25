@@ -48,6 +48,8 @@ pub enum Key {
     P,
     /// The Q key.
     Q,
+    /// The W key.
+    W,
 }
 
 /// A physical button identified independently of its assigned action.

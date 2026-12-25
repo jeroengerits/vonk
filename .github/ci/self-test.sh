@@ -3,6 +3,17 @@ set -euo pipefail
 
 bash .github/ci/windows-test.sh
 
+check_release() {
+    local plan
+    plan=$(GITHUB_EVENT_NAME=pull_request bash .github/ci/matrix.sh "$1")
+    [[ "${plan##*release=}" == "$2" ]]
+    jq -e --argjson jobs "$3" '[.include[] | select(.features == "release")] | length == $jobs' \
+        <<<"$(head -n 1 <<<"$plan" | cut -d= -f2-)" >/dev/null
+}
+check_release '["vonk-time"]' "" 0
+check_release '["vonk-ecs","vonk-time","vonk-geometry"]' "vonk-geometry vonk-ecs" 2
+check_release '["vonk-math"]' "vonk-math" 2
+
 check_scope() {
     local expected=$1 actual
     shift

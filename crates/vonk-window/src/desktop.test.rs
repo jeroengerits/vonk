@@ -116,6 +116,7 @@ fn dummy_desktop() -> Result<(), Box<dyn std::error::Error>> {
         repeat,
     };
     for event in [
+        key(Scancode::W, false),
         key(Scancode::Left, false),
         key(Scancode::Left, true),
         win(WindowEvent::FocusLost),
@@ -165,6 +166,7 @@ fn dummy_desktop() -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!(
         window.poll(),
         [
+            Event::Button(Button::Key(Key::W), true),
             Event::Button(Button::Key(Key::Left), true),
             Event::Focus(false),
             Event::Focus(true),

@@ -39,6 +39,10 @@ limit. Storage includes results. Hash map traversal order is unspecified.
 | `min_max` | One pass; empty input gives `None` | O(n) | O(1) |
 | `top_by`, `bottom_by` | Stable ties, best first; zero limit skips the input | O(n log(k+1)) for k > 0 | O(min(n,k)) |
 
+When equal keys span the ranking cutoff, the earliest items fill the
+remaining places. For example, `top_by(2, |item| item.1)` on an iterator
+over `[("a", 3), ("b", 5), ("c", 3)]` selects `"b"` then `"a"`.
+
 For repeated frame queries, use a caller-owned map with `clear` and `entry`
 when capacity reuse matters. These helpers create fresh results. For a single
 lookup, `find` avoids building an index.

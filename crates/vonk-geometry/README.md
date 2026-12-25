@@ -9,6 +9,11 @@ displacement array and preserves the first contact fraction before rounding
 to `ShapeCast`'s `UnitInterval`. Use [vonk-collision](../vonk-collision/README.md)
 for mixed convex pairs, two moving bodies or contact geometry.
 
+Circle casts include both endpoints. A point moving down the line `x = 1`
+from positive `y` to zero first touches the unit circle centered at the
+origin at `(1, 0)`, at fraction `1`. Use `contains` or `intersects`
+to check initial overlap. A rounded center distance can hide a small gap.
+
 Use shapes, queries and geometric algorithms with points, vectors and
 transformations from [vonk-math](../vonk-math/README.md). The [geometry example](examples/geometry.rs)
 finds a nearest point on a circle through a generic query.

@@ -36,6 +36,7 @@ fn checks_each_edit_and_restarts_only_after_success() {
         &generator,
         r#"#!/bin/sh
 set -eu
+[ "$2" = "--model" ] && [ "$3" = "test-model" ] || exit 3
 while [ "$1" != "-o" ]; do shift; done
 request=$(cat)
 case "$request" in
@@ -57,6 +58,7 @@ EOF
     fs::set_permissions(&generator, fs::Permissions::from_mode(0o755)).unwrap();
     let mut child = Command::new(env!("CARGO_BIN_EXE_vonk"))
         .current_dir(root.path())
+        .env("VONK_MODEL", "test-model")
         .env(
             "PATH",
             format!(

@@ -36,6 +36,9 @@ opencode.jsonc
 /.github/agents/
 /.github/prompts/
 
+# Inactive local workflow drafts
+/.github/ci/*.yml.disabled
+
 # Local environment settings
 .env
 .env.*

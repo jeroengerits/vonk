@@ -1,0 +1,11 @@
+[advisories]
+yanked = "deny"
+unmaintained = "all"
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

@@ -1,0 +1,60 @@
+name: Dependency and API policy
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  dependencies:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
+        with:
+          tool: cargo-deny,cargo-machete
+          fallback: none
+      - run: rustup toolchain install stable --profile minimal --no-self-update
+      - run: bash .github/ci/dependencies.sh
+      - name: Check for outdated dependencies
+        if: github.event_name != 'pull_request'
+        run: |
+          status=0
+          bash .github/ci/freshness.sh 2>&1 | tee "$RUNNER_TEMP/updates.txt" || status=$?
+          {
+            echo '### Available dependency updates'
+            echo '```'
+            cat "$RUNNER_TEMP/updates.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+        shell: bash
+
+  api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
+        with:
+          tool: cargo-semver-checks
+          fallback: none
+      - run: rustup toolchain install stable --profile minimal --no-self-update
+      - name: Check public API and version changes
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+        shell: bash
+        run: |
+          base=$(bash .github/ci/base.sh)
+          if [[ -n $base ]]; then
+            echo "API baseline: $base" >> "$GITHUB_STEP_SUMMARY"
+            bash .github/ci/api.sh "$base" 2>&1 | tee "$RUNNER_TEMP/api.txt"
+          else
+            echo 'Initial commit establishes the API baseline.' >> "$GITHUB_STEP_SUMMARY"
+          fi

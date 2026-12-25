@@ -1,0 +1,97 @@
+[package]
+name = "vonk-math"
+version = "0.1.0"
+edition.workspace = true
+repository.workspace = true
+description = "Vectors, matrices, transformations and linear algebra for vonk"
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+criterion = { version = "0.8", default-features = false, features = ["cargo_bench_support"] }
+
+[[bench]]
+name = "vonk-math"
+harness = false
+
+[[test]]
+name = "affines"
+path = "src/affines.test.rs"
+
+[[test]]
+name = "algebra"
+path = "src/algebra.test.rs"
+
+[[test]]
+name = "angles"
+path = "src/angles.test.rs"
+
+[[test]]
+name = "comparison"
+path = "src/comparison.test.rs"
+
+[[test]]
+name = "coordinates"
+path = "src/coordinates.test.rs"
+
+[[test]]
+name = "decompositions"
+path = "src/decompositions.test.rs"
+
+[[test]]
+name = "geometry"
+path = "src/geometry.test.rs"
+
+[[test]]
+name = "lib"
+path = "src/lib.test.rs"
+
+[[test]]
+name = "matrices"
+path = "src/matrices.test.rs"
+
+[[test]]
+name = "numbers"
+path = "src/numbers.test.rs"
+
+[[test]]
+name = "points"
+path = "src/points.test.rs"
+
+[[test]]
+name = "radians"
+path = "src/radians.test.rs"
+
+[[test]]
+name = "rotations"
+path = "src/rotations.test.rs"
+
+[[test]]
+name = "scalar"
+path = "src/scalar.test.rs"
+
+[[test]]
+name = "similarities"
+path = "src/similarities.test.rs"
+
+[[test]]
+name = "sizes"
+path = "src/sizes.test.rs"
+
+[[test]]
+name = "structured"
+path = "src/structured.test.rs"
+
+[[test]]
+name = "transforms"
+path = "src/transforms.test.rs"
+
+[[test]]
+name = "unit"
+path = "src/unit.test.rs"
+
+[[test]]
+name = "vectors"
+path = "src/vectors.test.rs"

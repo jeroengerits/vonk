@@ -3,6 +3,34 @@
 use vonk_math::*;
 const TOLERANCE: f32 = 1e-6;
 
+#[test]
+fn rotations_match_double_precision_reference_across_turns() {
+    let v = Vector2::new(0.6, -0.8);
+    for i in -5000..5000 {
+        let angle = i as f32 * 0.125;
+        let (s, c) = f64::from(angle).sin_cos();
+        let expected = Vector2::new((0.6 * c + 0.8 * s) as f32, (0.6 * s - 0.8 * c) as f32);
+        let r = Rotation2::try_new(Radians::new(angle)).unwrap();
+        let actual = r * v;
+        assert!(
+            actual.abs_diff_eq(expected, TOLERANCE),
+            "{angle}: {actual:?}"
+        );
+        assert!((actual.length() - 1.).abs() <= TOLERANCE);
+        assert!((r.inverse() * actual).abs_diff_eq(v, TOLERANCE), "{angle}");
+    }
+}
+
+#[test]
+fn repeated_quarter_turns_keep_a_unit_direction() {
+    let quarter = Rotation2::try_new(Radians::from_degrees(90.)).unwrap();
+    let mut orientation = Rotation2::IDENTITY;
+    for _ in 0..10_000 {
+        orientation = quarter * orientation;
+    }
+    assert!((orientation * Vector2::X).abs_diff_eq(Vector2::X, TOLERANCE));
+}
+
 /// Compares planar rotations through their action and a round trip through alternate representations.
 #[test]
 fn planar_rotations_preserve_length_and_round_trip() {

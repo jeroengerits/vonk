@@ -239,24 +239,6 @@ macro_rules! impl_vector_math {
                 let k=self.projection_scale(axis);
                 Self::new($((self.$component as f64-k*axis.$component as f64) as f32),+)
             }
-            /// Returns the refracted unit direction for an incoming ray.
-            ///
-            /// Supply the incident refractive index divided by the transmitted
-            /// index. The ratio must be finite and positive. The normal must
-            /// face the incoming ray (`self · normal ≤ 0`).
-            ///
-            /// Returns `None` for invalid directions or ratios, a back-facing
-            /// normal, or total internal reflection.
-            pub fn refract(self,normal:Self,ratio:f32)->Option<Self>{
-                if !ratio.is_finite()||ratio<=0.{return None}
-                let v=self.try_normalize()?;
-                let n=normal.try_normalize()?;
-                if v.dot_wide(n)>0.{return None}
-                let tangent=v.reject(n)*ratio;
-                let k=1.-tangent.dot_wide(tangent);
-                if k<0.{return None}
-                (tangent-n*k.sqrt() as f32).try_normalize()
-            }
             /// Returns the unsigned angle in `[0, π]` between two directions.
             ///
             /// A zero or nonfinite vector has no direction and gives `None`.
@@ -553,6 +535,37 @@ mod vector2 {
         /// span zero area.
         pub fn perp_dot(self, other: Self) -> f32 {
             self.perp().dot(other)
+        }
+
+        /// Returns the refracted unit direction for an incoming ray.
+        ///
+        /// Supply the incident refractive index divided by the transmitted
+        /// index. The ratio must be finite and positive. The normal must
+        /// face the incoming ray (`self · normal ≤ 0`).
+        ///
+        /// Returns `None` for invalid directions or ratios, a back-facing
+        /// normal, or total internal reflection.
+        pub fn refract(self, normal: Self, ratio: f32) -> Option<Self> {
+            if !ratio.is_finite() || ratio <= 0. || !self.is_finite() || self == Self::ZERO {
+                return None;
+            }
+            let n = normal.try_normalize()?;
+            let dot = self.dot_wide(normal);
+            if dot > 0. {
+                return None;
+            }
+            if ratio == 1. {
+                return self.try_normalize();
+            }
+            // Rounding unit directions first can move a grazing ray across
+            // the critical angle. Both projections share the same scale.
+            let cross = self.dot_wide(normal.perp());
+            let sine = f64::from(ratio) * cross / cross.hypot(dot);
+            if sine.abs() > 1. {
+                return None;
+            }
+            let cosine = (1. - sine * sine).sqrt();
+            (n.perp() * sine as f32 - n * cosine as f32).try_normalize()
         }
 
         /// Rotates counterclockwise around the origin using a typed angle.

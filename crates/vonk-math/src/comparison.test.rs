@@ -6,6 +6,28 @@
 
 use vonk_math::*;
 
+#[test]
+fn adjacent_floats_agree_across_scalar_vector_and_matrix_comparisons() {
+    for i in 0_u32..10_000 {
+        let x = f32::from_bits(i * 213_900);
+        let y = x.next_up();
+        let gap = y - x;
+        assert!(x.ulps_eq(y, 1) && !x.ulps_eq(y, 0));
+        for tolerance in [gap.next_down(), gap, gap.next_up()] {
+            let a = Vector2::new(x, -x);
+            let b = Vector2::new(y, -y);
+            let expected = tolerance >= gap;
+            assert_eq!(x.abs_diff_eq(y, tolerance), expected);
+            assert_eq!(a.abs_diff_eq(b, tolerance), expected);
+            assert_eq!(ApproxEq::abs_diff_eq(a, b, tolerance), expected);
+            assert_eq!(
+                Matrix2::from_diagonal(a).abs_diff_eq(Matrix2::from_diagonal(b), tolerance),
+                expected
+            );
+        }
+    }
+}
+
 /// Changes individual fields to verify comparisons of compound mathematical values.
 #[test]
 fn compound_comparisons_detect_component_changes() {

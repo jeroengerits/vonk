@@ -122,6 +122,36 @@ mod affine2 {
 
     use vonk_math::{Affine2, Matrix2, Matrix3, Vector2};
 
+    #[test]
+    fn deep_scene_hierarchy_tracks_a_double_precision_point() {
+        let mut world = Affine2::IDENTITY;
+        let mut reference = [f64::from(INPUT.x), f64::from(INPUT.y)];
+        for depth in 1..=256 {
+            let angle = depth as f32 / 128.;
+            let offset = Vector2::new(0.125, -0.25);
+            let parent = Affine2::new(Matrix2::from_angle(vonk_math::Radians::new(angle)), offset);
+            world = parent * world;
+            let (s, c) = f64::from(angle).sin_cos();
+            let [x, y] = reference;
+            reference = [c * x - s * y + 0.125, s * x + c * y - 0.25];
+            let expected = Vector2::from_array(reference.map(|x| x as f32));
+            let p = world.transform_point2(INPUT);
+            // Budget for rounding a composed linear part and translation at each level.
+            let budget = super::TOLERANCE * depth as f32;
+            assert!(
+                p.abs_diff_eq(expected, budget),
+                "depth {depth}: {p:?} vs {expected:?}"
+            );
+            assert!(
+                world
+                    .try_inverse()
+                    .unwrap()
+                    .transform_point2(p)
+                    .abs_diff_eq(INPUT, budget)
+            );
+        }
+    }
+
     const LINEAR: Matrix2 = Matrix2::from_array([[1.0, 2.0], [0.0, 1.0]]);
     const TRANSLATION: Vector2 = Vector2::new(3.0, -2.0);
     const HOMOGENEOUS: Matrix3 =

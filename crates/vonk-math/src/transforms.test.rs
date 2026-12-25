@@ -98,6 +98,44 @@ mod transform2 {
     use std::f32::consts::FRAC_PI_2;
     use vonk_math::{Radians, Transform2, Vector2};
 
+    #[test]
+    fn translation_order_moves_points_but_preserves_directions() {
+        let turn = Transform2::new(Vector2::ZERO, Radians::new(FRAC_PI_2), Vector2::ONE);
+        let offset = Transform2::new(Vector2::X, Radians::ZERO, Vector2::ONE);
+        for (map, expected) in [
+            (turn.then(offset), Vector2::new(3., 1.)),
+            (offset.then(turn), Vector2::new(2., 2.)),
+        ] {
+            assert!(
+                map.transform_point2(INPUT)
+                    .abs_diff_eq(expected, super::TOLERANCE)
+            );
+            assert!(
+                map.transform_vector2(INPUT)
+                    .abs_diff_eq(Vector2::new(2., 1.), super::TOLERANCE)
+            );
+        }
+    }
+
+    #[test]
+    fn signed_nonuniform_scales_round_trip_through_composed_affines() {
+        let parent = Transform2::new(Vector2::Y, Radians::new(0.75), Vector2::new(-1., 1.5));
+        for i in 0..10_000 {
+            let p = Vector2::new((i % 100) as f32 / 100., (i / 100) as f32 / 100.);
+            let child = Transform2::new(
+                p,
+                Radians::new(i as f32 / 512.),
+                Vector2::new(0.5 + p.x, -1. - p.y),
+            );
+            let world = child.then(parent);
+            let expected = parent.transform_point2(child.transform_point2(INPUT));
+            let actual = world.transform_point2(INPUT);
+            let restored = world.try_inverse().unwrap().transform_point2(actual);
+            assert!(actual.abs_diff_eq(expected, super::TOLERANCE * 8.), "{i}");
+            assert!(restored.abs_diff_eq(INPUT, super::TOLERANCE * 8.), "{i}");
+        }
+    }
+
     const TRANSLATION: Vector2 = Vector2::new(-3.0, 4.0);
     const SCALE: Vector2 = Vector2::new(2.0, 3.0);
     const INPUT: Vector2 = Vector2::new(1.0, -2.0);

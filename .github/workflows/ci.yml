@@ -60,7 +60,7 @@ jobs:
           packages=$(bash .github/ci/scope.sh "$BASE")
           echo "packages=$packages" >> "$GITHUB_OUTPUT"
           echo "Packages: $packages" >> "$GITHUB_STEP_SUMMARY"
-          bash .github/ci/matrix.sh >> "$GITHUB_OUTPUT"
+          bash .github/ci/matrix.sh "$packages" >> "$GITHUB_OUTPUT"
 
   test:
     needs: plan
@@ -78,7 +78,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Install desktop dependencies
-        if: runner.os == 'macOS'
+        if: runner.os == 'macOS' && matrix.features != 'math-release'
         run: brew install sdl2 pkgconf
       - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --no-self-update
         env:
@@ -90,11 +90,15 @@ jobs:
           save-if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
           key: ${{ matrix.features }}
       - name: Build, test, run doctests and examples
+        if: matrix.features != 'math-release'
         env:
           PACKAGES: ${{ needs.plan.outputs.packages }}
           RUSTUP_TOOLCHAIN: ${{ matrix.rust }}
           MODE: ${{ matrix.features }}
         run: bash .github/ci/rust.sh "$MODE"
+      - name: Test optimized math and doctests
+        if: contains(fromJSON(needs.plan.outputs.packages), 'vonk-math') && matrix.features != 'minimal' && matrix.rust == 'stable'
+        run: cargo +stable test --locked --release -p vonk-math
       - name: Release build
         if: matrix.os == 'ubuntu-latest' && matrix.features == 'all' && github.event_name != 'pull_request'
         run: cargo +stable build --release --locked --workspace --all-features

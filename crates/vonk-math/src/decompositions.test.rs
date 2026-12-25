@@ -9,6 +9,110 @@ use vonk_math::*;
 // Successive rotations and reconstruction products each contribute rounding error.
 const TOLERANCE: f64 = 2e-12;
 
+#[test]
+fn numerical_rank_at_adjacent_representable_pivots() {
+    let pivot = 2. * f64::EPSILON;
+    for t in [pivot.next_down(), pivot, pivot.next_up()] {
+        let a = Matrix::from_array([[1., 0.], [0., t]]);
+        assert_eq!(
+            LUDecomposition::try_new(a).err(),
+            (t <= pivot).then_some(DecompositionError::RankDeficient)
+        );
+        assert_eq!(
+            QRDecomposition::try_new(a).err(),
+            (t <= pivot).then_some(DecompositionError::RankDeficient)
+        );
+    }
+    let cutoff = 16. * f64::EPSILON;
+    for t in [cutoff.next_down(), cutoff, cutoff.next_up()] {
+        let s =
+            SingularValueDecomposition::try_new(Matrix::from_array([[1., 0.], [0., t]])).unwrap();
+        assert_eq!(s.rank(), if t > cutoff { 2 } else { 1 });
+        assert_eq!(s.sigma()[1][1], if t > cutoff { t } else { 0. });
+    }
+}
+
+#[test]
+fn dense_systems_recover_known_solutions_after_row_permutations() {
+    let mut state = 0x5eed_u32;
+    for case in 0..10_000 {
+        // Strict row dominance keeps the solves well conditioned. Cycling
+        // the equations exercises permutations without changing the solution.
+        let rows: [[f64; 3]; 3] = from_fn(|i| {
+            from_fn(|j| {
+                state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                let value = f64::from(state >> 16) / 32768. - 1.;
+                if i == j { value + 4. } else { value }
+            })
+        });
+        let rows = from_fn::<_, 3, _>(|i| rows[(i + case) % 3]);
+        let a = Matrix::from_array(rows);
+        let b = VectorN::from_array(rows.map(|[x, y, z]| x - 2. * y + 3. * z));
+        let lu = LUDecomposition::try_new(a).unwrap();
+        let qr = QRDecomposition::try_new(a).unwrap();
+        for x in [lu.solve(b).unwrap(), qr.solve_least_squares(b).unwrap()] {
+            for (actual, expected) in x.to_array().into_iter().zip([1., -2., 3.]) {
+                assert!(
+                    (actual - expected).abs() <= TOLERANCE,
+                    "{case}: {rows:?}, {x:?}"
+                );
+            }
+        }
+        check_svd(a, 3);
+    }
+}
+
+#[test]
+fn generated_systems_have_known_solutions_and_spectra() {
+    for i in 0..10_000 {
+        let scale = [1e-150, 1., 1e150][i % 3];
+        let a = 1. + (i % 100) as f64 / 64.;
+        let b = (i / 100) as f64 / 32. - 1.5;
+        // Swapping the two rows forces a pivot when |b| < a.
+        let m = Matrix::from_array([[b, -a], [a, b]]) * scale;
+        let rhs = VectorN::from_array([(2. * b + a) * scale, (2. * a - b) * scale]);
+        let lu = LUDecomposition::try_new(m).unwrap();
+        close(
+            lu.lower() * lu.upper(),
+            Matrix::from_array(lu.permutation().map(|j| m[j])),
+        );
+        let qr = QRDecomposition::try_new(m).unwrap();
+        close(qr.q() * qr.r(), m);
+        orthogonal(qr.q());
+        for x in [lu.solve(rhs).unwrap(), qr.solve_least_squares(rhs).unwrap()] {
+            assert!(
+                (x[0] - 2.).abs() < TOLERANCE && (x[1] + 1.).abs() < TOLERANCE,
+                "{i}: {x:?}"
+            );
+        }
+
+        // The symmetric block squares to (a² + b²) I. Its eigenvalues
+        // are opposite, and both singular values have the same magnitude.
+        let symmetric = Matrix::from_array([[a, b], [b, -a]]) * scale;
+        let radius = a.hypot(b);
+        let e = EigenDecomposition::try_new(symmetric).unwrap();
+        orthogonal(e.vectors());
+        close(symmetric * e.vectors(), e.vectors() * e.diagonal());
+        assert!((e.values()[0] / scale - radius).abs() < TOLERANCE, "{i}");
+        assert!((e.values()[1] / scale + radius).abs() < TOLERANCE, "{i}");
+
+        // Scale one column and rotate the columns by a 3-4-5 triangle.
+        let rectangular = Matrix::from_array([[a, 2. * b], [b, -2. * a], [0., 0.]])
+            * Matrix::from_array([[0.6, -0.8], [0.8, 0.6]])
+            * scale;
+        let s = SingularValueDecomposition::try_new(rectangular).unwrap();
+        orthogonal(s.u());
+        orthogonal(s.v());
+        close(s.u() * s.sigma() * s.v().transpose(), rectangular);
+        assert_eq!(s.rank(), 2);
+        assert!(
+            (s.sigma()[0][0] / scale - 2. * radius).abs() < TOLERANCE,
+            "{i}"
+        );
+        assert!((s.sigma()[1][1] / scale - radius).abs() < TOLERANCE, "{i}");
+    }
+}
+
 /// Checks that each factorization failure has a distinct explanatory display message.
 #[test]
 fn decomposition_errors_explain_the_failure() {

@@ -9,6 +9,33 @@
 const TOLERANCE: f32 = 1e-6;
 
 #[test]
+fn triangular_inverses_match_back_substitution_across_scales() {
+    for i in 0..10_000 {
+        let a = (i % 100 - 50) as f32 / 16.;
+        let b = (i / 100 - 50) as f32 / 16.;
+        let scale = 2_f32.powi(i % 241 - 120);
+        let m = Matrix2::from_array([[scale, a * scale], [0., -scale]]);
+        assert_eq!(
+            m.try_inverse().unwrap(),
+            Matrix2::from_array([[1. / scale, a / scale], [0., -1. / scale]])
+        );
+        let t = Matrix3::from_array([
+            [scale, a * scale, 0.],
+            [0., scale, b * scale],
+            [0., 0., scale],
+        ]);
+        let inverse = Matrix3::from_array([
+            [1. / scale, -a / scale, a * b / scale],
+            [0., 1. / scale, -b / scale],
+            [0., 0., 1. / scale],
+        ]);
+        assert_eq!(t.try_inverse(), Some(inverse), "{i}");
+        assert_eq!(inverse * t, Matrix3::IDENTITY);
+        assert_eq!(t.transpose().try_inverse(), Some(inverse.transpose()));
+    }
+}
+
+#[test]
 fn typed_rotations_turn_counterclockwise() {
     use vonk_math::{Matrix2, Matrix3, Radians, Vector2};
     let a = Radians::from_degrees(90.);

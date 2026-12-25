@@ -8,6 +8,20 @@ use vonk_math::*;
 
 const TOLERANCE: f32 = 1e-6;
 
+#[test]
+fn interpolation_matches_exact_dyadic_weighted_sums() {
+    for i in 0..10_000 {
+        let a = (i % 100 - 50) as f32;
+        let b = (i / 100 - 50) as f32;
+        let t = (i % 513 - 128) as f32 / 256.;
+        let expected = (1. - t) * a + t * b;
+        assert_eq!(lerp(a, b, t), expected);
+        if a != b {
+            assert_eq!(inverse_lerp(a, b, expected), t);
+        }
+    }
+}
+
 /// Exercises reciprocal square root at signed zero, nonfinite values and the domain boundary.
 #[test]
 fn reciprocal_square_root_obeys_ieee_signs_and_domain() {

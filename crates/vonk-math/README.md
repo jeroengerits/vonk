@@ -47,12 +47,33 @@ as a consumer would. Normal debug and release library builds skip the test files
 
 ```sh
 cargo test --locked -p vonk-math
+cargo test --locked --release -p vonk-math
 cargo test --locked -p vonk-math --test matrices matrix2::default_returns_zero -- --exact
 cargo test --locked -p vonk-math --test scalar
 cargo test --locked -p vonk-math --test lib
 cargo test --locked -p vonk-math --doc
 RUSTDOCFLAGS="-D warnings -D missing_docs" cargo doc --locked -p vonk-math --no-deps
 ```
+
+### Numerical verification
+
+The generated tests run with the normal suite. Each sweep has 10,000
+cases in a fixed order. Rerun a failure by test target and function name:
+
+```sh
+cargo test --locked -p vonk-math --test decompositions dense_systems_recover_known_solutions_after_row_permutations -- --exact
+```
+
+The [matrix tests](src/matrices.test.rs) use exactly representable triangular
+inverses. The [factorization tests](src/decompositions.test.rs) use known
+solutions, analytic spectra, and adjacent floating-point values at rank
+cutoffs. Keep failures as small regression fixtures before changing an
+algorithm. For an ill-conditioned system, check the residual relative to
+the input scale; small residuals alone cannot guarantee an accurate solution.
+
+CI checks optimized builds on Linux, macOS and Windows when math is
+selected. It requires at least 95% line coverage of the math sources,
+excluding test files. See [benchmarks](BENCHMARKS.md) for performance checks.
 
 ## Conventions and numerical limits
 
@@ -69,6 +90,17 @@ arithmetic follows IEEE floating point. Checked constructors reject invalid
 inputs; a checked inverse requires representable coefficients. A rounded
 `f32` determinant alone does not establish invertibility. Near-singular
 systems may amplify input and rounding errors even when inversion succeeds.
+
+Use `try_normalize` and `try_inverse` for recoverable failures. Their
+unchecked counterparts `normalize` and `inverse` return all NaNs on failure.
+`normalize_or_zero` is suitable when zero means no movement. For refraction,
+`None` can mean invalid input or total internal reflection; validate the
+directions and index ratio first if the caller needs to distinguish them.
+
+The numerical tests allow rounding error. Transcendental functions and
+long chains of transforms can produce different low bits across systems.
+For replay that requires identical results, validate the target builds
+against the same recorded inputs before relying on bitwise equality.
 
 `==` compares stored values. `ApproxEq` compares components, including
 angles in their stored units. The default absolute and relative tolerances

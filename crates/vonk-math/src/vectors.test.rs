@@ -8,6 +8,60 @@
 
 const TOLERANCE: f32 = 1e-6;
 
+#[test]
+fn critical_angle_and_invalid_refraction_inputs() {
+    let v = Vector2::new(3., -4.);
+    for bad in [
+        Vector2::ZERO,
+        Vector2::splat(f32::NAN),
+        Vector2::splat(f32::INFINITY),
+    ] {
+        assert_eq!(bad.refract(Vector2::Y, 1.), None);
+        assert_eq!(v.refract(bad, 1.), None);
+    }
+    for ratio in [f32::NAN, f32::INFINITY, -1., -0.] {
+        assert_eq!(v.refract(Vector2::Y, ratio), None);
+    }
+    let ratio = 5_f32 / 3.;
+    for scale in [f32::from_bits(1), 1., f32::MAX / 8.] {
+        let ray = v * scale;
+        let n = Vector2::Y * scale;
+        assert!(ray.refract(n, ratio.next_down()).unwrap().y < 0.);
+        assert_eq!(ray.refract(n, ratio.next_up()), None);
+        assert_eq!(ray.refract(-ray, f32::MAX), ray.try_normalize());
+    }
+}
+
+#[test]
+fn grazing_refraction_preserves_direction_at_equal_indices() {
+    for v in [Vector2::new(3., 4.), Vector2::ONE, Vector2::new(-7., 13.)] {
+        let n = v.perp();
+        let incident = v.try_normalize().unwrap();
+        assert_eq!(v.refract(n, 1.), Some(incident), "{v:?}");
+        assert_eq!(v.refract(n, 1_f32.next_up()), None);
+        assert!(v.refract(n, 1_f32.next_down()).unwrap().dot(n) < 0.);
+    }
+}
+
+#[test]
+fn normalization_matches_wide_hypotenuse_across_binary_exponents() {
+    for i in 0_u32..10_000 {
+        let x = f32::from_bits(1 + i * 212_993);
+        let y = f32::from_bits(0x7f7f_ffff - i * 211_111);
+        let v = Vector2::new(x, -y);
+        let length = f64::from(x).hypot(f64::from(y));
+        let expected = Vector2::new(
+            (f64::from(x) / length) as f32,
+            (-f64::from(y) / length) as f32,
+        );
+        let unit = v.try_normalize().unwrap();
+        assert!(unit.abs_diff_eq(expected, TOLERANCE), "{i}: {v:?}");
+        assert!((unit.length() - 1.).abs() <= TOLERANCE, "{i}");
+        assert!(unit.dot(unit.perp()).abs() <= TOLERANCE, "{i}");
+        assert_eq!(v.dot(unit), unit.dot(v));
+    }
+}
+
 /// Uses unequal input lengths to check spherical interpolation independently of magnitude.
 #[test]
 fn spherical_interpolation_normalizes_both_endpoints() {

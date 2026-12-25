@@ -6,6 +6,27 @@
 
 use vonk_math::*;
 
+#[test]
+fn barycentric_coordinates_match_scaled_cartesian_grid() {
+    for i in 0..10_000 {
+        let x = (i % 100 - 25) as f32 / 64.;
+        let y = (i / 100 - 25) as f32 / 64.;
+        let scale = 2_f32.powi(i % 241 - 120);
+        let a = Point2::ORIGIN;
+        let b = Point2::new(scale, 0.);
+        let c = Point2::new(0., -scale);
+        let p = Point2::new(x * scale, -y * scale);
+        let w = Barycentric::try_from_triangle(p, a, b, c).unwrap();
+        assert_eq!(w.weights(), [1. - x - y, x, y], "{i}");
+        assert_eq!(
+            Barycentric::try_from_triangle(p, c, b, a)
+                .unwrap()
+                .weights(),
+            [y, x, 1. - x - y]
+        );
+    }
+}
+
 /// Checks signed barycentric weights near an edge under reversal of winding.
 #[test]
 fn signed_areas_preserve_winding_and_near_edge_weights() {

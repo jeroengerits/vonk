@@ -218,9 +218,8 @@ pub trait Intersects<Rhs: ?Sized> {
 /// Computes the entire shared geometry of two operands.
 ///
 /// Intervals and axis-aligned boxes return their closed overlap. See
-/// [`crate::LineIntersection`], [`crate::SegmentIntersection`],
-/// [`crate::RayPlaneIntersection`] and [`crate::PlaneIntersection`] for
-/// pairs that can share more than a single point or line.
+/// [`crate::LineIntersection`] and [`crate::SegmentIntersection`] for
+/// coincident lines and overlapping segments.
 ///
 /// # Examples
 ///

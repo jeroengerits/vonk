@@ -75,7 +75,7 @@
 //! let a = Matrix::from_array([[0.0, 1.0], [2.0, 1.0]]);
 //! let b = VectorN::from_array([1.0, 5.0]);
 //! let x = LUDecomposition::try_new(a)?.solve(b)?;
-//! assert_eq!(x.to_array(), [2.0]);
+//! assert_eq!(x.to_array(), [2.0, 1.0]);
 //! # Ok::<(), DecompositionError>(())
 //! ```
 //!

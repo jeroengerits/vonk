@@ -24,7 +24,6 @@ macro_rules! size_cases {
     }};
 }
 
-/// Registers extent and conversion operations for both size dimensions.
 pub(super) fn benchmarks(c: &mut Criterion) {
     size_cases!(c, Size2, Vector2, 1920_f32, 1080_f32);
 }

@@ -25,9 +25,9 @@ regular expressions. Anchor both ends with `^` and `$` to select one ID.
 Append `--list` to a filtered command to check the selection before timing.
 
 ```sh
-cargo bench -p vonk-math --bench vonk-math -- '^Matrix4/mul_matrix$'
-cargo bench -p vonk-math --bench vonk-math -- '^Affine3/try_inverse/singular$'
-cargo bench -p vonk-math --bench vonk-math -- '^Vector3/add_scaled_batch/4096$'
+cargo bench -p vonk-math --bench vonk-math -- '^Matrix3/mul_matrix$'
+cargo bench -p vonk-math --bench vonk-math -- '^Affine2/try_inverse/singular$'
+cargo bench -p vonk-math --bench vonk-math -- '^Vector2/add_scaled_batch/4096$'
 ```
 
 Use a wider filter for comparisons. Each match still produces a separate
@@ -36,13 +36,10 @@ estimate:
 | Filter | Selection |
 | --- | --- |
 | `^Radians/` | All angle operations |
-| `^Vector[234]/normalize(/.*)?$` | Normal, extreme and subnormal inputs in each dimension |
-| `^Matrix[234]/try_inverse` | Invertible and singular matrices |
-| `^Quaternion/try_normalize` | Nonzero and zero quaternions |
-| `^UnitQuaternion/` | Rotation construction, conversion, inversion, composition and application |
+| `^Vector2/normalize(/.*)?$` | Normal, extreme and subnormal inputs |
+| `^Matrix[23]/try_inverse` | Invertible and singular matrices |
 | `^(Transform2\|Affine2)/transform_point2$` | Apply a 2D transform or its precomputed affine map |
-| `^(Transform3\|Affine3)/transform_vector3$` | Apply either representation to a 3D direction |
-| `^Vector3/add_scaled_(batch\|columns)/65539$` | Compare layouts at one slice length |
+| `^Vector2/add_scaled_(batch\|columns)/65539$` | Compare layouts at one slice length |
 
 ## What each case measures
 
@@ -58,7 +55,7 @@ Fixtures are prepared before timing. Each iteration passes the required
 operands through `black_box` and returns the result to Criterion. Assignment
 cases start from the same value each time. Construction, conversion and
 application have separate IDs, so a `to_affine` call made by the benchmark
-to prepare an `Affine3` is excluded from `Affine3/transform_point3`. Work
+to prepare an `Affine2` is excluded from `Affine2/transform_point2`. Work
 performed inside the public method itself is included. For very small
 operations such as `new`, passing inputs and consuming outputs can dominate.
 
@@ -97,8 +94,8 @@ cargo bench -p vonk-math --bench vonk-math -- --baseline pre-thin
 For a longer check of a single operation, run both commands with the same filter:
 
 ```sh
-cargo bench -p vonk-math --bench vonk-math -- '^Vector3/cross$' --measurement-time 3 --sample-size 100 --save-baseline cross
-cargo bench -p vonk-math --bench vonk-math -- '^Vector3/cross$' --measurement-time 3 --sample-size 100 --baseline cross
+cargo bench -p vonk-math --bench vonk-math -- '^Vector2/perp_dot$' --measurement-time 3 --sample-size 100 --save-baseline perp_dot
+cargo bench -p vonk-math --bench vonk-math -- '^Vector2/perp_dot$' --measurement-time 3 --sample-size 100 --baseline perp_dot
 ```
 
 ## Mapping cases to the API
@@ -111,10 +108,10 @@ the number, algebra and structured cases.
 |---|---|
 | [vectors.rs](benches/vonk-math/vectors.rs) and [batches.rs](benches/vonk-math/batches.rs) | Single vectors, inherent distance methods and slice operations grouped by input size. |
 | [sizes.rs](benches/vonk-math/sizes.rs) | Size construction, conversions and arithmetic. |
-| [matrices.rs](benches/vonk-math/matrices.rs), [rotations.rs](benches/vonk-math/rotations.rs) and [transforms.rs](benches/vonk-math/transforms.rs) | Square matrices, angles, quaternions, local transforms and affine maps. |
-| [extended.rs](benches/vonk-math/extended.rs) | `Scalar`, `UnitVector2/3/4`, point arithmetic, component comparisons, typed point and normal transforms, rotations, bases and projections. `Rotation3` shares `UnitQuaternion`. |
-| [extensions.rs](benches/vonk-math/extensions.rs) | Numbers, intervals, `DualQuaternion`, independent and uniform scales, coordinate conversions and triangle interpolation. `Homogeneous2/transform` and `Homogeneous3/transform` measure left multiplication by the corresponding square matrix. |
-| [algebra.rs](benches/vonk-math/algebra.rs) | `VectorN`, `Matrix`, `ProductSum`, compact affine aliases and `SymmetricMatrix3`. Rectangular aliases use generic operations; the affine-specific conversions are under `Matrix2x3` and `Matrix3x4`. |
+| [matrices.rs](benches/vonk-math/matrices.rs), [rotations.rs](benches/vonk-math/rotations.rs) and [transforms.rs](benches/vonk-math/transforms.rs) | Square matrices, angles, local transforms and affine maps. |
+| [extended.rs](benches/vonk-math/extended.rs) | `Scalar`, `UnitVector2`, point arithmetic, component comparisons, typed point and normal transforms, rotations and bases. |
+| [extensions.rs](benches/vonk-math/extensions.rs) | Numbers, intervals, independent and uniform scales, coordinate conversions and triangle interpolation. `Homogeneous2/transform` measures left multiplication by the corresponding square matrix. |
+| [algebra.rs](benches/vonk-math/algebra.rs) | `VectorN`, `Matrix`, `ProductSum`, compact affine aliases and `SymmetricMatrix3`. Rectangular aliases use generic operations; the affine-specific conversions are under `Matrix2x3`. |
 | [structured.rs](benches/vonk-math/structured.rs) | Turns, translations, shear, diagonal and rational arithmetic, and construction, factor access and solves for the dense decompositions. |
 
 Generic cases use concrete, fixed shapes. The fixture in the linked source
@@ -123,7 +120,6 @@ separately: the latter reuses a prepared factorization. Failure cases have
 distinct IDs. For example:
 
 ```sh
-cargo bench -p vonk-math --bench vonk-math -- '^Projection3/project(/zero_w)?$'
 cargo bench -p vonk-math --bench vonk-math -- '^LUDecomposition/(try_new(/singular)?|solve)$'
 cargo bench -p vonk-math --bench vonk-math -- '^SingularValueDecomposition/with_max_sweeps(/exhausted)?$'
 ```
@@ -135,10 +131,9 @@ cargo bench -p vonk-math --bench vonk-math -- '^SingularValueDecomposition/with_
   methods. A rounded unit vector can introduce small differences.
 - For a shared 2D rotation, compute `let pair = angle.sin_cos()` once for
   a `Radians` or `f32` angle and use `point.rotate_sin_cos(pair)` in the loop.
-- For repeated 3D rotations, compute `UnitQuaternion::to_matrix3()` once.
-  For repeated applications of a `Transform2` or `Transform3`, compute
-  `to_affine()` once. Use `transform_point2` or `transform_point3` for
-  positions and `transform_vector2` or `transform_vector3` for directions.
+- For repeated applications of a `Transform2`, compute
+  `to_affine()` once. Use `transform_point2` for
+  positions and `transform_vector2` for directions.
 - `add_scaled_batch` updates positions in place for one time step.
   `normalize_or_zero_batch` normalizes independent directions in place.
 
@@ -169,7 +164,7 @@ cargo rustc -p vonk-math --profile bench --bench vonk-math -- --emit=asm
 ```
 
 Look under `target/release` for `math*.s`. With ThinLTO, inspect the
-benchmark loops as well as `add_scaled_batch` and `cross` in the math crate:
+benchmark loops as well as `add_scaled_batch` and `perp_dot` in the math crate:
 the compiler can copy a function body into its caller.
 
 ## Reusing a transform

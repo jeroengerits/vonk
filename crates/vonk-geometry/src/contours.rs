@@ -1,8 +1,7 @@
 //! Level sets of unit-spaced scalar samples.
 //!
 //! Marching squares extracts planar contours. Shared crossings must agree
-//! across neighboring cells to keep the
-//! extracted boundary connected.
+//! across neighboring cells to keep the extracted boundary connected.
 
 use crate::paths::Wide;
 use crate::{GeometryError, LineSegment2};

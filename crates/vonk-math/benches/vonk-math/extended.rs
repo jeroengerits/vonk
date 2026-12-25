@@ -82,13 +82,13 @@ fn value_traits(c: &mut Criterion) {
         Matrix => m,
     );
     let rows = m.to_array();
-    let xyz = v.to_array();
+    let entries = v.to_array();
     cases!(c, "Matrix",
         "from_array_trait" => Matrix::from(bb(rows)),
         "into_array_trait" => <[[f32;3];3]>::from(bb(m))
     );
     cases!(c, "VectorN",
-        "from_array_trait" => VectorN::from(bb(xyz)),
+        "from_array_trait" => VectorN::from(bb(entries)),
         "into_array_trait" => <[f32;3]>::from(bb(v))
     );
 }

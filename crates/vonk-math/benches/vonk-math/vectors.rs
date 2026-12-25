@@ -89,7 +89,6 @@ macro_rules! vector_cases {
     }};
 }
 
-/// Registers scalar-vector and batch cases for the supported dimensions.
 pub(super) fn benchmarks(c: &mut Criterion) {
     let a = Vector2::new(3.25, -4.5);
     let b = Vector2::new(-1.0, 2.0);

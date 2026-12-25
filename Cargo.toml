@@ -1,0 +1,28 @@
+[workspace]
+members = [
+    "crates/vonk-core",
+    "crates/vonk-sandbox",
+]
+resolver = "3"
+
+[workspace.package]
+repository = "https://github.com/jeroengerits/vonk"
+version = "0.0.1"
+edition = "2024"
+rust-version = "1.101"
+
+[workspace.dependencies]
+vonk-core = { path = "crates/vonk-core", version = "0.0.1" }
+criterion = { version = "0.8.2", default-features = false, features = ["cargo_bench_support"] }
+
+[workspace.lints.clippy]
+cast_sign_loss = "warn"
+checked_conversions = "warn"
+implicit_clone = "warn"
+invalid_upcast_comparisons = "warn"
+large_types_passed_by_value = "warn"
+needless_pass_by_value = "warn"
+return_self_not_must_use = "warn"
+
+[profile.release]
+lto = "thin"

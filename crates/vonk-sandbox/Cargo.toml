@@ -1,0 +1,13 @@
+[package]
+name = "vonk-sandbox"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+description = "Minimal application for checking that vonk-core links"
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+vonk-core.workspace = true

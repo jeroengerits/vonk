@@ -1,0 +1,10 @@
+[package]
+name = "vonk-core"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+description = "Core library for the vonk game engine"
+rust-version.workspace = true
+
+[lints]
+workspace = true

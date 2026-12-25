@@ -15,8 +15,7 @@ The pinned installer in the workflows carries the tool versions and checksums.
 
 Use the `required` job from [CI](workflows/ci.yml) for branch protection.
 It requires success from every upstream job, including the reusable
-[policy workflow](workflows/policy.yml). CI checks benchmark targets for
-compilation only. Timing runs are local and opt-in. PRs run without repository
+[policy workflow](workflows/policy.yml). PRs run without repository
 secrets. Checkouts discard credentials and only main pushes save Rust caches.
 Dependabot checks Cargo and action pins weekly.
 
@@ -41,8 +40,8 @@ bash .github/ci/freshness.sh
 bash .github/ci/api.sh origin/dev
 ```
 
-`rust.sh` builds the selection, runs tests, doctests and executable examples,
-and compiles benchmark targets. It passes `memory` to the event `save_load`
+`rust.sh` builds the selection and runs tests, doctests and executable examples.
+It passes `memory` to the event `save_load`
 example and exercises `sqlite` as well in all-features mode.
 To restrict it to committed changes, compare
 against the merge base:
@@ -92,13 +91,3 @@ Unknown, deleted or shared paths and empty diffs select all packages. Omit
   patch compatibility because `0.0.x` can otherwise skip breaking-change lints.
   The first workspace import establishes the baseline when the previous
   revision contains only CI files. New libraries are reported. Removing a library fails.
-- **Benchmarks:** `bash .github/ci/benchmark.sh <revision>` takes real
-  measurements. Run only on an idle machine when you intend to benchmark.
-  One case per Criterion suite compares the baseline and working tree on the
-  same machine. Packages absent from the baseline revision are reported
-  separately. Run the [event harness](../crates/vonk-event/BENCHMARKS.md)
-  independently. A regression fails when the new median's lower confidence
-  bound exceeds the baseline upper bound by more than 10%. Missing cases or
-  invalid estimates fail. Inspect the local Criterion reports and reproduce
-  on dedicated hardware before attributing a slowdown to code. The self-test
-  uses synthetic estimates and never measures performance.

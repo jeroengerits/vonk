@@ -14,8 +14,8 @@ handling and built a temporary Rust library. No project source was required.
 
 ## 2. Import the workspace in dependency order
 
-Keep each crate's implementation, tests, examples, documentation and declared
-benchmark targets together. Update `Cargo.toml` and `Cargo.lock` in the same
+Keep each crate's implementation, tests, examples and documentation
+together. Update `Cargo.toml` and `Cargo.lock` in the same
 commit as each new member. Check each intermediate workspace before continuing.
 
 | Commit | Scope |
@@ -65,12 +65,8 @@ bash .github/ci/self-test.sh
 bash .github/ci/quality.sh
 cargo xtest
 cargo xdoctest
-cargo check --locked --workspace --examples --benches
+cargo check --locked --workspace --examples
 ```
-
-CI may compile and lint benchmark targets. **Never run benchmarks in CI.**
-There is no scheduled, push, pull request or manual benchmark workflow.
-The comparison self-test uses synthetic data. Local timing requires an explicit request.
 
 ```sh
 git push origin dev

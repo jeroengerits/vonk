@@ -20,11 +20,6 @@ rusqlite = { version = "0.44", optional = true, features = ["bundled"] }
 stats_alloc = "0.1.10"
 tempfile = "3"
 
-[[bench]]
-name = "vonk-event"
-path = "benches/vonk-event/main.rs"
-harness = false
-
 [[test]]
 name = "lib"
 path = "src/lib.test.rs"

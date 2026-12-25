@@ -52,7 +52,6 @@ opencode.jsonc
 *.profdata
 *.profraw.gz
 *.dSYM/
-/criterion/
 /coverage/
 /lcov.info
 /flamegraph.svg

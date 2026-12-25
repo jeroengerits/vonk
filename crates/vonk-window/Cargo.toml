@@ -23,9 +23,6 @@ sdl2 = { version = "0.38", features = ["use-pkgconfig"], optional = true }
 [target.'cfg(not(target_os = "macos"))'.dependencies]
 sdl2 = { version = "0.38", features = ["bundled", "static-link"], optional = true }
 
-[dev-dependencies]
-criterion.workspace = true
-
 [[test]]
 name = "lib"
 path = "src/lib.test.rs"
@@ -37,9 +34,4 @@ path = "src/frame.test.rs"
 [[test]]
 name = "desktop"
 path = "src/desktop.test.rs"
-required-features = ["desktop"]
-
-[[bench]]
-name = "vonk-window"
-harness = false
 required-features = ["desktop"]

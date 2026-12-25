@@ -12,13 +12,6 @@ workspace = true
 [dependencies]
 vonk-board.workspace = true
 
-[dev-dependencies]
-criterion.workspace = true
-
 [[test]]
 name = "lib"
 path = "src/lib.test.rs"
-
-[[bench]]
-name = "vonk-pathfinding"
-harness = false

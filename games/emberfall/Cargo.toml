@@ -21,7 +21,6 @@ vonk-core.workspace = true
 
 [dev-dependencies]
 tempfile = "3"
-criterion.workspace = true
 
 [[test]]
 name = "lib"
@@ -42,8 +41,3 @@ path = "src/host.test.rs"
 [[test]]
 name = "view"
 path = "src/view.test.rs"
-
-[[bench]]
-name = "emberfall"
-path = "benches/emberfall/main.rs"
-harness = false

@@ -9,13 +9,6 @@ description = "Seeded simulation sequences and shuffles"
 [lints]
 workspace = true
 
-[dev-dependencies]
-criterion.workspace = true
-
 [[test]]
 name = "lib"
 path = "src/lib.test.rs"
-
-[[bench]]
-name = "vonk-random"
-harness = false

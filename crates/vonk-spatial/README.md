@@ -29,7 +29,7 @@ cargo doc --locked -p vonk-spatial --no-deps
 ```
 
 The [cross-index tests](src/spatial.test.rs) compare queries with direct
-scans. See [benchmarks](BENCHMARKS.md) for operation IDs and filters.
+scans.
 
 ## Ray candidates
 

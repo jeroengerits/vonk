@@ -9,9 +9,6 @@ description = "Iterator extensions for grouping, indexing, selection and ranking
 [lints]
 workspace = true
 
-[dev-dependencies]
-criterion.workspace = true
-
 [[test]]
 name = "lib"
 path = "src/lib.test.rs"
@@ -39,7 +36,3 @@ path = "src/sets.test.rs"
 [[test]]
 name = "aggregation"
 path = "src/aggregation.test.rs"
-
-[[bench]]
-name = "vonk-collection"
-harness = false

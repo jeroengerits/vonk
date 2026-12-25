@@ -9,9 +9,6 @@ rust-version.workspace = true
 [lints]
 workspace = true
 
-[dev-dependencies]
-criterion.workspace = true
-
 [[test]]
 name = "affines"
 path = "src/affines.test.rs"
@@ -91,7 +88,3 @@ path = "src/unit.test.rs"
 [[test]]
 name = "vectors"
 path = "src/vectors.test.rs"
-
-[[bench]]
-name = "vonk-math"
-harness = false

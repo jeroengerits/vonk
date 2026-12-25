@@ -52,5 +52,4 @@ cargo run --locked -p vonk-collection --example inventory
 cargo run --locked -p vonk-collection --example entities
 cargo run --locked -p vonk-collection --example assets
 cargo test --locked -p vonk-collection
-cargo check --locked -p vonk-collection --benches
 ```

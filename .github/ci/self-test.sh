@@ -48,26 +48,6 @@ check_scope "$all" crates/removed/src/lib.rs
 check_scope "$all" crates/vonk-string/src/lib.rs Cargo.lock
 echo "Package selection: direct, transitive, dev, binary, removed and global changes passed."
 
-dir=$(mktemp -d)
-trap 'rm -rf "$dir"' EXIT
-estimate() {
-    jq -n --argjson n "$1" '{median:{point_estimate:$n,
-        confidence_interval:{lower_bound:($n-1),upper_bound:($n+1)}}}'
-}
-for package in checksum collection collision config geometry id math serialization spatial string time; do
-    mkdir -p "$dir"/{base,head}/"$package"/case/new
-    estimate 100 > "$dir/base/$package/case/new/estimates.json"
-    estimate 110 > "$dir/head/$package/case/new/estimates.json"
-done
-bash .github/ci/compare.sh "$dir" >/dev/null
-sample="$dir/head/checksum/case/new/estimates.json"
-estimate 130 > "$sample"
-if bash .github/ci/compare.sh "$dir" > "$dir/log"; then exit 1; fi
-grep -q 'REGRESSION: checksum/case' "$dir/log"
-rm "$sample"
-if bash .github/ci/compare.sh "$dir" >/dev/null 2>&1; then exit 1; fi
-echo "Synthetic Criterion reports: tolerance, regression and missing data passed."
-
 jq -L .github/ci -ner '
     include "versions";
     def graph($v): {packages:[{name:"fixture",version:$v,source:"registry"}]};

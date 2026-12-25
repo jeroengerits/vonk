@@ -12,9 +12,6 @@ workspace = true
 [dependencies]
 vonk-math.workspace = true
 
-[dev-dependencies]
-criterion.workspace = true
-
 [[test]]
 name = "lib"
 path = "src/lib.test.rs"
@@ -58,7 +55,3 @@ path = "src/subdivisions.test.rs"
 [[test]]
 name = "algorithms"
 path = "src/algorithms.test.rs"
-
-[[bench]]
-name = "vonk-geometry"
-harness = false

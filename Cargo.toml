@@ -82,7 +82,6 @@ vonk-debug = { path = "crates/vonk-debug", version = "0.0.1" }
 vonk-math = { path = "crates/vonk-math", version = "0.0.1" }
 vonk-geometry = { path = "crates/vonk-geometry", version = "0.0.1" }
 vonk-spatial = { path = "crates/vonk-spatial", version = "0.0.1" }
-criterion = { version = "0.8.2", default-features = false, features = ["cargo_bench_support"] }
 
 [workspace.lints.clippy]
 cast_sign_loss = "warn"

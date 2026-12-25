@@ -9,9 +9,6 @@ description = "Validated typed settings and explicit environment overrides"
 [lints]
 workspace = true
 
-[dev-dependencies]
-criterion.workspace = true
-
 [[test]]
 name = "lib"
 path = "src/lib.test.rs"
@@ -23,7 +20,3 @@ path = "src/settings.test.rs"
 [[test]]
 name = "environment"
 path = "src/environment.test.rs"
-
-[[bench]]
-name = "vonk-config"
-harness = false

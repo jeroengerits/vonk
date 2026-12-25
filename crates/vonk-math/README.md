@@ -81,8 +81,7 @@ of opposite sign are two steps apart. Compare orientations by their action on ba
 
 ## API and coverage
 
-Links lead to implementation or public integration tests. See
-[BENCHMARKS.md](BENCHMARKS.md) for measurements and filtering by operation.
+Links lead to implementation or public integration tests.
 
 ### Foundations
 

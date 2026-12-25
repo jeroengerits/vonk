@@ -9,8 +9,7 @@ simulation, rendering, input and replay, or pick individual [packages](#packages
 for tasks such as collision detection, pathfinding and event delivery.
 
 [Quick start](#quick-start) · [Games](#games) · [Imports](#imports) ·
-[Examples](#try-the-examples) · [Verify changes](#verify-changes) ·
-[Benchmarks](#benchmark-engine-functions)
+[Examples](#try-the-examples) · [Verify changes](#verify-changes)
 
 ## Quick start
 
@@ -301,22 +300,12 @@ bash .github/check-test-targets.sh
 cargo test --locked --workspace --lib --bins --tests
 cargo test --locked --workspace --doc
 cargo check --locked --workspace --examples
-cargo check --locked --workspace --benches
 cargo +stable clippy --locked --workspace --all-targets -- -D warnings
 RUSTDOCFLAGS="-D warnings -D missing_docs" cargo doc --locked --workspace --no-deps
 ```
 
 The two test commands run the workspace tests and Rustdoc examples separately.
 For a single library, use its package name, for example `cargo test --locked -p vonk-collection`.
-Benchmark checks compile the definitions
-without running measurements. See the [vonk-math](crates/vonk-math/BENCHMARKS.md),
-[vonk-geometry](crates/vonk-geometry/BENCHMARKS.md), [vonk-spatial](crates/vonk-spatial/BENCHMARKS.md),
-[vonk-collision](crates/vonk-collision/BENCHMARKS.md), [vonk-string](crates/vonk-string/BENCHMARKS.md)
-and [vonk-collection](crates/vonk-collection/BENCHMARKS.md) guides for case names and baselines.
-Simulation benchmarks cover [time](crates/vonk-time/BENCHMARKS.md),
-[identity](crates/vonk-id/BENCHMARKS.md), [configuration](crates/vonk-config/BENCHMARKS.md),
-[checksums](crates/vonk-checksum/BENCHMARKS.md),
-[records](crates/vonk-serialization/BENCHMARKS.md) and [event delivery](crates/vonk-event/BENCHMARKS.md).
 
 ### Code coverage
 
@@ -325,25 +314,3 @@ library, binary and integration tests with all features enabled. The script
 excludes `*.test.rs` files and fails below 95% workspace line coverage.
 Open `target/coverage/summary.txt` for per-file results and uncovered lines,
 or use `target/coverage/lcov.info` with an LCOV viewer.
-
-## Benchmark engine functions
-
-Run `python3 scripts/benchmark.py` to measure every registered workspace benchmark
-target serially with all features, including Emberfall and SQLite event history.
-The desktop and GPU cases open windows and require a working display. Allow time
-for optimized builds and sampling across the full workspace.
-
-```sh
-python3 scripts/benchmark.py --plan            # Preview targets without measuring
-python3 scripts/benchmark.py --headless        # Omit desktop and GPU cases
-python3 scripts/benchmark.py --quick           # Shorter Criterion sampling
-python3 scripts/benchmark.py --status          # Read the last summary without measuring
-```
-
-The script prints progress and saves `report.md`, `report.json` and individual logs
-under `target/vonk-perf/<UTC run ID>/` in Cargo's target directory. Open `report.md`
-for function medians, confidence intervals, event timing and allocation tables,
-and package exclusions. Failed targets produce a partial report and a nonzero exit.
-`--quick` also works with `--headless`; it leaves the custom event suite unchanged.
-These measurements cover registered function benchmarks. They do not measure
-complete game sessions or frame pacing.

@@ -15,7 +15,7 @@ See [plan](../plan-event.md) for acceptance and dependencies. Commands below use
 | E05 | done | two_hits_one_death_across_render_schedules: [30,30,30] and zero hits; overflow and retry exposed partial staging, duplicate FirePressed. `cargo test --locked -p vonk-event --test headless` 10 passed | tests/support/headless 62e42763, tests/headless, examples/headless a2b50015 | E08 |
 | E08 | done | public_example_matches_headless_trace: empty audio; `cargo test --locked -p vonk-event` 31 passed, fmt, clippy clean. `cargo run --locked -p vonk-event --example headless`: 18,0,0 HP; audio 1,1,0; HUD [18,0], one death, empty next frame, reload 30 | README, headless, baseline E07. Local single-target fixture. | E09–E14 |
 | E06 | done | eviction_does_not_imply_reader_loss: stats, discard, unregistered_attempts missing. `cargo test --locked -p vonk-event --test diagnostics --test live_delivery --lib` 12 passed including seeds 7,1009,5521. `--doc` 5 passed; isolated coverage 98.13% lines (target/event-live-coverage.txt) | bus, channel, diagnostics, tests/diagnostics 964914eb pre-fmt; lock 66f17931 | combined playable gate |
-| E07 | done | steady_state_transport_reuses_capacity: missing Bus/Vector and p95 helpers; `cargo test --locked -p vonk-event --test transport` passed, 4,096 wraps. `cargo bench -p vonk-event --all-features` 72 cases, zero steady allocations; see BENCHMARKS.md for timing and sampling limits | benches/vonk-event/live cf08c231, main, tests/transport f5e66ca6, stats_alloc dev only | E08 |
+| E07 | done | `cargo test --locked -p vonk-event --test transport` checks delivery and capacity reuse over 4,096 ticks | tests/transport, stats_alloc dev only | E08 |
 | E09 | done | shuffled_producers_yield_the_same_trace: nonempty boxes, then bad validation and commit binding; `cargo test --locked -p vonk-event --test dispatch` 7 merge tests passed | dispatcher/merge c90a85e7, queue/outbox, bus; one complete merge per step | E19 |
 | E10 | done | disconnect_before_turn_skips_listener: disconnected listener ran, then one-shot and unwind failures; same command 5 signal tests passed | dispatcher/signal 6446f969; combined scheduling/dispatch/policies/diagnostics/live_delivery 41 passed | E20 |
 | E13 | done | cancelled_handle_cannot_cancel_reused_slot cancelled replacement, backward time and invalid restore accepted; `cargo test --locked -p vonk-event --test scheduling --lib` 22 passed, 12,288 model operations | scheduler ad8edd53, checkpoint, scheduling; zero disables scheduling | E17 |
@@ -34,7 +34,7 @@ See [plan](../plan-event.md) for acceptance and dependencies. Commands below use
 | E24 | done | portable_replay_plays_after_original_store_is_gone missing APIs; `cargo test --locked -p vonk-event --features sqlite --test portable_saves` 14 passed including 6,000-batch spool | stream/format, replay/portable, snapshot/portable, FORMAT.md, fixtures; combined 4b43045d7fb74f68 | E26, temporary disk required |
 | E25 | done | failed_export_preserves_the_previous_save missing helpers, directory destination and interrupted EOF regressions; same portable suite passed, injected write/sync/rename faults and alias checks | same fingerprint; macOS verified, non-Unix alias checks conservative | E26 |
 | E26 | done | memory_and_sqlite_exchange_both_save_kinds missing transfer verification and files; shared run above passed with 3 fresh processes. `cargo run --locked -p vonk-event --no-default-features --example save_load -- memory` and `--features sqlite --example save_load -- sqlite` passed | tests/backend_parity, support/transfer, examples/save_load; 4 backend pairs, head 5/4, corrected 13 HP | E27 |
-| E27 | done | selected_backend_runs_the_same_public_game_loop failed on missing memory instructions then passed for both builds. malformed_pages_cannot_confirm_or_install_a_tick returned Committed for an impossible continuation; fixed, 32 reconstruction, portable and contract tests passed | CI, benchmarks, consumer, documentation, replay/reconciliation, SQLite append barriers | Release checks passed below; no pending test |
+| E27 | done | selected_backend_runs_the_same_public_game_loop failed on missing memory instructions then passed for both builds. malformed_pages_cannot_confirm_or_install_a_tick returned Committed for an impossible continuation; fixed, 32 reconstruction, portable and contract tests passed | CI, consumer, documentation, replay/reconciliation, SQLite append barriers | Release checks passed below; no pending test |
 
 Concurrent edits appeared after E04: config, id, serialization, time, core and shared manifests.
 Preserve these. Registration check initially stopped at `vonk-config/src/lib.test.rs`; `bash .github/check-test-targets.sh` passed after E11–12.
@@ -62,10 +62,9 @@ git ls-files -co --exclude-standard -- crates/vonk-event crates/vonk-checksum Ca
 | `cargo test --workspace --all-features`, `cargo test --locked --workspace --no-default-features` | Both passed. All-feature log contains the event doctests and every named integration target |
 | `cargo fmt --all -- --check`, `bash .github/ci/quality.sh`, `bash .github/ci/self-test.sh`, `bash .github/ci/dependencies.sh`, `git diff --check` | Passed, including registration, strict workspace Clippy and rustdoc with missing docs denied |
 | `cargo clippy -p vonk-event --all-targets --all-features -- -D warnings`, same with `--no-default-features` | Passed both |
-| `RUSTDOCFLAGS='-D warnings' cargo doc -p vonk-event --no-deps --all-features`, `cargo check --locked --workspace --benches`, `cargo build --locked --workspace --release --all-features` | Passed |
+| `RUSTDOCFLAGS='-D warnings' cargo doc -p vonk-event --no-deps --all-features`, `cargo build --locked --workspace --release --all-features` | Passed |
 | `PACKAGES='["vonk-event"]' bash .github/ci/rust.sh all` and `minimal` | Passed. Also ran `headless`, `record_replay`, `save_load -- memory` without SQLite and `save_load -- sqlite` with SQLite directly. All assertions passed |
 | `CARGO_LLVM_COV_TARGET_DIR=target/coverage-event-shared cargo llvm-cov --locked -p vonk-event --all-features --lib --tests --quiet --show-missing-lines` | 95.82% lines, 96.36% functions, 88.97% regions; `bash .github/ci/coverage.sh` passed the workspace gate at 98.25% lines |
-| `cargo bench -p vonk-event --all-features` | Passed; [integrated report](../crates/vonk-event/BENCHMARKS.md). All 72 live rows had zero steady-state allocations and reallocations |
 
 `append_barriers_preserve_the_revision_and_input_together` exercised the real
 adapter on both sides of commit. Child processes had to exit at the barrier
@@ -75,8 +74,8 @@ offline memory-only consumer after the original database is moved. All four
 transfer pairs reproduced S1 at 18 HP and R4 at 0 HP, one death and one timer.
 Corrected prediction ended at 13 HP with one hit effect and no death reward.
 
-Local logs: `target/event-{memory,all,workspace,coverage,quality}-shared.log`,
-`target/event-workspace-coverage.log` and `target/event-benchmark-isolated.log`.
+Local logs: `target/event-{memory,all,workspace,coverage,quality}-shared.log`
+and `target/event-workspace-coverage.log`.
 Uncovered lines include failed reservations, defensive decoding and driver
 errors, database error mapping and file I/O paths. The local run covered
 macOS; other platforms' replacement semantics remain unverified. Long archives

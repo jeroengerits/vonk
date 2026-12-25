@@ -12,13 +12,6 @@ workspace = true
 [dependencies]
 vonk-time.workspace = true
 
-[dev-dependencies]
-criterion.workspace = true
-
 [[test]]
 name = "lib"
 path = "src/lib.test.rs"
-
-[[bench]]
-name = "vonk-app"
-harness = false

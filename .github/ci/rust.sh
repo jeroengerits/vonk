@@ -28,7 +28,7 @@ cargo test "${args[@]}" --bins --tests
 if ((${#libs[@]})); then
     cargo test --locked "${libs[@]}" --doc ${features[@]+"${features[@]}"}
 fi
-cargo check "${args[@]}" --examples --benches
+cargo check "${args[@]}" --examples
 examples=$(jq -r --argjson selected "$selected" '
     .packages[] | .name as $pkg | select($selected | index($pkg)) |
     .targets[] | select(.kind | index("example")) | [$pkg,.name] | @tsv' <<<"$metadata" | tr -d '\r')

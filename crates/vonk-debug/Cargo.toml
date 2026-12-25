@@ -18,7 +18,6 @@ vonk-checksum.workspace = true
 [dev-dependencies]
 vonk-spatial.workspace = true
 vonk-math.workspace = true
-criterion.workspace = true
 
 [[test]]
 name = "lib"
@@ -38,7 +37,3 @@ path = "src/overlay.test.rs"
 [[test]]
 name = "replay"
 path = "src/replay.test.rs"
-
-[[bench]]
-name = "vonk-debug"
-harness = false

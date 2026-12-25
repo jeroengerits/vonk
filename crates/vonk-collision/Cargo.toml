@@ -15,7 +15,6 @@ vonk-geometry.workspace = true
 
 [dev-dependencies]
 vonk-spatial.workspace = true
-criterion.workspace = true
 
 [[test]]
 name = "query"
@@ -56,10 +55,6 @@ path = "src/toi.test.rs"
 [[test]]
 name = "lib"
 path = "src/lib.test.rs"
-
-[[bench]]
-name = "vonk-collision"
-harness = false
 
 [[test]]
 name = "math64"

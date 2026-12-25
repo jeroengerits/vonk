@@ -24,8 +24,6 @@ cargo test --locked -p vonk-geometry --test traits --test bounds --test paths
 cargo doc --locked -p vonk-geometry --no-deps
 ```
 
-See [benchmarks](BENCHMARKS.md) for operation IDs and filters.
-
 ## Shape queries
 
 Import shapes directly from `vonk_geometry`. Each `try_new` checks the input and returns

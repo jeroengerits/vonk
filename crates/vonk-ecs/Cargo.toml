@@ -13,7 +13,6 @@ workspace = true
 vonk-id.workspace = true
 
 [dev-dependencies]
-criterion.workspace = true
 vonk-event.workspace = true
 vonk-random.workspace = true
 vonk-session.workspace = true
@@ -40,7 +39,3 @@ path = "src/schedule.test.rs"
 [[test]]
 name = "commands"
 path = "src/commands.test.rs"
-
-[[bench]]
-name = "vonk-ecs"
-harness = false

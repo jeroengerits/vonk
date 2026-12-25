@@ -324,5 +324,3 @@ install an imported prefix and its saves atomically. Add the constructor to
 cargo test -p vonk-event --no-default-features
 cargo test -p vonk-event --features sqlite --test store_contract --test sqlite_recovery --test backend_parity
 ```
-
-See [measurements and workloads](BENCHMARKS.md) for performance checks.

@@ -9,9 +9,6 @@ description = "Deterministic simulation clocks, fixed steps and timers"
 [lints]
 workspace = true
 
-[dev-dependencies]
-criterion.workspace = true
-
 [[test]]
 name = "lib"
 path = "src/lib.test.rs"
@@ -31,8 +28,4 @@ path = "src/fixed.test.rs"
 [[example]]
 name = "deadline"
 test = true
-harness = false
-
-[[bench]]
-name = "vonk-time"
 harness = false

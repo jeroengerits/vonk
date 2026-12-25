@@ -10,7 +10,6 @@ description = "Software RGB canvas for 2D games"
 workspace = true
 
 [dev-dependencies]
-criterion.workspace = true
 vonk-animation.workspace = true
 
 [[test]]
@@ -32,7 +31,3 @@ path = "src/scene.test.rs"
 [[test]]
 name = "lib"
 path = "src/lib.test.rs"
-
-[[bench]]
-name = "vonk-render"
-harness = false

@@ -17,13 +17,6 @@ vonk-window.workspace = true
 gpu = ["desktop","vonk-window/gpu","dep:vonk-render"]
 desktop = ["vonk-window/desktop"]
 
-[dev-dependencies]
-criterion.workspace = true
-
 [[test]]
 name = "lib"
 path = "src/lib.test.rs"
-
-[[bench]]
-name = "vonk-runtime"
-harness = false

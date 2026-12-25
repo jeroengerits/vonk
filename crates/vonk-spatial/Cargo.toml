@@ -13,9 +13,6 @@ workspace = true
 vonk-geometry.workspace = true
 vonk-math.workspace = true
 
-[dev-dependencies]
-criterion.workspace = true
-
 [[test]]
 name = "lib"
 path = "src/lib.test.rs"
@@ -51,10 +48,6 @@ path = "src/spatial_hash.test.rs"
 [[test]]
 name = "spatial"
 path = "src/spatial.test.rs"
-
-[[bench]]
-name = "vonk-spatial"
-harness = false
 
 [[test]]
 name = "sweep_and_prune"

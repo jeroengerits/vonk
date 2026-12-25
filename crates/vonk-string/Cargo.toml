@@ -9,9 +9,6 @@ rust-version.workspace = true
 [lints]
 workspace = true
 
-[dev-dependencies]
-criterion.workspace = true
-
 [[test]]
 name = "lib"
 path = "src/lib.test.rs"
@@ -31,7 +28,3 @@ path = "src/characters.test.rs"
 [[test]]
 name = "words"
 path = "src/words.test.rs"
-
-[[bench]]
-name = "vonk-string"
-harness = false

@@ -3,34 +3,49 @@ set -euo pipefail
 
 bash .github/ci/windows-test.sh
 
-scope() {
-    printf '%s\0' "$@" | bash .github/ci/scope.sh --stdin
+check_scope() {
+    local expected=$1 actual
+    shift
+    actual=$(printf '%s\0' "$@" | bash .github/ci/scope.sh --stdin)
+    if [[ $actual != "$expected" ]]; then
+        printf 'Scope for %s: expected %s, got %s\n' "$*" "$expected" "$actual" >&2
+        exit 1
+    fi
 }
 all=$(bash .github/ci/scope.sh)
-[[ $(scope games/emberfall/src/main.rs) == '["emberfall"]' ]]
-[[ $(scope games/lantern/src/main.rs) == '["lantern"]' ]]
+games=(emberfall lantern ricochet starbounder)
+for game in "${games[@]}"; do
+    check_scope "[\"$game\"]" "games/$game/src/main.rs"
+done
 engine() {
-    jq -cn --args '["emberfall", "lantern", "vonk-core", "vonk-sandbox", ($ARGS.positional[] | "vonk-" + .)] | sort' "$@"
+    jq -cn --args '$ARGS.positional | sort' "${games[@]}" vonk-core vonk-sandbox "${@/#/vonk-}"
 }
-[[ $(scope crates/vonk-checksum/src/lib.rs) == "$(engine checksum event score serialization session)" ]]
-[[ $(scope crates/vonk-math/src/vectors.rs) == "$(engine collision geometry math spatial)" ]]
-[[ $(scope crates/vonk-spatial/src/bvh.rs) == "$(engine spatial)" ]]
-[[ $(scope crates/vonk-core/src/lib.rs) == "$(engine)" ]]
-[[ $(scope crates/vonk-string/src/words.rs crates/vonk-collection/src/lib.rs) == "$(engine collection string)" ]]
-[[ $(scope crates/vonk-time/src/fixed.rs) == "$(engine app time)" ]]
-[[ $(scope crates/vonk-render/src/lib.rs) == "$(engine render text)" ]]
-[[ $(scope crates/vonk-input/src/lib.rs) == "$(engine input runtime window)" ]]
-[[ $(scope crates/vonk-window/src/lib.rs) == "$(engine window runtime)" ]]
-[[ $(scope crates/vonk-board/src/lib.rs) == "$(engine board pathfinding)" ]]
-[[ $(scope crates/vonk-event/src/lib.rs) == "$(engine event session)" ]]
+check_scope "$(engine checksum debug ecs event score serialization session)" crates/vonk-checksum/src/lib.rs
+check_scope "$(engine collision debug ecs geometry math spatial)" crates/vonk-math/src/vectors.rs
+check_scope "$(engine collision debug ecs spatial)" crates/vonk-spatial/src/bvh.rs
+check_scope "$(engine)" crates/vonk-core/src/lib.rs
+check_scope "$(engine collection string)" crates/vonk-string/src/words.rs crates/vonk-collection/src/lib.rs
+check_scope "$(engine app time)" crates/vonk-time/src/fixed.rs
+check_scope "$(engine debug ecs render runtime text window)" crates/vonk-render/src/lib.rs
+check_scope "$(engine animation debug ecs render runtime text window)" crates/vonk-animation/src/lib.rs
+check_scope "$(engine input runtime window)" crates/vonk-input/src/lib.rs
+check_scope "$(engine window runtime)" crates/vonk-window/src/lib.rs
+check_scope "$(engine board pathfinding)" crates/vonk-board/src/lib.rs
+check_scope "$(engine debug ecs event session)" crates/vonk-event/src/lib.rs
 for crate in storage serialization; do
-    [[ $(scope "crates/vonk-$crate/src/lib.rs") == "$(engine "$crate" score)" ]]
+    check_scope "$(engine "$crate" score)" "crates/vonk-$crate/src/lib.rs"
 done
-for crate in config id app asset audio random state text ui animation particle pathfinding runtime score session; do
-    [[ $(scope "crates/vonk-$crate/src/lib.rs") == "$(engine "$crate")" ]]
+for crate in text session; do
+    check_scope "$(engine "$crate" debug ecs)" "crates/vonk-$crate/src/lib.rs"
 done
-[[ $(scope crates/removed/src/lib.rs) == "$all" ]]
-[[ $(scope crates/vonk-string/src/lib.rs Cargo.lock) == "$all" ]]
+for crate in debug id random; do
+    check_scope "$(engine "$crate" ecs)" "crates/vonk-$crate/src/lib.rs"
+done
+for crate in config app asset audio ecs state ui particle pathfinding runtime score; do
+    check_scope "$(engine "$crate")" "crates/vonk-$crate/src/lib.rs"
+done
+check_scope "$all" crates/removed/src/lib.rs
+check_scope "$all" crates/vonk-string/src/lib.rs Cargo.lock
 echo "Package selection: direct, transitive, dev, binary, removed and global changes passed."
 
 dir=$(mktemp -d)

@@ -6,21 +6,21 @@
 
 use crate::{SpatialError, SpatialError::*};
 use std::collections::HashMap;
-use vonk_math::{Point2, Point3, Scalar};
+use vonk_math::{Point2, Scalar};
 
 #[derive(Debug, Clone, Copy)]
-pub(crate) struct Lattice<const D: usize> {
-    origin: [f64; D],
+pub(crate) struct Lattice {
+    origin: [f64; 2],
     width: f64,
 }
 
-impl<const D: usize> Lattice<D> {
+impl Lattice {
     /// Defines a lattice with a finite origin and positive finite cell width.
     ///
     /// # Errors
     ///
     /// Rejects nonfinite parameters or a nonpositive width.
-    pub(crate) fn new(origin: [Scalar; D], width: Scalar) -> Result<Self, SpatialError> {
+    pub(crate) fn new(origin: [Scalar; 2], width: Scalar) -> Result<Self, SpatialError> {
         if !origin.into_iter().all(Scalar::is_finite) || !width.is_finite() || width <= 0. {
             return Err(InvalidInput);
         }
@@ -37,12 +37,12 @@ impl<const D: usize> Lattice<D> {
     /// Rejects invalid coordinates and indices outside the requested type's range.
     fn cell<I: TryFrom<i128> + Default + Copy>(
         &self,
-        point: [Scalar; D],
-    ) -> Result<[I; D], SpatialError> {
+        point: [Scalar; 2],
+    ) -> Result<[I; 2], SpatialError> {
         if !point.into_iter().all(Scalar::is_finite) {
             return Err(InvalidInput);
         }
-        let mut cell = [I::default(); D];
+        let mut cell = [I::default(); 2];
         for (i, x) in point.into_iter().enumerate() {
             let index = floor_cell(f64::from(x), self.origin[i], self.width)?;
             cell[i] = I::try_from(index).map_err(|_| OutOfDomain)?;
@@ -55,7 +55,7 @@ impl<const D: usize> Lattice<D> {
     /// # Errors
     ///
     /// Rejects nonfinite positions and coordinates outside the signed grid domain.
-    pub(crate) fn signed(&self, point: [Scalar; D]) -> Result<[i32; D], SpatialError> {
+    pub(crate) fn signed(&self, point: [Scalar; 2]) -> Result<[i32; 2], SpatialError> {
         self.cell(point)
     }
 }
@@ -91,7 +91,7 @@ fn floor_cell(x: f64, origin: f64, width: f64) -> Result<i128, SpatialError> {
 /// # Errors
 ///
 /// Rejects zero dimensions and a product that overflows the addressable size.
-pub(crate) fn cell_count<const D: usize>(size: [usize; D]) -> Result<usize, SpatialError> {
+fn cell_count(size: [usize; 2]) -> Result<usize, SpatialError> {
     if size.contains(&0) {
         return Err(InvalidInput);
     }
@@ -105,7 +105,7 @@ pub(crate) fn cell_count<const D: usize>(size: [usize; D]) -> Result<usize, Spat
 /// # Errors
 ///
 /// Reports an out-of-domain coordinate.
-fn offset<const D: usize>(size: [usize; D], cell: [usize; D]) -> Result<usize, SpatialError> {
+fn offset(size: [usize; 2], cell: [usize; 2]) -> Result<usize, SpatialError> {
     let mut index = 0usize;
     for (length, coordinate) in size.into_iter().zip(cell).rev() {
         if coordinate >= length {
@@ -117,7 +117,7 @@ fn offset<const D: usize>(size: [usize; D], cell: [usize; D]) -> Result<usize, S
     Ok(index)
 }
 
-/// Uniform grid storing only occupied signed cells, in two or three dimensions.
+/// Uniform grid storing only occupied signed cells, in two dimensions.
 ///
 /// # Examples
 ///
@@ -130,139 +130,130 @@ fn offset<const D: usize>(size: [usize; D], cell: [usize; D]) -> Result<usize, S
 /// # Ok::<(), vonk_spatial::SpatialError>(())
 /// ```
 ///
-/// ```
-/// let grid = vonk_spatial::SparseGrid::<u8, 3>::try_new(vonk_math::Point3::ORIGIN, 1.)?;
-/// assert_eq!(grid.cell(vonk_math::Point3::ORIGIN)?, [0; 3]);
-/// # Ok::<(), vonk_spatial::SpatialError>(())
-/// ```
-///
-/// ```compile_fail,E0599
-/// let _ = vonk_spatial::SparseGrid::<u8, 4>::try_new(vonk_math::Point3::ORIGIN, 1.);
+/// ```compile_fail,E0277
+/// let _ = vonk_spatial::SparseGrid::<u8, 4>::try_new(vonk_math::Point2::ORIGIN, 1.);
 /// ```
 #[derive(Debug, Clone)]
-pub struct SparseGrid<T, const D: usize> {
-    lattice: Lattice<D>,
-    values: HashMap<[i32; D], T>,
+pub struct SparseGrid<T, const D: usize>
+where
+    [(); D]: crate::spatial::Planar,
+{
+    lattice: Lattice,
+    values: HashMap<[i32; 2], T>,
 }
 
-macro_rules! grids {
-    ($grid:ident, $point:ident, $d:literal) => {
-        /// A bounded uniform grid with X varying fastest in storage.
-        #[derive(Debug, Clone)]
-        pub struct $grid<T> {
-            pub(crate) size: [usize; $d],
-            lattice: Lattice<$d>,
-            values: Vec<T>,
-        }
-
-        impl<T> $grid<T> {
-            /// Takes ownership of one value per cell, starting at the lower corner `origin`.
-            ///
-            /// # Errors
-            /// Returns [`InvalidInput`] for a zero dimension, wrong value count, nonfinite
-            /// origin or nonpositive or nonfinite width. A size product exceeding `usize`
-            /// returns [`SizeOverflow`].
-            pub fn try_new(
-                size: [usize; $d],
-                origin: $point,
-                width: Scalar,
-                values: Vec<T>,
-            ) -> Result<Self, SpatialError> {
-                if cell_count(size)? != values.len() {
-                    return Err(InvalidInput);
-                }
-                let lattice = Lattice::new(origin.to_array(), width)?;
-                Ok(Self {
-                    size,
-                    lattice,
-                    values,
-                })
-            }
-
-            /// Finds the zero-based cell containing `point`, including lower faces only.
-            ///
-            /// # Errors
-            /// Returns [`InvalidInput`] for a nonfinite point and [`OutOfDomain`] outside
-            /// the grid, including its outer upper faces.
-            pub fn cell(&self, point: $point) -> Result<[usize; $d], SpatialError> {
-                let cell = self.lattice.cell(point.to_array())?;
-                offset(self.size, cell)?;
-                Ok(cell)
-            }
-
-            /// Borrows the value at `cell`.
-            ///
-            /// # Errors
-            /// Returns [`OutOfDomain`] if any coordinate reaches or exceeds its dimension.
-            pub fn get(&self, cell: [usize; $d]) -> Result<&T, SpatialError> {
-                let index = offset(self.size, cell)?;
-                debug_assert!(index < self.values.len());
-                Ok(&self.values[index])
-            }
-
-            /// Borrows the value at `cell` for modification.
-            ///
-            /// # Errors
-            /// Returns [`OutOfDomain`] if any coordinate reaches or exceeds its dimension.
-            pub fn get_mut(&mut self, cell: [usize; $d]) -> Result<&mut T, SpatialError> {
-                let index = offset(self.size, cell)?;
-                Ok(&mut self.values[index])
-            }
-
-            /// Borrows all values in storage order, with X varying fastest.
-            pub fn iter(&self) -> std::slice::Iter<'_, T> {
-                self.values.iter()
-            }
-        }
-
-        impl<T> SparseGrid<T, $d> {
-            /// Creates an empty grid with `origin` at the lower corner of cell zero.
-            ///
-            /// # Errors
-            /// Returns [`InvalidInput`] for nonfinite data or nonpositive width.
-            pub fn try_new(origin: $point, width: Scalar) -> Result<Self, SpatialError> {
-                let lattice = Lattice::new(origin.to_array(), width)?;
-                Ok(Self {
-                    lattice,
-                    values: HashMap::new(),
-                })
-            }
-
-            /// Finds the signed cell containing `point`, including lower faces only.
-            ///
-            /// # Errors
-            /// Returns [`InvalidInput`] for a nonfinite point and [`OutOfDomain`] if
-            /// any resulting coordinate lies outside the `i32` range.
-            pub fn cell(&self, point: $point) -> Result<[i32; $d], SpatialError> {
-                self.lattice.signed(point.to_array())
-            }
-
-            /// Borrows the value at `cell`, or returns `None` for an empty cell.
-            pub fn get(&self, cell: [i32; $d]) -> Option<&T> {
-                self.values.get(&cell)
-            }
-
-            /// Borrows an occupied cell for modification without inserting on a miss.
-            pub fn get_mut(&mut self, cell: [i32; $d]) -> Option<&mut T> {
-                self.values.get_mut(&cell)
-            }
-
-            /// Stores `value`, returning the displaced value if present.
-            pub fn insert(&mut self, cell: [i32; $d], value: T) -> Option<T> {
-                self.values.insert(cell, value)
-            }
-
-            /// Empties `cell`, returning its previous value if present.
-            pub fn remove(&mut self, cell: [i32; $d]) -> Option<T> {
-                self.values.remove(&cell)
-            }
-
-            /// Borrows occupied values with their cell coordinates in arbitrary order.
-            pub fn iter(&self) -> impl Iterator<Item = ([i32; $d], &T)> {
-                self.values.iter().map(|(&cell, value)| (cell, value))
-            }
-        }
-    };
+/// A bounded uniform grid with X varying fastest in storage.
+#[derive(Debug, Clone)]
+pub struct Grid2<T> {
+    size: [usize; 2],
+    lattice: Lattice,
+    values: Vec<T>,
 }
-grids!(Grid2, Point2, 2);
-grids!(Grid3, Point3, 3);
+
+impl<T> Grid2<T> {
+    /// Takes ownership of one value per cell, starting at the lower corner `origin`.
+    ///
+    /// # Errors
+    /// Returns [`InvalidInput`] for a zero dimension, wrong value count, nonfinite
+    /// origin or nonpositive or nonfinite width. A size product exceeding `usize`
+    /// returns [`SizeOverflow`].
+    pub fn try_new(
+        size: [usize; 2],
+        origin: Point2,
+        width: Scalar,
+        values: Vec<T>,
+    ) -> Result<Self, SpatialError> {
+        if cell_count(size)? != values.len() {
+            return Err(InvalidInput);
+        }
+        let lattice = Lattice::new(origin.to_array(), width)?;
+        Ok(Self {
+            size,
+            lattice,
+            values,
+        })
+    }
+
+    /// Finds the zero-based cell containing `point`, including lower faces only.
+    ///
+    /// # Errors
+    /// Returns [`InvalidInput`] for a nonfinite point and [`OutOfDomain`] outside
+    /// the grid, including its outer upper faces.
+    pub fn cell(&self, point: Point2) -> Result<[usize; 2], SpatialError> {
+        let cell = self.lattice.cell(point.to_array())?;
+        offset(self.size, cell)?;
+        Ok(cell)
+    }
+
+    /// Borrows the value at `cell`.
+    ///
+    /// # Errors
+    /// Returns [`OutOfDomain`] if any coordinate reaches or exceeds its dimension.
+    pub fn get(&self, cell: [usize; 2]) -> Result<&T, SpatialError> {
+        let index = offset(self.size, cell)?;
+        debug_assert!(index < self.values.len());
+        Ok(&self.values[index])
+    }
+
+    /// Borrows the value at `cell` for modification.
+    ///
+    /// # Errors
+    /// Returns [`OutOfDomain`] if any coordinate reaches or exceeds its dimension.
+    pub fn get_mut(&mut self, cell: [usize; 2]) -> Result<&mut T, SpatialError> {
+        let index = offset(self.size, cell)?;
+        Ok(&mut self.values[index])
+    }
+
+    /// Borrows all values in storage order, with X varying fastest.
+    pub fn iter(&self) -> std::slice::Iter<'_, T> {
+        self.values.iter()
+    }
+}
+
+impl<T> SparseGrid<T, 2> {
+    /// Creates an empty grid with `origin` at the lower corner of cell zero.
+    ///
+    /// # Errors
+    /// Returns [`InvalidInput`] for nonfinite data or nonpositive width.
+    pub fn try_new(origin: Point2, width: Scalar) -> Result<Self, SpatialError> {
+        let lattice = Lattice::new(origin.to_array(), width)?;
+        Ok(Self {
+            lattice,
+            values: HashMap::new(),
+        })
+    }
+
+    /// Finds the signed cell containing `point`, including lower faces only.
+    ///
+    /// # Errors
+    /// Returns [`InvalidInput`] for a nonfinite point and [`OutOfDomain`] if
+    /// any resulting coordinate lies outside the `i32` range.
+    pub fn cell(&self, point: Point2) -> Result<[i32; 2], SpatialError> {
+        self.lattice.signed(point.to_array())
+    }
+
+    /// Borrows the value at `cell`, or returns `None` for an empty cell.
+    pub fn get(&self, cell: [i32; 2]) -> Option<&T> {
+        self.values.get(&cell)
+    }
+
+    /// Borrows an occupied cell for modification without inserting on a miss.
+    pub fn get_mut(&mut self, cell: [i32; 2]) -> Option<&mut T> {
+        self.values.get_mut(&cell)
+    }
+
+    /// Stores `value`, returning the displaced value if present.
+    pub fn insert(&mut self, cell: [i32; 2], value: T) -> Option<T> {
+        self.values.insert(cell, value)
+    }
+
+    /// Empties `cell`, returning its previous value if present.
+    pub fn remove(&mut self, cell: [i32; 2]) -> Option<T> {
+        self.values.remove(&cell)
+    }
+
+    /// Borrows occupied values with their cell coordinates in arbitrary order.
+    pub fn iter(&self) -> impl Iterator<Item = ([i32; 2], &T)> {
+        self.values.iter().map(|(&cell, value)| (cell, value))
+    }
+}

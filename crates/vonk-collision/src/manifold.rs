@@ -1,10 +1,10 @@
 use crate::{ContactPoint, math64::V};
 
 /// Retains a deepest contact and spreads the remaining witnesses across the patch.
-pub(crate) fn reduce<const D: usize>(mut points: Vec<ContactPoint<D>>) -> Vec<ContactPoint<D>> {
-    let mut selected: Vec<ContactPoint<D>> = Vec::new();
-    while !points.is_empty() && selected.len() < if D == 2 { 2 } else { 4 } {
-        let score = |p: &ContactPoint<D>| {
+pub(crate) fn reduce(mut points: Vec<ContactPoint<2>>) -> Vec<ContactPoint<2>> {
+    let mut selected: Vec<ContactPoint<2>> = Vec::new();
+    while !points.is_empty() && selected.len() < 2 {
+        let score = |p: &ContactPoint<2>| {
             if selected.is_empty() {
                 return p.depth;
             }

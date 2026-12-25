@@ -30,6 +30,8 @@ const TILE: [(Color, Color); 6] = [
 
 #[derive(PartialEq, Eq)]
 struct Scene {
+    #[cfg(feature = "debug-tools")]
+    overlay: bool,
     screen: Screen,
     selection: Option<usize>,
     muted: bool,
@@ -54,6 +56,8 @@ impl Scene {
             *slot = cell;
         }
         Self {
+            #[cfg(feature = "debug-tools")]
+            overlay: host.tools.overlay || host.tools.paused(),
             screen: host.screen(),
             selection: host.selected(),
             muted: host.muted(),
@@ -81,6 +85,10 @@ impl Scene {
 }
 
 pub struct View {
+    #[cfg(feature = "debug-tools")]
+    history: vonk_core::debug::Metrics,
+    #[cfg(feature = "sprites")]
+    tiles: vonk_core::render::Texture,
     canvas: Canvas,
     font: Font,
     last: Option<Scene>,
@@ -90,6 +98,10 @@ pub struct View {
 impl View {
     pub fn new() -> Result<Self> {
         Ok(Self {
+            #[cfg(feature = "debug-tools")]
+            history: vonk_core::debug::Metrics::new(320),
+            #[cfg(feature = "sprites")]
+            tiles: Self::tile_sheet()?,
             canvas: Canvas::new(WIDTH, HEIGHT)?,
             font: Font::decode(FONT)?,
             last: None,
@@ -350,15 +362,55 @@ impl View {
         }
     }
 
-    fn ember(&mut self, x: i32, y: i32, kind: u8, lit: bool) {
+    fn paint_tile(canvas: &mut Canvas, x: i32, y: i32, kind: u8, lit: bool) {
         let (fill, shade) = TILE[usize::from(kind - 1)];
-        self.rect(x + 1, y + 1, 24, 24, if lit { IVORY } else { shade });
-        self.rect(x + 3, y + 3, 20, 20, shade);
-        self.rect(x + 3, y + 3, 20, 17, fill);
-        self.rect(x + 4, y + 3, 17, 2, IVORY);
-        self.rect(x + 3, y + 5, 2, 9, IVORY);
-        self.diamond(x + 13, y + 12, 5, shade);
-        self.diamond(x + 13, y + 11, if lit { 4 } else { 2 }, IVORY);
+        canvas.fill(
+            Rect::new(x + 1, y + 1, 24, 24),
+            if lit { IVORY } else { shade },
+        );
+        canvas.fill(Rect::new(x + 3, y + 3, 20, 20), shade);
+        canvas.fill(Rect::new(x + 3, y + 3, 20, 17), fill);
+        canvas.fill(Rect::new(x + 4, y + 3, 17, 2), IVORY);
+        canvas.fill(Rect::new(x + 3, y + 5, 2, 9), IVORY);
+        canvas.diamond(x + 13, y + 12, 5, shade);
+        canvas.diamond(x + 13, y + 11, if lit { 4 } else { 2 }, IVORY);
+    }
+
+    #[cfg(feature = "sprites")]
+    fn tile_sheet() -> Result<vonk_core::render::Texture> {
+        let width = TILE.len() as u32 * 24;
+        let mut sheet = Canvas::new(width, 48)?;
+        for kind in 1..=TILE.len() as u8 {
+            for lit in [false, true] {
+                Self::paint_tile(
+                    &mut sheet,
+                    i32::from(kind - 1) * 24 - 1,
+                    i32::from(lit) * 24 - 1,
+                    kind,
+                    lit,
+                );
+            }
+        }
+        let rgba = sheet
+            .pixels()
+            .as_chunks::<3>()
+            .0
+            .iter()
+            .flat_map(|&[r, g, b]| [r, g, b, 255])
+            .collect();
+        vonk_core::render::Texture::new(width, 48, rgba).ok_or_else(|| "invalid ember tiles".into())
+    }
+
+    fn ember(&mut self, x: i32, y: i32, kind: u8, lit: bool) {
+        #[cfg(feature = "sprites")]
+        {
+            let source = Rect::new(i32::from(kind - 1) * 24, i32::from(lit) * 24, 24, 24);
+            let tile =
+                vonk_core::render::Sprite::new(&self.tiles, source).expect("known tile color");
+            self.canvas.blit(tile, Rect::new(x + 1, y + 1, 24, 24));
+        }
+        #[cfg(not(feature = "sprites"))]
+        Self::paint_tile(&mut self.canvas, x, y, kind, lit);
     }
 
     fn kiln(&mut self, game: &Game, effect: Option<Impact>) {
@@ -607,8 +659,16 @@ impl View {
     }
 
     pub fn update(&mut self, host: &Host) -> bool {
+        #[cfg(feature = "debug-tools")]
+        let start = std::time::Instant::now();
         let scene = Scene::capture(host);
-        if self.last.as_ref() == Some(&scene) {
+        #[cfg(feature = "debug-tools")]
+        let refresh = scene.overlay;
+        #[cfg(not(feature = "debug-tools"))]
+        let refresh = false;
+        if !refresh && self.last.as_ref() == Some(&scene) {
+            #[cfg(feature = "debug-tools")]
+            self.history.push(host.sample);
             return false;
         }
         self.canvas.clear(COAL);
@@ -636,6 +696,20 @@ impl View {
         if !scene.message.is_empty() {
             self.rect(174, 451, 292, 28, NIGHT);
             self.centered(scene.message, 320, 458, 2, GOLD);
+        }
+        #[cfg(feature = "debug-tools")]
+        {
+            let mut sample = host.sample;
+            sample.draw = start.elapsed().as_nanos() as u64;
+            self.history.push(sample);
+            if scene.overlay {
+                vonk_core::debug::overlay(
+                    &mut self.canvas,
+                    &self.font,
+                    &self.history,
+                    host.tools.paused() || scene.screen == Screen::Paused,
+                );
+            }
         }
         self.last = Some(scene);
         true

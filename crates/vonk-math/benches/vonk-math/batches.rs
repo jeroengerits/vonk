@@ -7,7 +7,7 @@
 use std::hint::black_box;
 
 use criterion::{BatchSize, BenchmarkGroup, BenchmarkId, Throughput, measurement::WallTime};
-use vonk_math::{Vector2, Vector3, Vector4};
+use vonk_math::Vector2;
 
 const DT: f32 = 1.0 / 60.0;
 
@@ -90,5 +90,3 @@ macro_rules! batch_cases {
 }
 
 batch_cases!(vector2, Vector2, 2);
-batch_cases!(vector3, Vector3, 3);
-batch_cases!(vector4, Vector4, 4);

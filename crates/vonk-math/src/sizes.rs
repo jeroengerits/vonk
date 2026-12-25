@@ -1,10 +1,10 @@
-//! Width, height and depth for pixel grids and continuous geometry.
+//! Width and height for pixel grids and continuous geometry.
 //!
-//! Dimensions follow X, Y, Z order. Construction preserves the supplied values,
+//! Dimensions follow X, Y order. Construction preserves the supplied values,
 //! including negative extents. Check `is_empty` before using a size as a
 //! region.
 
-use crate::{Vector2, Vector3};
+use crate::Vector2;
 
 /// Planar dimensions, in width and height order.
 ///
@@ -23,27 +23,6 @@ pub struct Size2<T = f32> {
     /// Extent along Y.
     pub height: T,
 }
-
-/// Spatial dimensions, in width, height and depth order.
-///
-/// # Examples
-///
-/// ```
-/// use vonk_math::Size3;
-/// let grid = Size3::new(64, 32, 0);
-/// assert!(grid.is_empty());
-/// ```
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-#[must_use]
-pub struct Size3<T = f32> {
-    /// Extent along X.
-    pub width: T,
-    /// Extent along Y.
-    pub height: T,
-    /// Extent along Z.
-    pub depth: T,
-}
-
 macro_rules! dimensions {
     ($size:ident, $vector:ident, $count:literal, $($field:ident: $axis:ident),+) => {
         impl<T> $size<T> {
@@ -90,4 +69,3 @@ macro_rules! dimensions {
 }
 
 dimensions!(Size2, Vector2, 2, width: x, height: y);
-dimensions!(Size3, Vector3, 3, width: x, height: y, depth: z);

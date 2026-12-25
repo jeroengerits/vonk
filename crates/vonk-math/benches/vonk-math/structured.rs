@@ -59,7 +59,6 @@ pub(super) fn run(c: &mut Criterion) {
         };
     }
     maps!(Vector2, Point2, Translation2, Shear2, 2.);
-    maps!(Vector3, Point3, Translation3, Shear3, 2., -1., 0.3);
     let d = DiagonalMatrix::new([2., -1., 3.]);
     let z = DiagonalMatrix::new([0., 1., 1.]);
     let x = VectorN::from_array([1., 2., 3.]);

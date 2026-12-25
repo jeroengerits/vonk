@@ -1,5 +1,43 @@
 include!("flight.rs");
 
+#[cfg(feature = "debug-tools")]
+#[test]
+fn debugger_steps_without_held_thrust_or_elapsed_time() {
+    let mut g = launch();
+    let click = |n| Event::Button(Button::Mouse(n), true);
+    key(&mut g, Key::Up, true);
+    g.event(click(3));
+    g.update(STEP * 10).unwrap();
+    assert_eq!(g.ticks, 0);
+    g.event(click(1));
+    g.update(0).unwrap();
+    assert_eq!((g.ticks, g.fuel), (1, CAPACITY));
+    g.event(click(3));
+    g.update(STEP * 10).unwrap();
+    assert_eq!(g.ticks, 1);
+    g.update(STEP).unwrap();
+    assert_eq!(g.ticks, 2);
+}
+
+#[cfg(feature = "ecs")]
+#[test]
+fn exhaust_expires_after_coasting_and_clears_on_retry() {
+    let mut g = launch();
+    let count = |g: &Flight| g.exhaust.query::<(Point2, u8)>().count();
+    key(&mut g, Key::Up, true);
+    g.update(STEP).unwrap();
+    assert!(count(&g) > 0);
+    key(&mut g, Key::Up, false);
+    for _ in 0..24 {
+        g.update(STEP).unwrap();
+    }
+    assert_eq!(count(&g), 0);
+    key(&mut g, Key::Up, true);
+    g.update(STEP).unwrap();
+    key(&mut g, Key::R, true);
+    assert_eq!(count(&g), 0);
+}
+
 #[test]
 fn crossing_paths_hit_even_if_the_endpoints_are_clear() {
     assert!(

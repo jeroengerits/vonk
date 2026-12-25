@@ -50,17 +50,11 @@ fn value_traits(c: &mut Criterion) {
     defaults!(
         Complex,
         Translation2,
-        Translation3,
-        DualQuaternion,
         OrthonormalBasis2,
-        OrthonormalBasis3,
         Shear2,
-        Shear3,
         Similarity2,
-        Similarity3,
         Turns,
         Scale2,
-        Scale3,
         SymmetricMatrix3
     );
     macro_rules! equality {
@@ -73,26 +67,15 @@ fn value_traits(c: &mut Criterion) {
         };
     }
     let m = Matrix::from(Matrix3::IDENTITY);
-    let v = VectorN::from(Vector3::ONE);
-    let angle = Radians::new(0.5);
+    let v = VectorN::from_array([1_f32; 3]);
     equality!(
-        AxisAngle => AxisAngle::try_new(Vector3::X, angle).unwrap(),
-        Cylindrical => Cylindrical::from_cartesian(Vector3::ONE).unwrap(),
-        Spherical => Spherical::from_cartesian(Vector3::ONE).unwrap(),
         Polar => Polar::from_cartesian(Vector2::ONE).unwrap(),
-        Projection3 => Projection3::perspective(angle, 1., 1., 10.).unwrap(),
         Barycentric => Barycentric::try_new(0.25, 0.5).unwrap(),
         DiagonalMatrix => DiagonalMatrix::new([2., 3., 4.]),
         UnitInterval => UnitInterval::try_new(0.5).unwrap(),
         Homogeneous2 => Homogeneous2::from_point(Point2::ORIGIN),
-        Homogeneous3 => Homogeneous3::from_point(Point3::ORIGIN),
         UnitVector2 => UnitVector2::try_new(Vector2::ONE).unwrap(),
-        UnitVector3 => UnitVector3::try_new(Vector3::ONE).unwrap(),
-        UnitVector4 => UnitVector4::try_new(Vector4::ONE).unwrap(),
         Normal2 => Normal2::try_new(Vector2::ONE).unwrap(),
-        Normal3 => Normal3::try_new(Vector3::ONE).unwrap(),
-        EulerAngles => EulerAngles::try_new(EulerOrder::XYZ, angle, angle, angle).unwrap(),
-        EulerOrder => EulerOrder::XYZ,
         Interval => Interval::try_new(-1., 1.).unwrap(),
         Fraction => Fraction::try_new(1, 3).unwrap(),
         VectorN => v,
@@ -135,12 +118,8 @@ pub(super) fn benchmarks(c: &mut Criterion) {
     );
     compare!(c, "Scalar", 0.5f32, "abs_diff_eq");
     compare!(c, "Radians", Radians::new(0.5), "abs_diff_eq");
-    compare!(c, "Quaternion", Quaternion::IDENTITY);
-    compare!(c, "UnitQuaternion", UnitQuaternion::IDENTITY, "abs_diff_eq");
     compare!(c, "Transform2", Transform2::IDENTITY, "abs_diff_eq");
-    compare!(c, "Transform3", Transform3::IDENTITY, "abs_diff_eq");
     compare!(c, "Affine2", Affine2::IDENTITY, "abs_diff_eq");
-    compare!(c, "Affine3", Affine3::IDENTITY, "abs_diff_eq");
     macro_rules! dims {
         ($v:ident, $m:ident, $u:ident) => {{
             compare!(c, stringify!($v), $v::ONE);
@@ -181,8 +160,8 @@ pub(super) fn benchmarks(c: &mut Criterion) {
         }};
     }
     dims!(Vector2, Matrix2, UnitVector2);
-    dims!(Vector3, Matrix3, UnitVector3);
-    dims!(Vector4, Matrix4, UnitVector4);
+    compare!(c, "Matrix3", Matrix3::IDENTITY);
+    cases!(c,"Matrix3", "adjugate"=>bb(Matrix3::IDENTITY).adjugate(),"trace"=>bb(Matrix3::IDENTITY).trace());
     macro_rules! points {
         ($p:ident, $v:ident, $t:ident, $a:ident, $m:ident, $new:expr) => {{
             let p = $p::from_vector($v::ONE);
@@ -228,14 +207,6 @@ pub(super) fn benchmarks(c: &mut Criterion) {
         Matrix3,
         Point2::new(x(), x())
     );
-    points!(
-        Point3,
-        Vector3,
-        Transform3,
-        Affine3,
-        Matrix4,
-        Point3::new(x(), x(), x())
-    );
     let d = || bb(Degrees::new(30.));
     let r = || bb(Radians::new(0.5));
     compare!(c, "Degrees", d(), "abs_diff_eq");
@@ -268,67 +239,20 @@ pub(super) fn benchmarks(c: &mut Criterion) {
 fn comparison_cases(c: &mut Criterion) {
     let a = Radians::new(0.7);
     let p = Polar::try_new(3., a).unwrap();
-    let r = Rotation3::from_rotation_x(a);
     let t = Rotation2::try_new(a).unwrap();
-    let i = Isometry3::new(Vector3::ONE, r);
     compare!(c, "Polar", p, "abs_diff_eq");
-    compare!(
-        c,
-        "Cylindrical",
-        Cylindrical::try_new(p, 2.).unwrap(),
-        "abs_diff_eq"
-    );
-    compare!(
-        c,
-        "Spherical",
-        Spherical::try_new(2., a, a).unwrap(),
-        "abs_diff_eq"
-    );
     compare!(
         c,
         "OrthonormalBasis2",
         OrthonormalBasis2::from_rotation(t),
         "abs_diff_eq"
     );
-    compare!(
-        c,
-        "OrthonormalBasis3",
-        OrthonormalBasis3::from_rotation(r),
-        "abs_diff_eq"
-    );
-    compare!(c, "AxisAngle", AxisAngle::from_rotation(r), "abs_diff_eq");
-    compare!(
-        c,
-        "EulerAngles",
-        EulerAngles::from_rotation(EulerOrder::XYZ, r),
-        "abs_diff_eq"
-    );
-    compare!(
-        c,
-        "Projection3",
-        Projection3::perspective(a, 1., 1., 100.).unwrap(),
-        "abs_diff_eq"
-    );
     compare!(c, "Isometry2", Isometry2::new(Vector2::X, t), "abs_diff_eq");
-    compare!(c, "Isometry3", i, "abs_diff_eq");
-    compare!(
-        c,
-        "DualQuaternion",
-        DualQuaternion::try_from_isometry(i).unwrap(),
-        "abs_diff_eq"
-    );
     compare!(c, "Scale2", Scale2::new(Vector2::ONE), "abs_diff_eq");
-    compare!(c, "Scale3", Scale3::new(Vector3::ONE), "abs_diff_eq");
     compare!(
         c,
         "Similarity2",
         Similarity2::new(Vector2::X, t, 2.),
-        "abs_diff_eq"
-    );
-    compare!(
-        c,
-        "Similarity3",
-        Similarity3::new(Vector3::X, r, 2.),
         "abs_diff_eq"
     );
     compare!(
@@ -358,12 +282,7 @@ fn geometry(c: &mut Criterion) {
     let x = || bb(0.35f32);
     let turn = Rotation2::try_new(r()).unwrap();
     let a = || bb(turn);
-    let q = Rotation3::from_rotation_y(r());
-    let b = || bb(q);
-    let u = || bb(Vector3::X);
-    let v = || bb(Vector3::Y);
     let m = turn.to_matrix2();
-    let mat = q.to_matrix3();
     compare!(c, "Rotation2", turn, "abs_diff_eq");
     cases!(
         c, "Rotation2",
@@ -384,43 +303,6 @@ fn geometry(c: &mut Criterion) {
         "mul_vector" => a() * bb(Vector2::X),
         "default" => Rotation2::default(),
         "eq" => a() == a()
-    );
-    let id = || bb(Rotation3::IDENTITY);
-    cases!(
-        c, "UnitQuaternion",
-        "mul_point" => b() * bb(Point3::ORIGIN),
-        "try_from_matrix3" => Rotation3::try_from_matrix3(bb(mat)),
-        "try_from_matrix3/invalid" => Rotation3::try_from_matrix3(bb(Matrix3::ZERO)),
-        "rotation_eq" => b().rotation_eq(id(), bb(1e-6)),
-        "rotation_between" => Rotation3::rotation_between(u(), v()),
-        "rotation_between/opposite" => Rotation3::rotation_between(u(), bb(-Vector3::X)),
-        "rotation_between/zero" => Rotation3::rotation_between(bb(Vector3::ZERO), v()),
-        "rotate_towards" => b().rotate_towards(id(), r()),
-        "rotate_towards/partial" => b().rotate_towards(id(), bb(Radians::new(0.1))),
-        "nlerp" => b().nlerp(id(), x()),
-        "slerp" => b().slerp(id(), x()),
-        "look_at" => Rotation3::look_at(u(), v())
-    );
-    let order = || bb(EulerOrder::XYZ);
-    let e = EulerAngles::from_rotation(order(), q);
-    cases!(
-        c, "EulerAngles",
-        "try_new" => EulerAngles::try_new(order(), r(), r(), r()),
-        "order" => bb(e).order(),
-        "angles" => bb(e).angles(),
-        "from_rotation" => EulerAngles::from_rotation(order(), b()),
-        "to_rotation" => bb(e).to_rotation(),
-        "to_matrix3" => bb(e).to_matrix3(),
-        "try_from_matrix3" => EulerAngles::try_from_matrix3(order(), bb(mat))
-    );
-    let aa = AxisAngle::from_rotation(q);
-    cases!(
-        c, "AxisAngle",
-        "try_new" => AxisAngle::try_new(u(), r()),
-        "axis" => bb(aa).axis(),
-        "angle" => bb(aa).angle(),
-        "to_rotation" => bb(aa).to_rotation(),
-        "from_rotation" => AxisAngle::from_rotation(b())
     );
     macro_rules! maps {
         ($n:ident, $v:ident, $p:ident, $a:ident, $i:ident, $rot:expr) => {{
@@ -451,32 +333,4 @@ fn geometry(c: &mut Criterion) {
         }};
     }
     maps!(Normal2, Vector2, Point2, Affine2, Isometry2, turn);
-    maps!(Normal3, Vector3, Point3, Affine3, Isometry3, q);
-    let f = OrthonormalBasis3::from_rotation(q);
-    cases!(
-        c, "OrthonormalBasis3",
-        "try_new" => OrthonormalBasis3::try_new(u(), v(), bb(Vector3::Z)),
-        "look_at" => OrthonormalBasis3::look_at(u(), v()),
-        "look_at/parallel" => OrthonormalBasis3::look_at(u(), u()),
-        "from_rotation" => OrthonormalBasis3::from_rotation(b()),
-        "to_rotation" => bb(f).to_rotation(),
-        "axes" => bb(f).axes(),
-        "to_world" => bb(f).to_world(u()),
-        "to_local" => bb(f).to_local(u())
-    );
-    let p = Projection3::perspective(r(), 1.5, 1., 100.).unwrap();
-    let short = Projection3::perspective(r(), 1., 1., 2.).unwrap();
-    let infinite = Point3::new(0., 0., 2.);
-    assert!(short.unproject(infinite).is_none());
-    cases!(
-        c, "Projection3",
-        "perspective" => Projection3::perspective(r(), bb(1.5), bb(1.), bb(100.)),
-        "perspective/zero_aspect" => Projection3::perspective(r(), bb(0.), bb(1.), bb(100.)),
-        "orthographic" => Projection3::orthographic(bb(-1.), bb(1.), bb(-1.), bb(1.), bb(1.), bb(10.)),
-        "to_matrix4" => bb(p).to_matrix4(),
-        "project" => bb(p).project(bb(Point3::new(1., 2., -3.))),
-        "project/zero_w" => bb(p).project(bb(Point3::ORIGIN)),
-        "unproject" => bb(p).unproject(bb(Point3::ORIGIN)),
-        "unproject/zero_w" => bb(short).unproject(bb(infinite))
-    );
 }

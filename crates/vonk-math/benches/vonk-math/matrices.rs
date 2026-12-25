@@ -8,7 +8,7 @@
 
 use criterion::Criterion;
 use std::hint::black_box;
-use vonk_math::{Matrix2, Matrix3, Matrix4, Normal2, Normal3, Vector2, Vector4};
+use vonk_math::{Matrix2, Matrix3, Normal2, Vector2};
 
 macro_rules! matrix_cases {
     ($group:ident, $matrix:ident, $first:expr, $vector:expr) => {{
@@ -56,7 +56,7 @@ macro_rules! matrix_cases {
 macro_rules! homogeneous_cases {
     ($group:ident, $matrix:ident, $point:ident, $direction:ident, $normal:ident, $input:ident) => {{
         let angle = || black_box(0.5_f32);
-        let transform = $matrix::from_translation($input) * $matrix::from_rotation_z(0.5);
+        let transform = $matrix::from_translation($input) * $matrix::from_rotation(0.5);
         let normal = $normal::try_new($input).expect("finite nonzero normal");
         bench!(
             $group,
@@ -68,25 +68,9 @@ macro_rules! homogeneous_cases {
             "transform_vector",
             black_box(transform).transform_vector(black_box($input))
         );
-        bench!($group, "from_rotation_x", $matrix::from_rotation_x(angle()));
-        bench!($group, "from_rotation_y", $matrix::from_rotation_y(angle()));
-        bench!($group, "from_rotation_z", $matrix::from_rotation_z(angle()));
+        bench!($group, "from_rotation", $matrix::from_rotation(angle()));
         let typed = vonk_math::Radians::new(0.5);
-        bench!(
-            $group,
-            "from_angle_x",
-            $matrix::from_angle_x(black_box(typed))
-        );
-        bench!(
-            $group,
-            "from_angle_y",
-            $matrix::from_angle_y(black_box(typed))
-        );
-        bench!(
-            $group,
-            "from_angle_z",
-            $matrix::from_angle_z(black_box(typed))
-        );
+        bench!($group, "from_angle", $matrix::from_angle(black_box(typed)));
         bench!(
             $group,
             "from_translation",
@@ -108,15 +92,10 @@ macro_rules! homogeneous_cases {
 
 /// Registers square-matrix cases across dimensions so corresponding operations can be compared.
 pub(super) fn benchmarks(c: &mut Criterion) {
-    let a = Vector4::new(0.5, 2.0, -1.0, 3.0);
-    let b = Vector4::new(3.0, 1.0, 2.0, -1.0);
-    let d = Vector4::new(1.0, -2.0, 4.0, 1.0);
-    let e = Vector4::new(2.0, 1.0, -1.0, 2.0);
-    let matrix4 = Matrix4::new(a, b, d, e);
-    let matrix3 = Matrix3::new(a.truncate(), b.truncate(), d.truncate());
-    let matrix2 = Matrix2::new(matrix3.rows[0].truncate(), matrix3.rows[1].truncate());
+    let matrix3 = Matrix3::from_array([[0.5, 2., -1.], [3., 1., 2.], [1., -2., 4.]]);
+    let matrix2 = Matrix2::from_array([[0.5, 2.], [3., 1.]]);
     let point2 = Vector2::new(3.25, -4.5);
-    let point3 = point2.extend(7.0);
+    let column = point2.extend(7.0);
 
     let mut group = c.benchmark_group("Matrix2");
     let typed = vonk_math::Radians::new(0.5);
@@ -132,7 +111,7 @@ pub(super) fn benchmarks(c: &mut Criterion) {
     group.finish();
 
     let mut group = c.benchmark_group("Matrix3");
-    matrix_cases!(group, Matrix3, matrix3, point3);
+    matrix_cases!(group, Matrix3, matrix3, column);
     let [x, y, z] = matrix3.rows;
     bench!(
         group,
@@ -148,20 +127,4 @@ pub(super) fn benchmarks(c: &mut Criterion) {
         point2
     );
     group.finish();
-
-    let mut group = c.benchmark_group("Matrix4");
-    matrix_cases!(group, Matrix4, matrix4, point3.extend(1.0));
-    bench!(
-        group,
-        "new",
-        Matrix4::new(black_box(a), black_box(b), black_box(d), black_box(e))
-    );
-    homogeneous_cases!(
-        group,
-        Matrix4,
-        transform_point3,
-        transform_vector3,
-        Normal3,
-        point3
-    );
 }

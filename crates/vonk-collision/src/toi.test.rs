@@ -3,35 +3,35 @@ use vonk_collision::Query;
 /// Checks the common face witness in world coordinates after both boxes move.
 #[test]
 fn moving_boxes_meet_at_the_center_of_the_shared_face() {
-    use vonk_geometry::Aabb3;
-    use vonk_math::Point3;
+    use vonk_geometry::Aabb2;
+    use vonk_math::Point2;
     let q = Query {
         absolute: 0.,
         relative: 0.,
         ..Query::default()
     };
-    let a = Aabb3::try_new(Point3::ORIGIN, Point3::from_array([2.; 3])).unwrap();
-    let b = Aabb3::try_new(Point3::new(4., 0., 0.), Point3::new(6., 2., 2.)).unwrap();
-    let d = [2., 0., 0.];
-    let swept = q.swept_bounds3(&a, d).unwrap();
+    let a = Aabb2::try_new(Point2::ORIGIN, Point2::from_array([2.; 2])).unwrap();
+    let b = Aabb2::try_new(Point2::new(4., 0.), Point2::new(6., 2.)).unwrap();
+    let d = [2., 0.];
+    let swept = q.swept_bounds2(&a, d).unwrap();
     assert_eq!(q.time_of_impact(&a, d, &a, d).unwrap().unwrap().time, 0.);
     assert_eq!(q.time_of_impact(&a, d, &b, d), Ok(None));
     assert_eq!(
-        q.time_of_impact(&a, [f64::INFINITY; 3], &b, d),
+        q.time_of_impact(&a, [f64::INFINITY; 2], &b, d),
         Err(vonk_collision::CollisionError::InvalidInput)
     );
-    assert_eq!(swept.min(), Point3::ORIGIN);
-    assert_eq!(swept.max(), Point3::new(4., 2., 2.));
+    assert_eq!(swept.min(), Point2::ORIGIN);
+    assert_eq!(swept.max(), Point2::new(4., 2.));
     assert_eq!(
-        q.swept_bounds3(&a, [f64::NAN; 3]),
+        q.swept_bounds2(&a, [f64::NAN; 2]),
         Err(vonk_collision::CollisionError::InvalidInput)
     );
-    let hit = q.time_of_impact(&a, d, &b, [-2., 0., 0.]).unwrap().unwrap();
+    let hit = q.time_of_impact(&a, d, &b, [-2., 0.]).unwrap().unwrap();
     assert_eq!(hit.time, 0.5);
     let contact = hit.contact.unwrap();
-    assert_eq!(contact.a, [3., 1., 1.]);
+    assert_eq!(contact.a, [3., 1.]);
     assert_eq!(contact.a, contact.b);
-    assert_eq!(contact.normal, [1., 0., 0.]);
+    assert_eq!(contact.normal, [1., 0.]);
     assert_eq!(contact.depth, 0.);
 }
 
@@ -65,7 +65,7 @@ fn point_balls_use_the_motion_direction_at_coincidence() {
 /// Exercises the geometry-vector adapters on success, miss and invalid input.
 #[test]
 fn vector_casts_keep_hits_misses_and_failures_distinct() {
-    use vonk_math::{Point3, Vector2, Vector3};
+    use vonk_math::Vector2;
     let q = Query::default();
     let a = Circle::try_new(Point2::ORIGIN, 1.).unwrap();
     let b = Circle::try_new(Point2::new(4., 0.), 1.).unwrap();
@@ -80,15 +80,6 @@ fn vector_casts_keep_hits_misses_and_failures_distinct() {
     assert_eq!(
         q.shape_cast_vector(&a, Vector2::new(f32::NAN, 0.), &b),
         Err(vonk_collision::CollisionError::InvalidInput)
-    );
-    let a = vonk_geometry::Sphere::try_new(Point3::ORIGIN, 1.).unwrap();
-    let b = vonk_geometry::Sphere::try_new(Point3::new(0., 0., 3.), 1.).unwrap();
-    assert_eq!(
-        q.shape_cast_vector(&a, Vector3::Z, &b)
-            .unwrap()
-            .unwrap()
-            .fraction,
-        1.
     );
 }
 use vonk_geometry::Circle;
@@ -179,8 +170,8 @@ fn ties_are_measured_from_the_first_time_in_every_order() {
             Ok(Some(b))
         );
     }
-    assert_eq!(q.earliest_hit::<2>([]), Ok(None));
-    assert_eq!(q.first_impact::<2>([(a.0, Ok(None))]), Ok(None));
+    assert_eq!(q.earliest_hit([]), Ok(None));
+    assert_eq!(q.first_impact([(a.0, Ok(None))]), Ok(None));
     for bad in [
         hit(9, 0.),
         hit(10, 0.),

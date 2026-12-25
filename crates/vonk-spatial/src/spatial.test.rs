@@ -3,11 +3,11 @@
 //! Sorting the returned IDs preserves duplicates, so repeated visits to the
 //! same entry remain visible in the comparison.
 
-use vonk_geometry::{Aabb2, Aabb3};
-use vonk_math::{Point2, Point3};
+use vonk_geometry::Aabb2;
+use vonk_math::Point2;
 use vonk_spatial::{
-    AabbQuery, BspNode, BspTree, Bvh, DynamicAabbTree, KdTree, MutableSpatialIndex, Octree,
-    QuadTree, RTree, SpatialError, SpatialHash,
+    AabbQuery, Bvh, DynamicAabbTree, KdTree, MutableSpatialIndex, QuadTree, RTree, SpatialError,
+    SpatialHash,
 };
 
 /// Distinguishes user-facing failure descriptions across spatial index operations.
@@ -89,157 +89,129 @@ fn apply_step<B: Copy + PartialEq + std::fmt::Debug>(
     Ok(())
 }
 
-macro_rules! replay {
-    ($name:ident, $d:literal, $p:ident, $b:ident, $region:ident, $bsp:expr) => {
-        /// Runs the same sequence of mutation and query checks for the selected dimension.
-        #[test]
-        fn $name() -> Result<(), SpatialError> {
-            let point = |x| $p::from_array([x; $d]);
-            let bounds = |x, y| $b::try_new(point(x), point(y)).unwrap();
-            let root = bounds(-1e35, 1e35);
-            let mut region = $region::try_new(root, 3, 7)?;
-            let mut hash = SpatialHash::<$d>::try_new(point(-1.), 1.)?;
-            let mut dynamic = DynamicAabbTree::<$d>::try_new(0.75)?;
-            let mut rtree = RTree::<$d>::new();
-            let mut live = std::collections::BTreeMap::new();
-            for step in 0..=192_u64 {
-                let id = (step * 29) % 64;
-                let x = ((step * 17) % 47) as f32 - 23.;
-                let next = match step % 17 {
-                    0 => bounds(1e30, 1e30),
-                    1 => bounds(-1e20, 1e20),
-                    2 => bounds(-2_f32.powi(-60), 0.),
-                    _ => bounds(x, x + (step % 5) as f32),
-                };
-                let expected_state = (live.len(), live.is_empty(), live.get(&id).copied());
-                for state in [
-                    (region.len(), region.is_empty(), region.bounds(id)),
-                    (hash.len(), hash.is_empty(), hash.bounds(id)),
-                    (dynamic.len(), dynamic.is_empty(), dynamic.bounds(id)),
-                    (rtree.len(), rtree.is_empty(), rtree.bounds(id)),
-                ] {
-                    assert_eq!(state, expected_state);
-                }
-                let indexes: [&mut dyn MutableSpatialIndex<$b>; 4] =
-                    [&mut region, &mut hash, &mut dynamic, &mut rtree];
-                for index in indexes {
-                    check_rejections(index, id, next, live.contains_key(&id));
-                }
-                for actual in [
-                    region.bounds(id),
-                    hash.bounds(id),
-                    dynamic.bounds(id),
-                    rtree.bounds(id),
-                ] {
-                    assert_eq!(actual, expected_state.2);
-                }
-                if step % 8 == 0 || step == 63 || step == 127 {
-                    let entries: Vec<_> = live.iter().map(|(&id, &b)| (id, b)).collect();
-                    let bvh = Bvh::<$d>::try_new(&entries)?;
-                    let centers: Vec<_> = entries.iter().map(|&(id, b)| (id, b.min())).collect();
-                    let kd = KdTree::<$d>::try_new(&centers)?;
-                    let mut pairs = Vec::new();
-                    for (i, &(u, a)) in entries.iter().enumerate() {
-                        for &(v, b) in &entries[i + 1..] {
-                            if a.intersects(b) {
-                                pairs.push((u, v));
-                            }
-                        }
-                    }
-                    let mut found = dynamic.overlapping_pairs();
-                    found.sort_unstable();
-                    assert_eq!(found, pairs);
-                    for query in [
-                        root,
-                        next,
-                        bounds(0., 0.),
-                        bounds(-1., 1.),
-                        bounds(1e30, 1e30),
-                        bounds(2., 2.),
-                    ] {
-                        let expected: Vec<_> = entries
-                            .iter()
-                            .filter(|(_, b)| b.intersects(query))
-                            .map(|&(id, _)| id)
-                            .collect();
-                        let indexes: [&dyn AabbQuery<$b>; 5] =
-                            [&region, &hash, &dynamic, &rtree, &bvh];
-                        for index in indexes {
-                            compare_query(index, query, &expected);
-                        }
-                        ($bsp)(&entries, query, &expected)?;
-                        let center = query.min();
-                        let distance = |p: $p| {
-                            center
-                                .to_array()
-                                .into_iter()
-                                .zip(p.to_array())
-                                .map(|(x, y)| (f64::from(x) - f64::from(y)).powi(2))
-                                .sum::<f64>()
-                        };
-                        let mut nearest: Vec<_> =
-                            centers.iter().map(|&(id, p)| (distance(p), id)).collect();
-                        nearest.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
-                        assert_eq!(kd.nearest(center)?, nearest.first().map(|p| p.1));
-                        assert!(
-                            kd.k_nearest(center, 7)?
-                                .into_iter()
-                                .eq(nearest.iter().take(7).map(|p| p.1))
-                        );
-                        for radius in [0_f32, 2., 1e31] {
-                            let r2 = f64::from(radius).powi(2);
-                            let boxes: Vec<_> = entries
-                                .iter()
-                                .filter(|(_, b)| distance(b.closest_point(center)) <= r2)
-                                .map(|p| p.0)
-                                .collect();
-                            compare(hash.within_radius(center, radius)?, &boxes);
-                            let points: Vec<_> = centers
-                                .iter()
-                                .filter(|(_, p)| distance(*p) <= r2)
-                                .map(|p| p.0)
-                                .collect();
-                            compare(kd.within_radius(center, radius)?, &points);
-                        }
-                    }
-                }
-                if (64..128).contains(&step) {
-                    assert_eq!(
-                        region.update(id, bounds(f32::MAX, f32::MAX)),
-                        Err(SpatialError::OutOfDomain)
-                    );
-                    assert_eq!(region.bounds(id), Some(live[&id]));
-                }
-                apply_step(
-                    [&mut region, &mut hash, &mut dynamic, &mut rtree],
-                    &mut live,
-                    step,
-                    id,
-                    next,
-                )?;
-            }
-            Ok(())
+#[test]
+fn compare_planar_indexes() -> Result<(), SpatialError> {
+    let point = |x| Point2::from_array([x; 2]);
+    let bounds = |x, y| Aabb2::try_new(point(x), point(y)).unwrap();
+    let root = bounds(-1e35, 1e35);
+    let mut region = QuadTree::try_new(root, 3, 7)?;
+    let mut hash = SpatialHash::<2>::try_new(point(-1.), 1.)?;
+    let mut dynamic = DynamicAabbTree::<2>::try_new(0.75)?;
+    let mut rtree = RTree::<2>::new();
+    let mut live = std::collections::BTreeMap::new();
+    for step in 0..=192_u64 {
+        let id = (step * 29) % 64;
+        let x = ((step * 17) % 47) as f32 - 23.;
+        let next = match step % 17 {
+            0 => bounds(1e30, 1e30),
+            1 => bounds(-1e20, 1e20),
+            2 => bounds(-2_f32.powi(-60), 0.),
+            _ => bounds(x, x + (step % 5) as f32),
+        };
+        let expected_state = (live.len(), live.is_empty(), live.get(&id).copied());
+        for state in [
+            (region.len(), region.is_empty(), region.bounds(id)),
+            (hash.len(), hash.is_empty(), hash.bounds(id)),
+            (dynamic.len(), dynamic.is_empty(), dynamic.bounds(id)),
+            (rtree.len(), rtree.is_empty(), rtree.bounds(id)),
+        ] {
+            assert_eq!(state, expected_state);
         }
-    };
-}
-
-replay!(
-    compare_planar_indexes,
-    2,
-    Point2,
-    Aabb2,
-    QuadTree,
-    |_: &[(u64, Aabb2)], _: Aabb2, _: &[u64]| Ok::<_, SpatialError>(())
-);
-replay!(
-    compare_spatial_indexes,
-    3,
-    Point3,
-    Aabb3,
-    Octree,
-    |entries: &[(u64, Aabb3)], query: Aabb3, expected: &[u64]| {
-        let bsp = BspTree::try_new(entries, &[BspNode::Leaf(10)])?;
-        compare(vonk_spatial::AabbQuery::query_aabb(&bsp, query), expected);
-        Ok::<_, SpatialError>(())
+        let indexes: [&mut dyn MutableSpatialIndex<Aabb2>; 4] =
+            [&mut region, &mut hash, &mut dynamic, &mut rtree];
+        for index in indexes {
+            check_rejections(index, id, next, live.contains_key(&id));
+        }
+        for actual in [
+            region.bounds(id),
+            hash.bounds(id),
+            dynamic.bounds(id),
+            rtree.bounds(id),
+        ] {
+            assert_eq!(actual, expected_state.2);
+        }
+        if step % 8 == 0 || step == 63 || step == 127 {
+            let entries: Vec<_> = live.iter().map(|(&id, &b)| (id, b)).collect();
+            let bvh = Bvh::<2>::try_new(&entries)?;
+            let centers: Vec<_> = entries.iter().map(|&(id, b)| (id, b.min())).collect();
+            let kd = KdTree::<2>::try_new(&centers)?;
+            let mut pairs = Vec::new();
+            for (i, &(u, a)) in entries.iter().enumerate() {
+                for &(v, b) in &entries[i + 1..] {
+                    if a.intersects(b) {
+                        pairs.push((u, v));
+                    }
+                }
+            }
+            let mut found = dynamic.overlapping_pairs();
+            found.sort_unstable();
+            assert_eq!(found, pairs);
+            for query in [
+                root,
+                next,
+                bounds(0., 0.),
+                bounds(-1., 1.),
+                bounds(1e30, 1e30),
+                bounds(2., 2.),
+            ] {
+                let expected: Vec<_> = entries
+                    .iter()
+                    .filter(|(_, b)| b.intersects(query))
+                    .map(|&(id, _)| id)
+                    .collect();
+                let indexes: [&dyn AabbQuery<Aabb2>; 5] = [&region, &hash, &dynamic, &rtree, &bvh];
+                for index in indexes {
+                    compare_query(index, query, &expected);
+                }
+                let center = query.min();
+                let distance = |p: Point2| {
+                    center
+                        .to_array()
+                        .into_iter()
+                        .zip(p.to_array())
+                        .map(|(x, y)| (f64::from(x) - f64::from(y)).powi(2))
+                        .sum::<f64>()
+                };
+                let mut nearest: Vec<_> =
+                    centers.iter().map(|&(id, p)| (distance(p), id)).collect();
+                nearest.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+                assert_eq!(kd.nearest(center)?, nearest.first().map(|p| p.1));
+                assert!(
+                    kd.k_nearest(center, 7)?
+                        .into_iter()
+                        .eq(nearest.iter().take(7).map(|p| p.1))
+                );
+                for radius in [0_f32, 2., 1e31] {
+                    let r2 = f64::from(radius).powi(2);
+                    let boxes: Vec<_> = entries
+                        .iter()
+                        .filter(|(_, b)| distance(b.closest_point(center)) <= r2)
+                        .map(|p| p.0)
+                        .collect();
+                    compare(hash.within_radius(center, radius)?, &boxes);
+                    let points: Vec<_> = centers
+                        .iter()
+                        .filter(|(_, p)| distance(*p) <= r2)
+                        .map(|p| p.0)
+                        .collect();
+                    compare(kd.within_radius(center, radius)?, &points);
+                }
+            }
+        }
+        if (64..128).contains(&step) {
+            assert_eq!(
+                region.update(id, bounds(f32::MAX, f32::MAX)),
+                Err(SpatialError::OutOfDomain)
+            );
+            assert_eq!(region.bounds(id), Some(live[&id]));
+        }
+        apply_step(
+            [&mut region, &mut hash, &mut dynamic, &mut rtree],
+            &mut live,
+            step,
+            id,
+            next,
+        )?;
     }
-);
+    Ok(())
+}

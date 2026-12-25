@@ -4,7 +4,7 @@
 //! that need the invariant. `into_inner` returns the normalized vector for
 //! ordinary arithmetic.
 
-use crate::{ApproxEq, Vector2, Vector3, Vector4};
+use crate::{ApproxEq, Vector2};
 /// A direction normalized to unit length within single-precision rounding.
 ///
 /// # Examples
@@ -40,5 +40,3 @@ macro_rules! unit {
     };
 }
 unit!(UnitVector2, Vector2);
-unit!(UnitVector3, Vector3);
-unit!(UnitVector4, Vector4);

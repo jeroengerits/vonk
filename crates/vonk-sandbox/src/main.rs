@@ -2,7 +2,7 @@
 //!
 //! The empty entry point exits immediately. Run the examples in `vonk_math` for
 //! coordinates and linear algebra, `vonk_geometry` for shape queries, or `vonk_spatial`
-//! for a mesh query that combines all three libraries.
+//! for a 2D ray query that combines all three libraries.
 
 use vonk_core as _;
 

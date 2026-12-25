@@ -1,4 +1,4 @@
-//! Local scale, rotation and translation in 2D and 3D.
+//! Local scale, rotation and translation in 2D.
 //!
 //! The fixtures combine a nonuniform scale with a quarter turn so that
 //! exchanging the order of those operations changes the result.
@@ -128,32 +128,5 @@ mod transform2 {
         let transform = Transform2::new(Vector2::ZERO, Radians::new(-FRAC_PI_2), Vector2::ONE);
         let direction = transform.transform_vector2(Vector2::X);
         assert!(direction.abs_diff_eq(-Vector2::Y, super::TOLERANCE));
-    }
-}
-
-mod transform3 {
-    use std::f32::consts::FRAC_PI_2;
-    use vonk_math::{Radians, Transform3, UnitQuaternion, Vector3};
-
-    const TRANSLATION: Vector3 = Vector3::new(-3.0, 4.0, 5.0);
-    const SCALE: Vector3 = Vector3::new(2.0, 3.0, -1.0);
-    const INPUT: Vector3 = Vector3::new(1.0, -2.0, 2.0);
-    const DIRECTION: Vector3 = Vector3::new(-2.0, -6.0, -2.0);
-    const POINT: Vector3 = Vector3::new(-5.0, -2.0, 3.0);
-
-    /// Supplies a spatial transform with nontrivial local and world components.
-    fn sample() -> Transform3 {
-        let rotation = UnitQuaternion::from_rotation_y(Radians::new(FRAC_PI_2));
-        Transform3::new(TRANSLATION, rotation, SCALE)
-    }
-
-    transform_tests!(Transform3, Vector3, transform_point3, transform_vector3);
-
-    // Reflecting local Z before the quarter turn changes the sign of world X.
-    /// Checks that a negative scale reflects along the intended local axis.
-    #[test]
-    fn negative_scale_reflects_the_local_axis() {
-        let direction = sample().transform_vector3(Vector3::Z);
-        assert!(direction.abs_diff_eq(-Vector3::X, super::TOLERANCE));
     }
 }

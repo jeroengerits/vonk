@@ -72,7 +72,7 @@ once. Resume at the first unfinished row after comparing fingerprints.
 | Diagnostics | green | Added checks for version numbers, distinct failures, typed causes, input redaction and snapshot invariants. Five affected root tests passed. | Complete |
 | Backend parity | green | The CI runner passed no backend to `save_load`, which exited with `select memory or sqlite`. The runner now exercises memory and adds SQLite in all-features mode. Both reproduced the 18 HP checkpoint, death, timer and 13 HP correction. The consumer test passed in each mode after the save commands were documented. | Complete |
 | Shared checksum | green | The split-vector test failed with E0432 before extraction. Checksum tests and doctest passed, followed by 7 serialization, 59 event and 10 core checks. The canonical two-event batch gives `ec767404`. `HITS`, `LIFE`, S1 and the portable archives retain their v1 bytes. | Complete |
-| Source audit | green | `Vector3::cross_f64` failed with E0599 before consolidation. The 3 cross-product checks, 63 geometry checks and 54 collision checks passed. The compiler covered every Rust source file in the all-feature build. See [source evidence](#source-evidence). | Complete |
+| Source audit | green | The all-feature build covered every Rust source file at the audited revision. See [source evidence](#source-evidence). | Complete |
 | CI and measurements | green | The new synthetic checksum regression initially escaped comparison. After registering the suite, the comparison self-test passed. Split the two `Ray2/at` reports and measured both paths. Forwarded `LLVM_PROFILE_FILE` through the isolated config test; the next coverage run left no new profile files under `crates/`. | Complete |
 | Workspace | green | All four plans implemented. 850 tests and 216 doctests passed, 0 failed or ignored. Line coverage 98.26%. See [verification](#verification). | Recheck affected targets on later edits |
 
@@ -160,8 +160,7 @@ identifier occurrences in Rust sources with comments and strings removed.
 All 18 declaration names appearing once were accounted for:
 
 - Fourteen event `#[test]` functions each appeared in the passing test log.
-- `toi`, `hulls` and `saves` are private modules implementing `Query`,
-  `ConvexPolyhedron` and SQLite recording operations. All three are compiled.
+- Three names belonged to private modules compiled at the audited revision.
 - `IndexMut::index_mut` is invoked by indexed assignment in `algebra.test.rs`.
 
 The uncovered function entries in the line report include formatting and
@@ -172,9 +171,8 @@ and non-Unix file replacement branches were inspected in source only.
 
 **Duplication checks.** The scan compared contiguous 80-token windows and
 function bodies of at least 25 tokens with local names normalized. It
-identified the shared CRC, wide cross product, triangle and quad proximity
-methods, quad ray queries and shape-cast conversion. Math now owns the wide
-product and geometry uses its existing dimension and trait macros. Both
+identified the shared CRC, triangle and quad proximity methods, quad ray
+queries and shape-cast conversion. Both
 shape casts already validate the closed interval in `cast_entry` before
 rounding, so the redundant `fraction` helper was removed.
 
@@ -191,9 +189,7 @@ structural matches; they cannot prove semantic uniqueness.
 `vonk_checksum::crc32c`. Source checks followed the alias in stream formats,
 snapshot bodies, portable replay and SQLite reads and writes. The only Rust
 source containing the Castagnoli polynomial is `vonk-checksum/src/lib.rs`.
-`vonk-serialization/src/lib.rs` re-exports that same function. The three
-wide cross-product consumers are `Vector3::cross`, geometry's `Wide<3>::cross`
-and collision's `V::cross`.
+`vonk-serialization/src/lib.rs` re-exports that same function.
 
 ## Verification
 

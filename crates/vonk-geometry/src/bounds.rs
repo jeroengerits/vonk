@@ -1,6 +1,6 @@
-//! Closed bounding boxes and view-frustum culling.
+//! Closed bounding boxes.
 //!
-//! A shared face, edge or corner counts as contact. Use `intersects_ray` for a
+//! A shared edge or corner counts as contact. Use `intersects_ray` for a
 //! yes-or-no test when the distance to the first hit might exceed the range of
 //! `f32`.
 
@@ -8,14 +8,10 @@ use crate::paths::Widen;
 use crate::paths::{Wide, hit};
 use crate::traits::adapt;
 use crate::{
-    BoundingVolume, Centroid, Plane, Ray2, Ray3, SampleInterior, SampleSurface, SignedDistance,
-    Sphere, SupportMap, SurfaceArea, Volume,
+    BoundingVolume, Centroid, Ray2, SampleInterior, SampleSurface, SignedDistance, SupportMap,
 };
 use std::array::from_fn;
-use vonk_math::{
-    Isometry2, Isometry3, Matrix4, Point2, Point3, Rotation2, Rotation3, UnitInterval, Vector2,
-    Vector3,
-};
+use vonk_math::{Isometry2, Point2, Rotation2, UnitInterval, Vector2};
 
 /// An axis-aligned rectangle specified by minimum and maximum corners.
 ///
@@ -41,17 +37,11 @@ fn mix(a: f64, b: f64, t: f64) -> f64 {
     (1. - t) * a + t * b
 }
 
-// Each pair of opposite faces has equal weight. Reuse the fraction within
-// the selected face for its first free coordinate.
-/// Selects a box face in proportion to its measure and samples within that face.
-fn boundary_sample<const N: usize>(
-    lo: Wide<N>,
-    hi: Wide<N>,
-    u: UnitInterval,
-    v: f64,
-) -> Option<[f32; N]> {
+// Opposite edges have equal weight.
+/// Selects an edge in proportion to its length and samples along it.
+fn boundary_sample(lo: Wide<2>, hi: Wide<2>, u: UnitInterval) -> Option<[f32; 2]> {
     let sides = (hi - lo).0;
-    let weights: [f64; N] = from_fn(|i| (0..N).filter(|&j| j != i).map(|j| sides[j]).product());
+    let weights = [sides[1], sides[0]];
     let total = weights.iter().sum::<f64>();
     let t = f64::from(u.get()) * 2.;
     let mut remaining = (t - t.floor().min(1.)) * total;
@@ -62,12 +52,8 @@ fn boundary_sample<const N: usize>(
             if t >= 1. {
                 p[i] = hi.0[i]
             }
-            let j = (i + 1) % N;
+            let j = 1 - i;
             p[j] = mix(lo.0[j], hi.0[j], (remaining / w).clamp(0., 1.));
-            if N == 3 {
-                let k = (i + 2) % N;
-                p[k] = mix(lo.0[k], hi.0[k], v);
-            }
             return Some(Wide(p).narrow());
         }
         remaining -= w;
@@ -79,16 +65,7 @@ impl SampleSurface for Aabb2 {
     type Point = Point2;
     /// Samples the rectangle perimeter with edge weights proportional to length.
     fn sample_surface(&self, u: UnitInterval) -> Option<Point2> {
-        boundary_sample(self.min.wide(), self.max.wide(), u, 0.).map(Point2::from_array)
-    }
-}
-impl SampleSurface for Aabb3 {
-    type Sample = [UnitInterval; 2];
-    type Point = Point3;
-    /// Samples box faces with weights proportional to area.
-    fn sample_surface(&self, [u, v]: Self::Sample) -> Option<Point3> {
-        boundary_sample(self.min.wide(), self.max.wide(), u, f64::from(v.get()))
-            .map(Point3::from_array)
+        boundary_sample(self.min.wide(), self.max.wide(), u).map(Point2::from_array)
     }
 }
 
@@ -212,44 +189,8 @@ macro_rules! properties {
     };
 }
 properties!(Aabb2, Obb2, Point2, vonk_math::UnitVector2, to_matrix2);
-properties!(Aabb3, Obb3, Point3, vonk_math::UnitVector3, to_matrix3);
-
-impl Aabb3 {
-    /// Returns full axis lengths in double precision for area and volume calculations.
-    fn lengths(self) -> [f64; 3] {
-        (self.max.wide() - self.min.wide()).0
-    }
-}
-impl Obb3 {
-    /// Returns full local side lengths, independent of the box orientation.
-    fn lengths(self) -> [f64; 3] {
-        (self.half_extents.wide() * 2.).0
-    }
-}
-macro_rules! measures {
-    ($s:ty) => {
-        impl Volume for $s {
-            /// Multiplies full side lengths in working precision before narrowing volume.
-            fn volume(&self) -> f32 {
-                self.lengths().into_iter().product::<f64>() as f32
-            }
-        }
-        impl SurfaceArea for $s {
-            /// Counts both opposite faces for each pair of side lengths.
-            fn surface_area(&self) -> f32 {
-                let [x, y, z] = self.lengths();
-                (2. * (x * y + y * z + z * x)) as f32
-            }
-        }
-    };
-}
-measures!(Aabb3);
-measures!(Obb3);
 adapt!(copy Aabb2,point(Point2),contains(Point2),cast(Ray2),pose(Isometry2,Obb2),intersects());
-adapt!(copy Aabb3,point(Point3),contains(Point3),cast(Ray3),pose(Isometry3,Obb3),intersects());
 adapt!(copy Obb2,point(Point2),contains(Point2),cast(Ray2),pose(Isometry2,Obb2));
-adapt!(copy Obb3,point(Point3),contains(Point3),cast(Ray3),pose(Isometry3,Obb3));
-adapt!(borrow Frustum,contains(Point3));
 
 /// Returns the first representable ray distance within the closed axis-aligned slabs.
 fn slab_hit<const N: usize>(
@@ -558,68 +499,3 @@ macro_rules! boxes {
 boxes!(
     Aabb2, Obb2, Point2, Vector2, Rotation2, Ray2, Isometry2, to_matrix2, 2
 );
-boxes!(
-    Aabb3, Obb3, Point3, Vector3, Rotation3, Ray3, Isometry3, to_matrix3, 3
-);
-
-/// Six inward-facing half-spaces for zero-to-one clip depth.
-///
-/// [`Self::contains`] tests a point against every plane. The culling methods
-/// can keep a disjoint object near an edge or corner. A `false` result lets
-/// the caller discard the object.
-///
-/// # Examples
-///
-/// ```
-/// use vonk_geometry::Frustum;
-/// use vonk_math::{Matrix4, Point3};
-///
-/// let clip = Frustum::try_new(Matrix4::IDENTITY).ok_or("invalid frustum")?;
-/// assert!(clip.contains(Point3::new(0.0, 0.0, 1.0)));
-/// assert!(!clip.contains(Point3::new(0.0, 0.0, -0.5)));
-/// # Ok::<(), &'static str>(())
-/// ```
-#[derive(Clone, Copy, Debug, PartialEq)]
-#[must_use]
-pub struct Frustum([Plane; 6]);
-impl Frustum {
-    /// Extracts planes from a world-to-clip matrix, such as projection times view.
-    ///
-    /// Returns `None` for singular matrices or nonfinite or missing planes,
-    /// including projections whose far plane has rounded to infinity.
-    pub fn try_new(world_to_clip: Matrix4) -> Option<Self> {
-        let _ = world_to_clip.try_inverse()?;
-        let [x, y, z, w] = world_to_clip.to_array().map(|r| Wide(r.map(f64::from)));
-        let plane = |Wide([a, b, c, d])| Plane::coefficients(Wide([a, b, c]), d);
-        Some(Self([
-            plane(w + x)?,
-            plane(w - x)?,
-            plane(w + y)?,
-            plane(w - y)?,
-            plane(z)?,
-            plane(w - z)?,
-        ]))
-    }
-    /// Left, right, bottom, top, near and far planes, in that order.
-    pub const fn planes(&self) -> &[Plane; 6] {
-        &self.0
-    }
-    /// Requires a point to be inside or on every plane.
-    pub fn contains(&self, p: Point3) -> bool {
-        self.0
-            .iter()
-            .all(|plane| plane.signed_distance_f64(p) >= 0.)
-    }
-    /// Conservative culling test; a sphere near a corner can be a false positive.
-    pub fn intersects_sphere(&self, sphere: Sphere) -> bool {
-        self.0
-            .iter()
-            .all(|plane| plane.signed_distance_f64(sphere.center()) >= -f64::from(sphere.radius()))
-    }
-    /// Conservative culling test; rejects boxes wholly outside any one plane.
-    pub fn intersects_aabb(&self, bounds: Aabb3) -> bool {
-        self.0
-            .iter()
-            .all(|plane| plane.signed_distance_range(bounds)[1] >= 0.)
-    }
-}

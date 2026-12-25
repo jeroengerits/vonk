@@ -18,6 +18,18 @@ Arrange falling clusters in a 9 × 16 kiln. Fill a row to clear it. Clear
 neighboring rows together for a heat bonus. The run ends when the next
 cluster has no room to enter.
 
+## Optional features
+
+```sh
+cargo run --locked -p emberfall --features sprites,debug-tools
+```
+
+`sprites` draws the kiln and preview from a tile sheet built at startup.
+With `debug-tools`, middle-click to toggle frame timings. During play or
+replay, right-click to freeze or resume and left-click while frozen to
+advance one tick. Live steps use empty input; replay steps use the recorded
+commands. Resume before using the usual game controls.
+
 ## Play
 
 Use Rust 1.101 or newer. Run these commands from the workspace root.

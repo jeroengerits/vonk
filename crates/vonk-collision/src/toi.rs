@@ -3,11 +3,11 @@ use crate::{
     math64::V, minkowski::Pair, query::Result, shapes::Bounds,
 };
 use std::any::Any;
-use vonk_geometry::{Aabb2, Aabb3, Circle, Sphere};
-use vonk_math::{Point2, Point3};
+use vonk_geometry::{Aabb2, Circle};
+use vonk_math::Point2;
 
 /// Returns an analytic hit or miss, or no answer when the pair needs iterative advancement.
-fn analytic<const D: usize>(a: &dyn Shape<D>, b: &dyn Shape<D>, v: V) -> Option<Option<f64>> {
+fn analytic(a: &dyn Shape<2>, b: &dyn Shape<2>, v: V) -> Option<Option<f64>> {
     let a = a as &dyn Any;
     let b = b as &dyn Any;
     macro_rules! cast {
@@ -18,20 +18,18 @@ fn analytic<const D: usize>(a: &dyn Shape<D>, b: &dyn Shape<D>, v: V) -> Option<
         };
     }
     cast!(Circle);
-    cast!(Sphere);
     cast!(Aabb2);
-    cast!(Aabb3);
     None
 }
 
 /// Places coincident witnesses on the shared patch of the translated boxes at contact.
-fn box_contact<const D: usize>(a: Bounds, b: Bounds, da: V, db: V) -> Penetration<D> {
+fn box_contact(a: Bounds, b: Bounds, da: V, db: V) -> Penetration<2> {
     let [l, h] = a.limits().map(|x| x + da);
     let [m, k] = b.limits().map(|x| x + db);
     let mut normal = V::ZERO;
     let mut depth = f64::INFINITY;
     let mut p = V::ZERO;
-    for i in 0..D {
+    for i in 0..2 {
         p.0[i] = (l.0[i].max(m.0[i]) + h.0[i].min(k.0[i])) * 0.5;
         for (gap, n) in [
             (h.0[i] - m.0[i], V::AXES[i]),
@@ -56,14 +54,14 @@ fn box_contact<const D: usize>(a: Bounds, b: Bounds, da: V, db: V) -> Penetratio
 /// # Errors
 ///
 /// Rejects invalid settings, nonfinite motion or unavailable shape bounds.
-fn swept<const D: usize>(q: &Query, a: &dyn Shape<D>, d: [f64; D]) -> Result<[[f32; D]; 2]> {
+fn swept(q: &Query, a: &dyn Shape<2>, d: [f64; 2]) -> Result<[[f32; 2]; 2]> {
     q.validate()?;
     d.into_iter()
         .all(f64::is_finite)
         .ok_or(CollisionError::InvalidInput)?;
     let [lo, hi] = a.bounds().ok_or(CollisionError::Unrepresentable)?.limits();
     let eps = q.absolute + q.relative * (hi - lo).len();
-    let mut out = [[0.; D]; 2];
+    let mut out = [[0.; 2]; 2];
     for (i, x) in d.into_iter().enumerate() {
         let l = lo.0[i] + x.min(0.) - eps;
         let h = hi.0[i] + x.max(0.) + eps;
@@ -83,42 +81,33 @@ impl Query {
         Aabb2::try_new(Point2::from_array(lo), Point2::from_array(hi))
             .ok_or(CollisionError::Unrepresentable)
     }
-    /// Bounds the entire spatial translation, including contact tolerance.
-    ///
-    /// # Errors
-    /// Rejects invalid motion or bounds outside the geometry coordinate range.
-    pub fn swept_bounds3(&self, a: &dyn Shape<3>, d: [f64; 3]) -> Result<Aabb3> {
-        let [lo, hi] = swept(self, a, d)?;
-        Aabb3::try_new(Point3::from_array(lo), Point3::from_array(hi))
-            .ok_or(CollisionError::Unrepresentable)
-    }
     /// Casts A by a full displacement against stationary B.
     ///
     /// # Errors
     /// Propagates errors from [`Self::time_of_impact`].
-    pub fn shape_cast<const D: usize>(
+    pub fn shape_cast(
         &self,
-        a: &dyn Shape<D>,
-        d: [f64; D],
-        b: &dyn Shape<D>,
-    ) -> Result<Option<ShapeHit<D>>> {
-        Ok(self.time_of_impact(a, d, b, [0.; D])?.map(|h| ShapeHit {
+        a: &dyn Shape<2>,
+        d: [f64; 2],
+        b: &dyn Shape<2>,
+    ) -> Result<Option<ShapeHit<2>>> {
+        Ok(self.time_of_impact(a, d, b, [0.; 2])?.map(|h| ShapeHit {
             fraction: h.time,
             contact: h.contact,
         }))
     }
-    /// Casts A against stationary B using a full [`vonk_math::Vector2`] or [`vonk_math::Vector3`] displacement.
+    /// Casts A against stationary B using a full [`vonk_math::Vector2`] displacement.
     ///
     /// Components widen to `f64` before the query. A miss returns `Ok(None)`.
     ///
     /// # Errors
     /// Propagates [`Self::shape_cast`] failures, including nonfinite displacements.
-    pub fn shape_cast_vector<const D: usize>(
+    pub fn shape_cast_vector(
         &self,
-        a: &dyn Shape<D>,
-        displacement: impl Into<[f32; D]>,
-        b: &dyn Shape<D>,
-    ) -> Result<Option<ShapeHit<D>>> {
+        a: &dyn Shape<2>,
+        displacement: impl Into<[f32; 2]>,
+        b: &dyn Shape<2>,
+    ) -> Result<Option<ShapeHit<2>>> {
         self.shape_cast(a, displacement.into().map(f64::from), b)
     }
 
@@ -126,13 +115,13 @@ impl Query {
     ///
     /// # Errors
     /// Rejects invalid motion and reports inconclusive iterative casts.
-    pub fn time_of_impact<const D: usize>(
+    pub fn time_of_impact(
         &self,
-        a: &dyn Shape<D>,
-        da: [f64; D],
-        b: &dyn Shape<D>,
-        db: [f64; D],
-    ) -> Result<Option<TimeOfImpact<D>>> {
+        a: &dyn Shape<2>,
+        da: [f64; 2],
+        b: &dyn Shape<2>,
+        db: [f64; 2],
+    ) -> Result<Option<TimeOfImpact<2>>> {
         let query = self.validate()?;
         let (da, db) = (V::from(da), V::from(db));
         let v = da - db;
@@ -168,10 +157,10 @@ impl Query {
     ///
     /// # Errors
     /// Rejects invalid fractions and unordered or repeated object IDs in a pair.
-    pub fn earliest_hit<const D: usize>(
+    pub fn earliest_hit(
         &self,
-        hits: impl IntoIterator<Item = (CollisionPair, TimeOfImpact<D>)>,
-    ) -> Result<Option<(CollisionPair, TimeOfImpact<D>)>> {
+        hits: impl IntoIterator<Item = (CollisionPair, TimeOfImpact<2>)>,
+    ) -> Result<Option<(CollisionPair, TimeOfImpact<2>)>> {
         self.validate()?;
         let hits: Vec<_> = hits.into_iter().collect();
         select_earliest(&hits, self.time_tolerance)
@@ -180,10 +169,10 @@ impl Query {
     ///
     /// # Errors
     /// Propagates any failed candidate because it could precede the selected hit.
-    pub fn first_impact<const D: usize>(
+    pub fn first_impact(
         &self,
-        candidates: impl IntoIterator<Item = (CollisionPair, Result<Option<TimeOfImpact<D>>>)>,
-    ) -> Result<Option<(CollisionPair, TimeOfImpact<D>)>> {
+        candidates: impl IntoIterator<Item = (CollisionPair, Result<Option<TimeOfImpact<2>>>)>,
+    ) -> Result<Option<(CollisionPair, TimeOfImpact<2>)>> {
         let mut hits = vec![];
         for (p, result) in candidates {
             if let Some(h) = result? {
@@ -200,10 +189,10 @@ impl Query {
 /// # Errors
 ///
 /// Rejects unordered or repeated object IDs and times outside the finite unit interval.
-fn select_earliest<const D: usize>(
-    hits: &[(CollisionPair, TimeOfImpact<D>)],
+fn select_earliest(
+    hits: &[(CollisionPair, TimeOfImpact<2>)],
     tolerance: f64,
-) -> Result<Option<(CollisionPair, TimeOfImpact<D>)>> {
+) -> Result<Option<(CollisionPair, TimeOfImpact<2>)>> {
     let mut first = 1_f64;
     for (pair, hit) in hits {
         if pair.a >= pair.b || !(0.0..=1.).contains(&hit.time) {

@@ -1,7 +1,6 @@
 //! Unequal dimensions expose swapped axes during array and vector conversion.
-//! Negative extents are preserved, and depth alone can make a volume empty.
 
-use vonk_math::{Size2, Size3, Vector2, Vector3};
+use vonk_math::{Size2, Vector2};
 
 mod size2 {
     use super::*;
@@ -31,30 +30,6 @@ mod size2 {
         let v = Vector2::new(2.5, 0.25);
         let size: Size2 = Size2::from_vector(v);
         assert_eq!(size, Size2::new(2.5, 0.25));
-        assert_eq!(size.to_vector(), v);
-    }
-}
-
-mod size3 {
-    use super::*;
-
-    /// Uses a collapsed third dimension to exercise spatial emptiness.
-    #[test]
-    fn depth_participates_in_emptiness() {
-        let size = Size3::from_array([2_u16, 3, 4]);
-        assert_eq!((size.width, size.height, size.depth), (2, 3, 4));
-        assert!(!size.is_empty());
-        assert!(Size3::new(1, 2, 0).is_empty());
-        assert!(Size3::new(1., -2., 3.).is_empty());
-        assert!(Size3::new(f32::NAN, 2., 3.).is_empty());
-    }
-
-    /// Reconstructs extents from a vector with distinguishable axes.
-    #[test]
-    fn vector_conversion_preserves_axis_order() {
-        let v = Vector3::new(2.5, 0.25, 4.);
-        let size: Size3 = Size3::from_vector(v);
-        assert_eq!(size.to_array(), [2.5, 0.25, 4.]);
         assert_eq!(size.to_vector(), v);
     }
 }

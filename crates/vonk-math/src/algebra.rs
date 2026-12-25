@@ -160,6 +160,11 @@ macro_rules! storage{
 }
 storage!(VectorN, T, N, N);
 storage!(Matrix, [T; C], R, R, C);
+impl<T: Copy, const N: usize> VectorN<T, N> {
+    pub(crate) const fn copied_array(self) -> [T; N] {
+        self.0
+    }
+}
 impl<T, const N: usize> VectorN<T, N> {
     /// Transforms vector components without changing their order or dimension.
     fn map(self, f: impl Fn(T) -> T) -> Self {
@@ -255,11 +260,8 @@ macro_rules! specialized {
     };
 }
 specialized!(Vector2,VectorN<f32,2>);
-specialized!(Vector3,VectorN<f32,3>);
-specialized!(Vector4,VectorN<f32,4>);
 specialized!(Matrix2,Matrix<f32,2,2>);
 specialized!(Matrix3,Matrix<f32,3,3>);
-specialized!(Matrix4,Matrix<f32,4,4>);
 
 /// A 2D affine map with the final row `[0, 0, 1]` implicit.
 ///
@@ -274,8 +276,6 @@ specialized!(Matrix4,Matrix<f32,4,4>);
 /// # Ok::<(), NonAffine>(())
 /// ```
 pub type Matrix2x3 = Matrix<f32, 2, 3>;
-/// A 3D affine map with the final row `[0, 0, 0, 1]` implicit.
-pub type Matrix3x4 = Matrix<f32, 3, 4>;
 /// Last homogeneous row differs from the affine convention.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct NonAffine;
@@ -331,7 +331,6 @@ macro_rules! compact {
     };
 }
 compact!(Matrix2x3, Affine2, Matrix2, Vector2, Matrix3, to_matrix3, 2);
-compact!(Matrix3x4, Affine3, Matrix3, Vector3, Matrix4, to_matrix4, 3);
 
 /// A symmetric 3×3 matrix stored as six independent entries.
 ///
@@ -372,10 +371,10 @@ impl Mul for SymmetricMatrix3 {
         self.to_matrix3() * b.to_matrix3()
     }
 }
-impl Mul<Vector3> for SymmetricMatrix3 {
-    type Output = Vector3;
-    /// Applies the full symmetric linear map to a spatial column vector.
-    fn mul(self, b: Vector3) -> Vector3 {
+impl Mul<VectorN<f32, 3>> for SymmetricMatrix3 {
+    type Output = VectorN<f32, 3>;
+    /// Applies the full symmetric linear map to a three-entry column vector.
+    fn mul(self, b: VectorN<f32, 3>) -> VectorN<f32, 3> {
         self.to_matrix3() * b
     }
 }

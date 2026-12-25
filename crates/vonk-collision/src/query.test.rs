@@ -92,11 +92,9 @@ fn errors_explain_the_failure_without_debug_names() {
 /// Exercises collapsed boxes and verifies symmetry by reversing the operands.
 #[test]
 fn zero_extent_boxes_and_swapped_distances_remain_well_defined() {
-    use vonk_geometry::Aabb3;
-    use vonk_math::Point3;
-    let point = |p| Aabb3::try_new(p, p).unwrap();
-    let a = point(Point3::ORIGIN);
-    let b = point(Point3::new(3., 4., 0.));
+    let point = |p| Aabb2::try_new(p, p).unwrap();
+    let a = point(Point2::ORIGIN);
+    let b = point(Point2::new(3., 4.));
     let q = Query::default();
     assert!(q.intersects(&a, &a).unwrap());
     assert_eq!(q.penetration(&a, &a).unwrap().unwrap().depth, 0.);
@@ -113,7 +111,7 @@ fn zero_extent_boxes_and_swapped_distances_remain_well_defined() {
     assert_eq!(bad.manifold(&a, &b), Err(InvalidInput));
     assert_eq!(bad.penetration(&a, &b), Err(InvalidInput));
     assert_eq!(
-        bad.time_of_impact(&a, [0.; 3], &b, [0.; 3]),
+        bad.time_of_impact(&a, [0.; 2], &b, [0.; 2]),
         Err(InvalidInput)
     );
 }
@@ -140,16 +138,6 @@ fn translations_move_b_and_keep_full_precision_until_conversion() {
         p.try_translation_vector(),
         Err(CollisionError::Unrepresentable)
     );
-    let p = Penetration {
-        normal: [0., 0., 1.],
-        depth: 2.,
-        a: [0.; 3],
-        b: [0.; 3],
-    };
-    assert_eq!(
-        p.try_translation_vector(),
-        Ok(vonk_math::Vector3::new(0., 0., 2.))
-    );
 }
 
 /// Checks that conversion fails instead of producing infinite witness coordinates.
@@ -171,19 +159,16 @@ fn checked_witnesses_reject_nonfinite_and_out_of_range_coordinates() {
         assert_eq!(hit.try_point(), Err(CollisionError::Unrepresentable));
     }
     let mut pair = ClosestPoints {
-        a: [0.; 3],
-        b: [1., 0., 0.],
+        a: [0.; 2],
+        b: [1., 0.],
         distance: 1.,
     };
-    assert_eq!(
-        pair.try_points(),
-        Ok((Point3::ORIGIN, Point3::new(1., 0., 0.)))
-    );
-    pair.b[2] = f64::NAN;
+    assert_eq!(pair.try_points(), Ok((Point2::ORIGIN, Point2::new(1., 0.))));
+    pair.b[1] = f64::NAN;
     assert_eq!(pair.try_points(), Err(CollisionError::Unrepresentable));
 }
-use vonk_geometry::{Aabb2, Aabb3};
-use vonk_math::{Point2, Point3};
+use vonk_geometry::Aabb2;
+use vonk_math::Point2;
 
 /// Exercises touch on lower-dimensional features of closed boxes.
 #[test]
@@ -195,14 +180,6 @@ fn closed_boxes_include_all_boundary_features() {
             let p = Point2::new(x, y);
             let b = Aabb2::try_new(p, p).unwrap();
             assert_eq!(q.intersects(&a, &b), Ok(a.intersects(b)));
-            let c =
-                Aabb3::try_new(Point3::from_array([0.; 3]), Point3::from_array([2.; 3])).unwrap();
-            for z in [0., 1., 2., 3.] {
-                let p = Point3::new(x, y, z);
-                let d = Aabb3::try_new(p, p).unwrap();
-                assert_eq!(q.intersects(&c, &d), Ok(c.intersects(d)));
-            }
-            assert_eq!(q.intersects(&c, &c), Ok(true));
         }
     }
     assert_eq!(q.intersects(&a, &a), Ok(true));

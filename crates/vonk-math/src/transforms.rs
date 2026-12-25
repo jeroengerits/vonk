@@ -6,7 +6,7 @@
 //! Use `then` to describe operations in application order. The resulting affine
 //! map retains shear when a rotation mixes axes with different scales.
 
-use crate::{Affine2, Affine3, Matrix2, Matrix3, Radians, UnitQuaternion, Vector2, Vector3};
+use crate::{Affine2, Matrix2, Radians, Vector2};
 
 /// A 2D transform with independent local axis scales. Defaults to [`Transform2::IDENTITY`].
 ///
@@ -42,45 +42,6 @@ impl Transform2 {
         let rotation = Matrix2::from_angle(self.rotation);
         Affine2::new(
             rotation * Matrix2::from_diagonal(self.scale),
-            self.translation,
-        )
-    }
-}
-
-/// A 3D transform with independent local axis scales. Defaults to [`Transform3::IDENTITY`].
-///
-/// [`Self::then`] returns an affine map. Rotating a nonuniform
-/// scale before applying another scale can introduce shear.
-///
-/// # Examples
-///
-/// ```
-/// use vonk_math::{Point3, Radians, Transform3, UnitQuaternion, Vector3};
-///
-/// let turn = UnitQuaternion::from_rotation_y(Radians::from_degrees(90.0));
-/// let transform = Transform3::new(Vector3::Y, turn, Vector3::ONE);
-/// let direction = transform.transform_vector(Vector3::Z);
-/// assert!(direction.abs_diff_eq(Vector3::X, 1e-6));
-/// let point = transform.transform_point(Point3::new(0., 0., 1.));
-/// assert!(point.to_vector().abs_diff_eq(Vector3::X + Vector3::Y, 1e-6));
-/// ```
-#[derive(Debug, Clone, Copy, PartialEq)]
-#[must_use]
-pub struct Transform3 {
-    /// Position of the transformed origin.
-    pub translation: Vector3,
-    /// Right-handed rotation about the local origin.
-    pub rotation: UnitQuaternion,
-    /// Local scale factors. Negative values reflect the corresponding axes.
-    pub scale: Vector3,
-}
-
-impl Transform3 {
-    /// Returns the equivalent affine map, with scale applied before rotation.
-    pub fn to_affine(self) -> Affine3 {
-        let rotation = self.rotation.to_matrix3();
-        Affine3::new(
-            rotation * Matrix3::from_diagonal(self.scale),
             self.translation,
         )
     }
@@ -185,14 +146,4 @@ impl_transform!(
     ZERO,
     transform_point2,
     transform_vector2
-);
-impl_transform!(
-    Transform3,
-    Affine3,
-    Matrix3,
-    Vector3,
-    UnitQuaternion,
-    IDENTITY,
-    transform_point3,
-    transform_vector3
 );

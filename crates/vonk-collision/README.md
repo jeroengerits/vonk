@@ -4,11 +4,11 @@ Run `cargo run --locked -p vonk-collision --example contacts` to see a box conta
 patch and a swept [broad phase](../vonk-spatial/README.md). The [example](examples/contacts.rs)
 uses `vonk_spatial` for candidates. The library depends only on `vonk_geometry` and `vonk_math`.
 
-Pass two shapes in the same world frame and dimension to `Query::default()`.
-Use `&dyn Shape<2>` or `&dyn Shape<3>` to mix shape types in one collection.
+Pass two planar shapes in the same world frame to `Query::default()`.
+Use `&dyn Shape<2>` to mix shape types in one collection.
 
-Use `Query::shape_cast_vector` with a `Vector2` or `Vector3` for the full
-displacement over the step. Use `shape_cast` for `[f64; D]` displacements.
+Use `Query::shape_cast_vector` with a `Vector2` for the full
+displacement over the step. Use `shape_cast` for `[f64; 2]` displacements.
 Both distinguish a miss (`Ok(None)`) from an unresolved query (`Err`).
 
 `Penetration::translation()` moves B to contact with A in `f64`.
@@ -21,24 +21,24 @@ small differences matter.
 | Shapes | Static queries | Linear casts |
 |---|---|---|
 | Two AABBs | Closed overlap, SAT for contacts | Analytic slabs |
-| Two circles or two spheres | Center distance and radii | Analytic quadratic |
-| AABBs, oriented boxes, convex polygons and convex polyhedra in any polytope pair | SAT, face clipping or edge contact | Conservative advancement |
-| Other combinations, including capsules, ellipses, ellipsoids, cones and cylinders | GJK and EPA, one witness pair | Conservative advancement |
+| Two circles | Center distance and radii | Analytic quadratic |
+| Pairs of AABBs, oriented boxes or convex polygons | SAT and edge clipping | Conservative advancement |
+| Other combinations, including capsules and ellipses | GJK and EPA, one witness pair | Conservative advancement |
 
 `distance` uses GJK over Minkowski support points and returns `ClosestPoints`.
 `intersects` includes touching. `intersection` returns an `IntersectionResult`
 with optional `Penetration`. Move B by `normal * depth` to reach contact.
 Coincident centers and symmetric features can have several valid normals;
 the chosen direction is deterministic for fixed inputs.
-`manifold` returns a `ContactManifold` with up to two `ContactPoint` pairs in
-2D or four in 3D. Feature indices describe the derived topology of each
+`manifold` returns a `ContactManifold` with up to two `ContactPoint` pairs.
+Feature indices describe the derived topology of each
 operand. Smooth contacts use `[0, 0]`. These indices are local to the query.
 
 `ray_cast` wraps geometry ray queries in `RayHit` and inherits their `f32`
 distance precision. `shape_cast` returns `ShapeHit` against a stationary target.
 `time_of_impact` takes two full displacements and returns `TimeOfImpact` in
 `[0, 1]`, including initial overlap at zero. Orientations stay fixed.
-Use `swept_bounds2` or `swept_bounds3` before broad-phase filtering.
+Use `swept_bounds2` before broad-phase filtering.
 Pass each ordered `CollisionPair` and its cast result to `first_impact` so a
 failed candidate propagates. `earliest_hit` accepts already resolved hits.
 Both select the lowest ID pair within `time_tolerance` of the minimum.
@@ -63,12 +63,11 @@ Coordinates originate in `f32` geometry. Computation and result arrays use
 support queries use the geometry library's unit directions and witnesses.
 The default distance tolerance is `1e-10` world units plus `2e-7` times the
 larger bounding-box diagonal. Gaps within it may count as contact. Analytic
-casts and SAT test closed boundaries directly. The angular threshold for
-parallel edge axes is `1e-10`, the time tolerance is `1e-12` of a step,
+casts and SAT test closed boundaries directly. The time tolerance is `1e-12` of a step,
 and iterative algorithms default to 128 steps each.
 
 `Ok(None)` indicates a miss. `InvalidInput` covers invalid settings or motion;
 `Unrepresentable` indicates missing bounds or support. `Stalled` and
 `IterationLimit` mean the query could not resolve the result. Handle these
-before advancing a simulation. Concave meshes, rotating casts, collision
+before advancing a simulation. Concave polygons, rotating casts, collision
 response, event delivery and persistent contacts are outside this library.

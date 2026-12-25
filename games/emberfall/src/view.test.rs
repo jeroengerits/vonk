@@ -5,6 +5,21 @@ pub mod view;
 use host::Host;
 use vonk_core::input::{Button, Key};
 
+#[cfg(feature = "debug-tools")]
+#[test]
+fn timing_overlay_refreshes_and_restores_cached_scene() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut host = Host::new(dir.path(), 42).unwrap();
+    let mut view = view::View::new().unwrap();
+    let title = view.draw(&host).to_vec();
+    host.button(Button::Mouse(2), true);
+    assert_ne!(title, view.draw(&host));
+    assert!(view.update(&host));
+    host.button(Button::Mouse(2), true);
+    assert_eq!(title, view.draw(&host));
+    assert!(!view.update(&host));
+}
+
 #[test]
 fn menu_navigation_and_title_animation_leave_simulation_untouched() {
     let dir = tempfile::tempdir().unwrap();

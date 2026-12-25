@@ -9,7 +9,7 @@
 use super::batches;
 use criterion::Criterion;
 use std::hint::black_box;
-use vonk_math::{Vector2, Vector3, Vector4};
+use vonk_math::Vector2;
 
 macro_rules! vector_cases {
     ($group:ident, $vector:ident, $first:expr, $second:expr) => {{
@@ -93,10 +93,6 @@ macro_rules! vector_cases {
 pub(super) fn benchmarks(c: &mut Criterion) {
     let a = Vector2::new(3.25, -4.5);
     let b = Vector2::new(-1.0, 2.0);
-    let x = a.extend(7.0);
-    let y = b.extend(6.0);
-    let p = x.extend(-9.0);
-    let q = y.extend(8.0);
     let rotation = 0.5_f32.sin_cos();
 
     let mut group = c.benchmark_group("Vector2");
@@ -119,39 +115,4 @@ pub(super) fn benchmarks(c: &mut Criterion) {
     bench!(group, "extend", black_box(a).extend(black_box(7.0)));
     batches::vector2(&mut group);
     group.finish();
-
-    let mut group = c.benchmark_group("Vector3");
-    vector_cases!(group, Vector3, x, y);
-    bench!(
-        group,
-        "new",
-        Vector3::new(black_box(x.x), black_box(x.y), black_box(x.z))
-    );
-    bench!(group, "cross", black_box(x).cross(black_box(y)));
-    let a64 = x.to_array().map(f64::from);
-    let b64 = y.to_array().map(f64::from);
-    bench!(
-        group,
-        "cross_f64",
-        Vector3::cross_f64(black_box(a64), black_box(b64))
-    );
-    bench!(group, "extend", black_box(x).extend(black_box(1.0)));
-    bench!(group, "truncate", black_box(x).truncate());
-    batches::vector3(&mut group);
-    group.finish();
-
-    let mut group = c.benchmark_group("Vector4");
-    vector_cases!(group, Vector4, p, q);
-    bench!(
-        group,
-        "new",
-        Vector4::new(
-            black_box(p.x),
-            black_box(p.y),
-            black_box(p.z),
-            black_box(p.w)
-        )
-    );
-    bench!(group, "truncate", black_box(p).truncate());
-    batches::vector4(&mut group);
 }

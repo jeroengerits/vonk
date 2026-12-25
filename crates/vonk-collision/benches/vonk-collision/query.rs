@@ -1,8 +1,8 @@
 use criterion::Criterion;
 use std::hint::black_box as bb;
 use vonk_collision::{CollisionPair, CollisionRay, Query};
-use vonk_geometry::{Aabb2, Circle, Ray2, Sphere};
-use vonk_math::{Point2, Point3, Vector2};
+use vonk_geometry::{Aabb2, Circle, Ray2};
+use vonk_math::{Point2, Vector2};
 
 /// Registers narrow-phase query cases on prepared shape pairs.
 pub(super) fn benchmarks(c: &mut Criterion) {
@@ -10,7 +10,6 @@ pub(super) fn benchmarks(c: &mut Criterion) {
     let a = Aabb2::try_new(Point2::ORIGIN, Point2::new(2., 2.)).unwrap();
     let b = Aabb2::try_new(Point2::new(1., 1.), Point2::new(3., 3.)).unwrap();
     let ball = Circle::try_new(Point2::new(2.5, 1.), 1.).unwrap();
-    let sphere = Sphere::try_new(Point3::ORIGIN, 1.).unwrap();
     let start = Circle::try_new(Point2::new(-3., 1.), 1.).unwrap();
     let ray = Ray2::try_new(start.center(), Vector2::X).unwrap();
     let d = [5., 0.];
@@ -60,10 +59,6 @@ pub(super) fn benchmarks(c: &mut Criterion) {
         q.time_of_impact(bb(&start), bb(d), bb(&a), bb([0.; 2]))
     );
     case!("swept_bounds2/circle", q.swept_bounds2(bb(&ball), bb(d)));
-    case!(
-        "swept_bounds3/sphere",
-        q.swept_bounds3(bb(&sphere), bb([1.; 3]))
-    );
     case!("earliest_hit/single", q.earliest_hit(bb([(pair, hit)])));
     case!(
         "first_impact/single",

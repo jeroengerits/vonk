@@ -10,12 +10,12 @@ use crate::{
 /// # Errors
 ///
 /// Propagates support and penetration errors; reports stalled refinement or an exhausted iteration budget.
-pub(crate) fn advance<const D: usize>(
+pub(crate) fn advance(
     query: ValidatedQuery<'_>,
-    mut pair: Pair<D>,
+    mut pair: Pair,
     relative: V,
     db: V,
-) -> Result<Option<TimeOfImpact<D>>> {
+) -> Result<Option<TimeOfImpact<2>>> {
     let q = query.settings();
     let mut time = 0.;
     let mut normal = None;

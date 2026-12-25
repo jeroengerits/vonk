@@ -82,6 +82,10 @@ pub struct Impact {
 }
 
 pub struct Host {
+    #[cfg(feature = "debug-tools")]
+    pub tools: vonk_core::debug::Controls,
+    #[cfg(feature = "debug-tools")]
+    pub sample: vonk_core::debug::Sample,
     state: State<Screen>,
     menu: Menu,
     input: Input<Command>,
@@ -139,6 +143,10 @@ impl Host {
             menu: Screen::Title.menu(has_save),
             input,
             clock: App::new(STEP, 8)?,
+            #[cfg(feature = "debug-tools")]
+            tools: Default::default(),
+            #[cfg(feature = "debug-tools")]
+            sample: Default::default(),
             mixer,
             hovered: None,
             title_time: 0,
@@ -224,6 +232,12 @@ impl Host {
     }
 
     fn reset_controls(&mut self) {
+        #[cfg(feature = "debug-tools")]
+        {
+            let overlay = self.tools.overlay;
+            self.tools = Default::default();
+            self.tools.overlay = overlay;
+        }
         self.clock.reset();
         self.input.clear();
         self.mixer.clear();
@@ -269,6 +283,26 @@ impl Host {
         }
         if !self.focused || self.screen() == Screen::Quit {
             return;
+        }
+        #[cfg(feature = "debug-tools")]
+        {
+            use vonk_core::debug::Action;
+            match button {
+                Button::Mouse(2) => return self.tools.apply(Action::Overlay),
+                Button::Mouse(3) if self.tools.paused() => return self.tools.apply(Action::Resume),
+                Button::Mouse(3) if matches!(self.screen(), Screen::Playing | Screen::Replay) => {
+                    self.clock.reset();
+                    self.input.clear();
+                    self.mixer.clear();
+                    self.chime = None;
+                    self.tools.apply(Action::Pause);
+                    return;
+                }
+                Button::Mouse(1) if self.tools.paused() => return self.tools.apply(Action::Step),
+                Button::Key(Key::Q) => {}
+                _ if self.tools.paused() => return,
+                _ => {}
+            }
         }
         let key = match button {
             Button::Mouse(1) if self.hovered.is_some() && self.hovered == self.selected() => {
@@ -405,6 +439,22 @@ impl Host {
     }
 
     pub fn frame(&mut self, delta: u64) -> Result<()> {
+        #[cfg(feature = "debug-tools")]
+        let start = std::time::Instant::now();
+        let result = self.advance(delta);
+        #[cfg(feature = "debug-tools")]
+        {
+            self.sample.interval = delta;
+            self.sample.update = start.elapsed().as_nanos() as u64;
+        }
+        result
+    }
+
+    fn advance(&mut self, delta: u64) -> Result<()> {
+        #[cfg(feature = "debug-tools")]
+        {
+            self.sample.ticks = 0;
+        }
         if self.focused && self.screen() == Screen::Title {
             self.title_time = self.title_time.wrapping_add(delta);
         }
@@ -415,27 +465,39 @@ impl Host {
                 self.message_time = 0;
             }
         }
-        if std::mem::take(&mut self.rebase)
-            || !matches!(self.screen(), Screen::Playing | Screen::Replay)
-        {
+        let rebase = std::mem::take(&mut self.rebase);
+        if !matches!(self.screen(), Screen::Playing | Screen::Replay) {
             return Ok(());
         }
-        for _ in 0..self.clock.advance(delta)? {
+        let elapsed = if rebase { 0 } else { delta };
+        #[cfg(feature = "debug-tools")]
+        let steps = match self.tools.advance(elapsed) {
+            vonk_core::debug::Advance::Elapsed(dt) => self.clock.advance(dt)?,
+            vonk_core::debug::Advance::Steps(n) => n,
+        };
+        #[cfg(not(feature = "debug-tools"))]
+        let steps = self.clock.advance(elapsed)?;
+        for _ in 0..steps {
             if let Some(playback) = &mut self.playback {
                 if !playback.step() {
                     self.stop_replay();
                     break;
                 }
-                continue;
+            } else {
+                self.live_tick()?;
             }
-            if self.live_tick()? {
+            #[cfg(feature = "debug-tools")]
+            {
+                self.sample.ticks += 1;
+            }
+            if self.screen() == Screen::Over {
                 break;
             }
         }
         Ok(())
     }
 
-    fn live_tick(&mut self) -> Result<bool> {
+    fn live_tick(&mut self) -> Result<()> {
         if let Some(impact) = &mut self.impact {
             impact.age += 1;
             if impact.age >= 54 {
@@ -488,7 +550,7 @@ impl Host {
         {
             self.mixer.sweep(length, start, end, noise);
         }
-        Ok(outcome.game_over)
+        Ok(())
     }
 
     pub fn mix(&mut self, samples: &mut [f32]) {

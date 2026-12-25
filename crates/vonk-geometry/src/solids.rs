@@ -1,4 +1,4 @@
-//! Closed radial shapes, swept segments and finite solids of revolution.
+//! Closed radial shapes and swept segments.
 //!
 //! Ordinary distance vanishes throughout a filled region. Use the signed
 //! distance on shapes that support it when the depth of an interior point
@@ -9,12 +9,12 @@ use crate::paths::Widen;
 use crate::paths::{Wide, hit};
 use crate::traits::adapt;
 use crate::{
-    BoundingVolume, Centroid, LineSegment2, LineSegment3, Ray2, Ray3, SampleInterior,
-    SampleSurface, SignedDistance, SupportMap, SurfaceArea, Volume,
+    BoundingVolume, Centroid, LineSegment2, Ray2, SampleInterior, SampleSurface, SignedDistance,
+    SupportMap,
 };
 use std::array::from_fn;
 use std::f64::consts::PI;
-use vonk_math::{Isometry2, Isometry3, Point2, Point3, UnitInterval, Vector2, Vector3};
+use vonk_math::{Isometry2, Point2, UnitInterval, Vector2};
 
 /// Maps a fraction of a turn to a direction with exact cardinal endpoints.
 fn azimuth(u: UnitInterval) -> (f64, f64) {
@@ -44,22 +44,6 @@ impl Circle {
         .map(Point2::from_array)
     }
 }
-impl Sphere {
-    /// Maps a spherical direction sample and radius scale to a point of a nonzero sphere.
-    fn sample(self, [u, v]: [UnitInterval; 2], scale: f64) -> Option<Point3> {
-        if self.radius == 0. {
-            return None;
-        }
-        let z = 1. - 2. * f64::from(u.get());
-        let r = (1. - z * z).sqrt();
-        let (x, y) = azimuth(v);
-        translated(
-            self.center.wide(),
-            Wide([x * r, y * r, z]) * (f64::from(self.radius) * scale),
-        )
-        .map(Point3::from_array)
-    }
-}
 impl SampleSurface for Circle {
     type Point = Point2;
     type Sample = UnitInterval;
@@ -74,22 +58,6 @@ impl SampleInterior for Circle {
     /// Uses a square-root radius scale for uniform disk area.
     fn sample_interior(&self, [u, r]: Self::Sample) -> Option<Point2> {
         self.sample(u, f64::from(r.get()).sqrt())
-    }
-}
-impl SampleSurface for Sphere {
-    type Point = Point3;
-    type Sample = [UnitInterval; 2];
-    /// Samples a direction over the sphere surface at its full radius.
-    fn sample_surface(&self, u: Self::Sample) -> Option<Point3> {
-        self.sample(u, 1.)
-    }
-}
-impl SampleInterior for Sphere {
-    type Point = Point3;
-    type Sample = [UnitInterval; 3];
-    /// Uses a cube-root radius scale for uniform ball volume.
-    fn sample_interior(&self, [u, v, r]: Self::Sample) -> Option<Point3> {
-        self.sample([u, v], f64::from(r.get()).cbrt())
     }
 }
 
@@ -111,7 +79,7 @@ macro_rules! properties {
         }
         impl Centroid for $ell {
             type Point = $p;
-            /// Returns the center of symmetry regardless of the ellipsoid's axis lengths.
+            /// Returns the center of symmetry regardless of the ellipse's axis lengths.
             fn centroid(&self) -> $p {
                 self.center
             }
@@ -217,46 +185,9 @@ properties!(
     Aabb2,
     2
 );
-properties!(
-    Sphere,
-    Ellipsoid,
-    Capsule3,
-    Point3,
-    vonk_math::UnitVector3,
-    Aabb3,
-    3
-);
-
-impl SurfaceArea for Sphere {
-    /// Returns the area of the spherical boundary using the full radius.
-    fn surface_area(&self) -> f32 {
-        (4. * PI * f64::from(self.radius).powi(2)) as f32
-    }
-}
-impl SurfaceArea for Capsule3 {
-    /// Includes the cylindrical side and both hemispherical ends.
-    fn surface_area(&self) -> f32 {
-        let r = f64::from(self.radius);
-        let h = (self.axis.end().wide() - self.axis.start().wide()).length();
-        (2. * PI * r * (h + 2. * r)) as f32
-    }
-}
-impl Volume for Capsule3 {
-    /// Combines the cylindrical body volume with the volume of both caps.
-    fn volume(&self) -> f32 {
-        let r = f64::from(self.radius);
-        let h = (self.axis.end().wide() - self.axis.start().wide()).length();
-        (PI * r * r * (h + 4. * r / 3.)) as f32
-    }
-}
 adapt!(copy Circle,point(Point2),contains(Point2),cast(Ray2),pose(Isometry2,Circle),intersects());
-adapt!(copy Sphere,point(Point3),contains(Point3),cast(Ray3),pose(Isometry3,Sphere),intersects(),volume());
 adapt!(copy Ellipse,point(Point2),contains(Point2),cast(Ray2));
-adapt!(copy Ellipsoid,point(Point3),contains(Point3),cast(Ray3),volume());
 adapt!(copy Capsule2,point(Point2),contains(Point2),cast(Ray2),pose(Isometry2,Capsule2));
-adapt!(copy Capsule3,point(Point3),contains(Point3),cast(Ray3),pose(Isometry3,Capsule3));
-adapt!(copy Cone,point(Point3),contains(Point3),cast(Ray3),pose(Isometry3,Cone),volume());
-adapt!(copy Cylinder,point(Point3),contains(Point3),cast(Ray3),pose(Isometry3,Cylinder),volume());
 
 /// Projects onto the closed ball, leaving an interior point unchanged.
 fn radial<const N: usize>(p: Wide<N>, center: Wide<N>, radius: f64) -> Wide<N> {
@@ -301,12 +232,11 @@ fn ball_entry<const N: usize>(offset: Wide<N>, direction: Wide<N>, radius: f64) 
 
 // Clip to the axial span first. Within it, the squared radial distance
 // minus the squared local radius is quadratic in the ray distance.
-/// Finds the first forward hit on a finite cylinder or cone, including the caps.
+/// Finds the first forward hit on the rectangular portion of a capsule.
 fn axial_hit<const N: usize>(
     a: Wide<N>,
     b: Wide<N>,
     radius: f64,
-    taper: bool,
     origin: Wide<N>,
     direction: Wide<N>,
 ) -> Option<f32> {
@@ -332,19 +262,12 @@ fn axial_hit<const N: usize>(
     }
     let v = direction - axis * speed;
     let p = (origin - a) - axis * t + v * enter;
-    let r = if taper {
-        radius * (1. - (t + speed * enter).clamp(0., 1.))
-    } else {
-        radius
-    };
-    let dr = if taper { -radius * speed } else { 0. };
-    let constant = p.dot(p) - r * r;
+    let constant = p.dot(p) - radius * radius;
     if constant <= 0. {
         return hit(enter);
     }
-    let linear = p.dot(v) - r * dr;
-    let quadratic = v.dot(v) - dr * dr;
-    if linear >= 0. && quadratic >= 0. {
+    let linear = p.dot(v);
+    if linear >= 0. {
         return None;
     }
     // The usual discriminant loses the radius when the ray starts far away.
@@ -355,30 +278,25 @@ fn axial_hit<const N: usize>(
             miss2 += (p.0[i] * v.0[j] - p.0[j] * v.0[i]).powi(2);
         }
     }
-    let radial = v * r - p * dr;
+    let radial = v * radius;
     let discriminant = radial.dot(radial) - miss2;
     if discriminant < 0. {
         return None;
     }
-    let root = discriminant.sqrt();
-    let delta = if linear < 0. {
-        constant / (root - linear)
-    } else {
-        (-linear - root) / quadratic
-    };
+    let delta = constant / (discriminant.sqrt() - linear);
     if enter + delta > exit {
         return None;
     }
     hit(enter + delta)
 }
 
-/// Expresses an offset in units of the corresponding ellipsoid radii.
+/// Expresses an offset in units of the corresponding ellipse radii.
 fn scaled<const N: usize>(p: Wide<N>, r: Wide<N>) -> Wide<N> {
     Wide(from_fn(|i| p.0[i] / r.0[i]))
 }
 
-/// Projects onto the closed axis-aligned ellipsoid in working precision.
-fn ellipsoid_closest<const N: usize>(p: Wide<N>, c: Wide<N>, r: Wide<N>) -> Wide<N> {
+/// Projects onto the closed axis-aligned ellipse in working precision.
+fn ellipse_closest<const N: usize>(p: Wide<N>, c: Wide<N>, r: Wide<N>) -> Wide<N> {
     let v = p - c;
     if scaled(v, r).length() <= 1. {
         return p;
@@ -529,9 +447,9 @@ macro_rules! radial_shapes {
             pub fn contains(self, p: $p) -> bool {
                 scaled(p.wide() - self.center.wide(), self.radii.wide()).length() <= 1.
             }
-            /// Returns the nearest point of the filled ellipsoid, preserving interior positions.
+            /// Returns the nearest point of the filled ellipse, preserving interior positions.
             fn closest(self, p: $p) -> Wide<$n> {
-                ellipsoid_closest(p.wide(), self.center.wide(), self.radii.wide())
+                ellipse_closest(p.wide(), self.center.wide(), self.radii.wide())
             }
             /// Euclidean nearest point, including the interior.
             pub fn closest_point(self, p: $p) -> $p {
@@ -600,7 +518,7 @@ macro_rules! radial_shapes {
                 let o = ray.origin().wide();
                 let d = ray.direction().wide();
                 [
-                    axial_hit(a, b, r, false, o, d),
+                    axial_hit(a, b, r, o, d),
                     ball_hit(o - a, d, r),
                     ball_hit(o - b, d, r),
                 ]
@@ -626,28 +544,11 @@ radial_shapes!(
     Isometry2,
     2
 );
-radial_shapes!(
-    Sphere,
-    Ellipsoid,
-    Capsule3,
-    Point3,
-    Vector3,
-    Ray3,
-    LineSegment3,
-    Isometry3,
-    3
-);
 
 impl Circle {
     /// Area of the enclosed disk.
     pub fn area(self) -> f32 {
         (PI * f64::from(self.radius).powi(2)) as f32
-    }
-}
-impl Sphere {
-    /// Volume of the enclosed ball.
-    pub fn volume(self) -> f32 {
-        (4. * PI * f64::from(self.radius).powi(3) / 3.) as f32
     }
 }
 impl Ellipse {
@@ -656,179 +557,3 @@ impl Ellipse {
         (PI * f64::from(self.radii.x) * f64::from(self.radii.y)) as f32
     }
 }
-impl Ellipsoid {
-    /// Volume enclosed by the ellipsoid.
-    pub fn volume(self) -> f32 {
-        (4. * PI * self.radii.wide().0.iter().product::<f64>() / 3.) as f32
-    }
-}
-
-// In an axial cross-section the side is a segment, even for a cone.
-/// Projects onto the closed cylinder or cone in its axial cross-section.
-fn axial_closest(axis: LineSegment3, radius: f64, taper: bool, p: Point3) -> Wide<3> {
-    let base = axis.start().wide();
-    let d = axis.end().wide() - base;
-    let v = p.wide() - base;
-    let t = d.dot(v) / d.dot(d);
-    let radial = v - d * t;
-    let rho = radial.length();
-    let limit = if taper { radius * (1. - t) } else { radius };
-    if (0.0..=1.0).contains(&t) && rho <= limit {
-        return p.wide();
-    }
-    if t <= 0. {
-        return base + radial * if rho > radius { radius / rho } else { 1. };
-    }
-    if !taper {
-        return base + d * t.min(1.) + radial * if rho > radius { radius / rho } else { 1. };
-    }
-    let h = d.length();
-    let [r, z] = Wide([rho, t * h])
-        .segment(Wide([radius, 0.]), Wide([0., h]))
-        .0;
-    if rho == 0. || z == h {
-        return axis.end().wide();
-    }
-    base + d * (z / h) + radial * (r / rho)
-}
-
-macro_rules! axial {
-    ($name:ident,$taper:literal,$description:literal) => {
-        impl Centroid for $name {
-            type Point = Point3;
-            /// Returns the axial solid's center of mass along its base-to-end segment.
-            fn centroid(&self) -> Point3 {
-                let a = self.axis.start().wide();
-                let b = self.axis.end().wide();
-                Point3::from_array(
-                    if $taper {
-                        a * 0.75 + b * 0.25
-                    } else {
-                        (a + b) * 0.5
-                    }
-                    .narrow(),
-                )
-            }
-        }
-        impl SurfaceArea for $name {
-            /// Includes the lateral surface and applicable end caps of the finite solid.
-            fn surface_area(&self) -> f32 {
-                let h = (self.axis.end().wide() - self.axis.start().wide()).length();
-                let r = f64::from(self.radius);
-                (PI * r * if $taper { r + r.hypot(h) } else { 2. * (r + h) }) as f32
-            }
-        }
-        impl SupportMap for $name {
-            type Point = Point3;
-            type Direction = vonk_math::UnitVector3;
-            /// Selects an axial extremum and radial offset maximizing projection in the query direction.
-            fn support_point(&self, d: Self::Direction) -> Option<Point3> {
-                let v = d.into_inner().wide();
-                let a = self.axis.start().wide();
-                let b = self.axis.end().wide();
-                let axis = b - a;
-                let radial = axis.cross(v).cross(axis);
-                let r = f64::from(self.radius);
-                let offset = if radial.length() == 0. {
-                    Wide([0.; 3])
-                } else {
-                    radial * (r / radial.length())
-                };
-                if $taper && axis.dot(v) > offset.dot(v) {
-                    return Some(self.axis.end());
-                }
-                let base = if !$taper && axis.dot(v) > 0. { b } else { a };
-                translated(base, offset).map(Point3::from_array)
-            }
-        }
-        impl BoundingVolume for $name {
-            type Bounds = crate::Aabb3;
-            /// Encloses radial extrema on each world axis, accounting for taper when present.
-            fn bounding_volume(&self) -> Option<Self::Bounds> {
-                let a = self.axis.start().wide();
-                let b = self.axis.end().wide();
-                let axis = b - a;
-                let radius = Wide(from_fn(|i| {
-                    let mut perp = axis;
-                    perp.0[i] = 0.;
-                    f64::from(self.radius) * (perp.length() / axis.length())
-                }));
-                let (mut lo, mut hi) = extent(a, if $taper { a } else { b }, radius);
-                if $taper {
-                    let tip = self.axis.end().to_array();
-                    lo = from_fn(|i| lo[i].min(tip[i]));
-                    hi = from_fn(|i| hi[i].max(tip[i]));
-                }
-                crate::Aabb3::try_new(Point3::from_array(lo), Point3::from_array(hi))
-            }
-        }
-        #[doc=$description]
-        #[derive(Clone, Copy, Debug, PartialEq)]
-        #[must_use]
-        pub struct $name {
-            axis: LineSegment3,
-            radius: f32,
-        }
-        impl $name {
-            /// Requires distinct axis endpoints and a finite positive base radius.
-            pub fn try_new(axis: LineSegment3, radius: f32) -> Option<Self> {
-                (axis.start() != axis.end() && radius > 0. && radius.is_finite())
-                    .then_some(Self { axis, radius })
-            }
-            /// Oriented segment from the base center to the top center or cone apex.
-            pub const fn axis(self) -> LineSegment3 {
-                self.axis
-            }
-            /// Radius at the base.
-            pub const fn radius(self) -> f32 {
-                self.radius
-            }
-            /// Volume enclosed by the side and caps.
-            pub fn volume(self) -> f32 {
-                let height = (self.axis.end().wide() - self.axis.start().wide()).length();
-                (PI * f64::from(self.radius).powi(2) * height / if $taper { 3. } else { 1. }) as f32
-            }
-            /// Projects onto the filled axial solid, including its end caps.
-            fn closest(self, p: Point3) -> Wide<3> {
-                axial_closest(self.axis, f64::from(self.radius), $taper, p)
-            }
-            /// Tests the closed solid, including the base.
-            pub fn contains(self, p: Point3) -> bool {
-                p.to_vector().is_finite() && self.closest(p) == p.wide()
-            }
-            /// Nearest point in the capped solid.
-            pub fn closest_point(self, p: Point3) -> Point3 {
-                Point3::from_array(self.closest(p).narrow())
-            }
-            /// Distance to the closed solid, zero inside.
-            pub fn distance(self, p: Point3) -> f32 {
-                (p.wide() - self.closest(p)).length() as f32
-            }
-            /// First forward hit distance, including the base and top.
-            pub fn ray_intersection(self, ray: Ray3) -> Option<f32> {
-                axial_hit(
-                    self.axis.start().wide(),
-                    self.axis.end().wide(),
-                    f64::from(self.radius),
-                    $taper,
-                    ray.origin().wide(),
-                    ray.direction().wide(),
-                )
-            }
-            /// Moves the axis rigidly, rejecting collapse and overflow.
-            pub fn transformed(self, pose: Isometry3) -> Option<Self> {
-                Self::try_new(self.axis.transformed(pose)?, self.radius)
-            }
-        }
-    };
-}
-axial!(
-    Cylinder,
-    false,
-    "A finite right circular cylinder with two flat caps."
-);
-axial!(
-    Cone,
-    true,
-    "A finite right circular cone with its apex at the axis end."
-);

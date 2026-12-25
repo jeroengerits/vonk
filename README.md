@@ -4,12 +4,50 @@
 
 **Small spark. Infinite worlds.**
 
-[vonk](https://github.com/jeroengerits/vonk) is a modular game engine written in Rust.
-Its libraries work independently of the engine. Start with the [mesh ray query](#quick-start),
-[play Emberfall](#play-emberfall), [escape the mine in Lantern](games/lantern/README.md),
-[break bricks in Ricochet](games/ricochet/README.md),
-[pilot Starbounder](games/starbounder/README.md),
-[find an operation](#find-an-operation), or choose a package below.
+Vonk is a modular Rust game engine for 2D games. Use `vonk-core` to combine
+simulation, rendering, input and replay, or pick individual [packages](#packages)
+for tasks such as collision detection, pathfinding and event delivery.
+
+[Quick start](#quick-start) · [Games](#games) · [Imports](#imports) ·
+[Examples](#try-the-examples) · [Verify changes](#verify-changes) ·
+[Benchmarks](#benchmark-engine-functions)
+
+## Quick start
+
+Use Rust 1.101 or newer. From the workspace root, run any of these examples
+without opening a window. Each checks its own results and may finish silently.
+
+```sh
+cargo run --locked -p vonk-spatial --example spatial
+cargo run --locked -p vonk-render --example sprites
+cargo run --locked -p vonk-ecs --example arena
+```
+
+The [spatial example](crates/vonk-spatial/examples/spatial.rs) uses a spatial
+index to narrow a 2D ray query. The [sprite example](crates/vonk-render/examples/sprites.rs)
+compares rendered frames. The [arena](crates/vonk-ecs/examples/arena.rs) checks
+that a simulation produces the same results after saving and restoring its state.
+
+## Games
+
+On macOS, install SDL2 and pkg-config with `brew install sdl2 pkgconf`.
+Other desktop builds use bundled SDL2 and require CMake and a C toolchain.
+Select a game for controls and setup details.
+
+| Game | Goal | Desktop command |
+|---|---|---|
+| [Emberfall](games/emberfall/README.md) | Guide falling embers into complete rows in a nine-column kiln. | `cargo run --locked -p emberfall` |
+| [Lantern](games/lantern/README.md) | Escape the mine in as few turns as possible. | `cargo run --locked -p lantern` |
+| [Ricochet](games/ricochet/README.md) | Break 125 bricks across three stages. | `cargo run --locked -p ricochet` |
+| [Starbounder](games/starbounder/README.md) | Navigate three asteroid fields before running out of fuel. | `cargo run --locked -p starbounder` |
+
+To check Emberfall's simulation, drawing and replay without SDL2, run:
+
+```sh
+cargo run --locked -p emberfall --no-default-features -- --headless
+```
+
+## Packages
 
 Cargo package names use hyphens (`vonk-collection`). Rust imports use underscores
 (`vonk_collection::prelude::*`).
@@ -17,9 +55,9 @@ Cargo package names use hyphens (`vonk-collection`). Rust imports use underscore
 | Package | Purpose |
 |---|---|
 | [vonk-math](crates/vonk-math/README.md) | Coordinates, transformations, interpolation and fixed-size linear algebra. No runtime dependencies. |
-| [vonk-geometry](crates/vonk-geometry/README.md) | Shapes, queries, mesh operations and algorithms on `vonk_math` types. |
+| [vonk-geometry](crates/vonk-geometry/README.md) | Planar shapes, ray queries, polygon operations and grid traversal. |
 | [vonk-spatial](crates/vonk-spatial/README.md) | Grids and indexes using `vonk_math` and `vonk_geometry`. |
-| [vonk-collision](crates/vonk-collision/README.md) | 2D and 3D convex collision queries and linear casts. |
+| [vonk-collision](crates/vonk-collision/README.md) | 2D convex collision queries and linear casts. |
 | [vonk-string](crates/vonk-string/README.md) | UTF-8 text, label templates, wildcard matching and natural sorting. No runtime dependencies. |
 | [vonk-collection](crates/vonk-collection/README.md) | Iterator extensions for grouping, indexing, selection, sets and ranking. No runtime dependencies. |
 | [vonk-event](crates/vonk-event/README.md) | Typed facts, independent readers and step-based delivery. |
@@ -31,7 +69,9 @@ Cargo package names use hyphens (`vonk-collection`). Rust imports use underscore
 | [vonk-app](crates/vonk-app/src/lib.rs) | Fixed updates, catch-up limits, pause and shutdown. |
 | [vonk-input](crates/vonk-input/src/lib.rs) | Button bindings, ordered presses and tick-based repeats. |
 | [vonk-window](crates/vonk-window/src/lib.rs) | Optional SDL2 desktop window, platform events, RGB presentation and audio output. |
-| [vonk-render](crates/vonk-render/src/lib.rs) | RGB24 canvas, clipped fills, translation, diamonds and cut corners. |
+| [vonk-render](crates/vonk-render/src/lib.rs) | RGB24 canvas, RGBA textures, sprite atlases, cameras and layered scenes. |
+| [vonk-debug](crates/vonk-debug/src/lib.rs) | Timing overlays, debug shapes, single-step controls and replay inspection. |
+| [vonk-ecs](crates/vonk-ecs/src/lib.rs) | Entity handles, typed components, queries, scheduled systems and deferred commands. |
 | [vonk-random](crates/vonk-random/src/lib.rs) | Seeded random draws, state restoration, shuffling and `ShuffleBag` previews. |
 | [vonk-asset](crates/vonk-asset/src/lib.rs) | Named resources with bounded loading. |
 | [vonk-text](crates/vonk-text/src/lib.rs) | Bitmap font decoding, measurement and drawing. |
@@ -50,12 +90,6 @@ Cargo package names use hyphens (`vonk-collection`). Rust imports use underscore
 | [vonk-sandbox](crates/vonk-sandbox/src/main.rs) | Minimal executable that depends only on `vonk-core`. |
 
 ## Sprites, developer tools and entities
-
-```sh
-cargo run --locked -p vonk-render --example sprites
-cargo run --locked -p ricochet --features sprites,debug-tools,ecs
-cargo run --locked -p vonk-ecs --example arena
-```
 
 The [sprite example](crates/vonk-render/examples/sprites.rs) compares complete RGB frames
 without opening a window. Supply decoded straight-alpha RGBA8 to `Texture::new`.
@@ -89,8 +123,13 @@ If SDL cannot present either path, the error reaches the caller. The existing
 
 ### Debugging and replay
 
-`vonk-core/debug-tools` exports `debug`. In [Ricochet](games/ricochet/README.md),
-launch the ball, press Up for timings, L for collision shapes and S for brick
+`vonk-core/debug-tools` exports `debug`. To try it in [Ricochet](games/ricochet/README.md):
+
+```sh
+cargo run --locked -p ricochet --features sprites,debug-tools,ecs
+```
+
+Launch the ball, press Up for timings, L for collision shapes and S for brick
 candidates. Press R to pause, Down to advance one tick and R to resume.
 For a reproducible saved-game inspection, see [Lantern](games/lantern/README.md).
 
@@ -118,7 +157,7 @@ and compares the next allocated handle after restoration.
 
 ## Reuse the game systems
 
-Both games depend on `vonk-core`. Import the modules you need, for example
+All four games depend on `vonk-core`. Import the modules you need, for example
 `use vonk_core::{board, runtime, session, storage};`. For a standalone tool,
 depend on the individual packages in the table.
 
@@ -133,35 +172,6 @@ depend on the individual packages in the table.
    Give each game its own directory, command schema and four-byte score tag.
    [Lantern](games/lantern/src/main.rs) shows how to minimize turns and
    reconstruct a saved game without disturbing the live run.
-
-## Play Emberfall
-
-Guide falling embers into complete rows in a nine-column kiln. See the
-[game guide](games/emberfall/README.md) for controls, saves and desktop setup.
-On macOS, install SDL2 and pkg-config with `brew install sdl2 pkgconf`.
-Other desktop builds use bundled SDL2 and require CMake and a C toolchain.
-
-```sh
-cargo run --locked -p emberfall
-```
-
-For a finite simulation, drawing and replay check without SDL2:
-
-```sh
-cargo run --locked -p emberfall --no-default-features -- --headless
-```
-
-The [ten milestone plans](PLANS/) describe how the engine packages fit together.
-
-## Quick start
-
-Use Rust 1.101 or newer. From the workspace root, run
-the [mesh example](crates/vonk-spatial/examples/spatial.rs) to exercise `vonk_math`,
-`vonk_geometry` and `vonk_spatial`. It checks the nearest ray hit against a full triangle scan.
-
-```sh
-cargo run --locked -p vonk-spatial --example spatial
-```
 
 ## Imports
 
@@ -178,11 +188,14 @@ for common query traits. Import concrete shapes and indexes explicitly.
 | Byte integrity | `vonk_checksum` | `crc32c` (also available from `vonk_serialization`) |
 | Save data | `vonk_serialization` | `Encoder`, `Decoder`, `encode`, `decode`, `Migration` |
 | Engine imports | `vonk_core` | `time`, `id`, `config`, `event`, `serialization` |
-| Core types, functions and prelude | `vonk_math` | `Scalar`, `Point3`, `Vector3`, `Barycentric`, `Isometry3`, `Projection3`, `Interval`, `ApproxEq`, `DecompositionError` |
-| Shapes and intersection results | `vonk_geometry` | `Aabb2`, `Ray3`, `Plane`, `Sphere`, `TriangleMesh`, `RayPlaneIntersection` |
+| Sprites and scenes | `vonk_render` | `Canvas`, `Texture`, `Atlas`, `Camera`, `Scene` |
+| Debugging and replay | `vonk_debug` | `Controls`, `DrawList`, `Metrics`, `Inspector` |
+| Entities and systems | `vonk_ecs` | `World`, `Entity`, `Commands`, `Phase`, `Schedule` |
+| Core types, functions and prelude | `vonk_math` | `Scalar`, `Point2`, `Vector2`, `Matrix2`, `Transform2`, `Isometry2`, `Interval`, `ApproxEq` |
+| Shapes and intersection results | `vonk_geometry` | `Aabb2`, `Ray2`, `Circle`, `Triangle2`, `Polygon`, `SegmentIntersection` |
 | Common query and measurement traits, including implementations on math types | `vonk_geometry::prelude::*` | `Distance`, `Contains`, `BoundingVolume`, `Transformable`, `RayCast`, `ShapeCast` |
-| Geometry algorithms and failures | `vonk_geometry` | `dda2`, `bresenham`, `simplify_polyline3`, `delaunay2`, `marching_cubes`, `GeometryError` |
-| Storage, indexes and failures | `vonk_spatial` | `Grid2`, `Bvh`, `KdTree`, `BspNode`, `SpatialHash`, `SweepAndPrune`, `VoxelGrid`, `SpatialError` |
+| Geometry algorithms and failures | `vonk_geometry` | `dda2`, `bresenham`, `simplify_polyline2`, `delaunay2`, `marching_squares`, `GeometryError` |
+| Storage, indexes and failures | `vonk_spatial` | `Grid2`, `Bvh`, `KdTree`, `SpatialHash`, `SweepAndPrune`, `SpatialError` |
 | Shared box queries and mutations | `vonk_spatial` | `AabbQuery`, `MutableSpatialIndex` |
 | Convex collision detection | `vonk_collision` | `Query::shape_cast_vector`, `Penetration::try_translation_vector`, `RayHit::try_point`, `ClosestPoints::try_points`, `CollisionError` |
 | Text and labels | `vonk_string` | `slice_chars`, `truncate_chars`, `reverse_chars`, `collapse_whitespace`, `to_snake_case`, `to_kebab_case`, `ellipsize`, `format_named` |
@@ -192,21 +205,22 @@ for common query traits. Import concrete shapes and indexes explicitly.
 For a ray query, build a bounding volume hierarchy (BVH) from pairs of
 object IDs and boxes. A candidate ID means the ray intersects the box.
 Test the corresponding shape before reporting a hit. Here the ray crosses
-a corner of the sphere's bounding box and misses the sphere itself.
+a corner of the circle's bounding box. The ray follows the line `x + y = 1.5`,
+which stays more than one unit from the origin, so it misses the circle.
 
 ```rust
-use vonk_geometry::{Aabb3, Ray3, Sphere};
-use vonk_math::{Point3, Vector3};
+use vonk_geometry::{Aabb2, Circle, Ray2};
+use vonk_math::{Point2, Vector2};
 use vonk_spatial::Bvh;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let sphere = Sphere::try_new(Point3::ORIGIN, 1.).ok_or("sphere")?;
-    let bounds = Aabb3::try_new(Point3::new(-1., -1., -1.), Point3::new(1., 1., 1.))
+    let circle = Circle::try_new(Point2::ORIGIN, 1.).ok_or("circle")?;
+    let bounds = Aabb2::try_new(Point2::new(-1., -1.), Point2::new(1., 1.))
         .ok_or("bounds")?;
-    let tree = Bvh::<3>::try_new(&[(17, bounds)])?;
-    let ray = Ray3::try_new(Point3::new(-2., 0.9, 0.9), Vector3::X).ok_or("ray")?;
+    let tree = Bvh::<2>::try_new(&[(17, bounds)])?;
+    let ray = Ray2::try_new(Point2::new(0., 1.5), Vector2::new(1., -1.)).ok_or("ray")?;
     assert_eq!(tree.ray_candidates(ray), [17]);
-    assert_eq!(sphere.ray_intersection(ray), None);
+    assert_eq!(circle.ray_intersection(ray), None);
     Ok(())
 }
 ```
@@ -233,9 +247,9 @@ cargo run --locked -p vonk-collision --example contacts
 | `vonk-collision` | [contacts](crates/vonk-collision/examples/contacts.rs) | Separate overlapping boxes and find the earliest hit during a sweep. |
 | `vonk-math` | [coordinates](crates/vonk-math/examples/coordinates.rs) | Interpolate over a triangle and convert the sample position to polar coordinates. |
 | `vonk-math` | [least_squares](crates/vonk-math/examples/least_squares.rs) | Fit a line and check the rank of the design matrix. |
-| `vonk-geometry` | [geometry](crates/vonk-geometry/examples/geometry.rs) | Find the nearest point on a sphere, transform a normal and project a point into camera space. |
-| `vonk-geometry` | [algorithms](crates/vonk-geometry/examples/algorithms.rs) | Build a convex hull, partition a box and cast a ray against an extracted surface. |
-| `vonk-spatial` | [spatial](crates/vonk-spatial/examples/spatial.rs) | Compare a BVH ray query with a full mesh scan. |
+| `vonk-geometry` | [geometry](crates/vonk-geometry/examples/geometry.rs) | Query shapes in the plane. |
+| `vonk-geometry` | [algorithms](crates/vonk-geometry/examples/algorithms.rs) | Build a convex hull and partition a rectangle. |
+| `vonk-spatial` | [spatial](crates/vonk-spatial/examples/spatial.rs) | Find ray candidates with a 2D BVH. |
 | `vonk-collection` | [inventory](crates/vonk-collection/examples/inventory.rs) | Count loot by item. |
 | `vonk-collection` | [entities](crates/vonk-collection/examples/entities.rs) | Rank team members by health. |
 | `vonk-collection` | [assets](crates/vonk-collection/examples/assets.rs) | Detect duplicate or missing asset keys. |
@@ -300,6 +314,14 @@ Simulation benchmarks cover [time](crates/vonk-time/BENCHMARKS.md),
 [identity](crates/vonk-id/BENCHMARKS.md), [configuration](crates/vonk-config/BENCHMARKS.md),
 [checksums](crates/vonk-checksum/BENCHMARKS.md),
 [records](crates/vonk-serialization/BENCHMARKS.md) and [event delivery](crates/vonk-event/BENCHMARKS.md).
+
+### Code coverage
+
+With `cargo-llvm-cov` installed, run `bash .github/ci/coverage.sh` to measure
+library, binary and integration tests with all features enabled. The script
+excludes `*.test.rs` files and fails below 95% workspace line coverage.
+Open `target/coverage/summary.txt` for per-file results and uncovered lines,
+or use `target/coverage/lcov.info` with an LCOV viewer.
 
 ## Benchmark engine functions
 

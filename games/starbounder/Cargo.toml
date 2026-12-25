@@ -13,6 +13,9 @@ workspace = true
 [features]
 default = ["desktop"]
 desktop = ["vonk-core/desktop"]
+debug-tools = ["vonk-core/debug-tools"]
+sprites = []
+ecs = ["vonk-core/ecs"]
 
 [dependencies]
 vonk-core.workspace = true

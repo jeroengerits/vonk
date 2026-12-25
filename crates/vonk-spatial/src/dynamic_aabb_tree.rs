@@ -7,9 +7,9 @@
 use crate::SpatialError;
 use crate::region_trees::Envelope;
 use std::collections::HashMap;
-use vonk_geometry::{Aabb2, Aabb3};
+use vonk_geometry::Aabb2;
 
-/// A mutable 2D or 3D box index that tolerates small movements within padded leaves.
+/// A mutable 2D box index that tolerates small movements within padded leaves.
 ///
 /// Padding affects tree maintenance only. Queries and pairs always test the
 /// last supplied boxes. If padding would overflow, that leaf uses its tight box.
@@ -28,36 +28,39 @@ use vonk_geometry::{Aabb2, Aabb3};
 /// # Ok::<(), SpatialError>(())
 /// ```
 ///
-/// ```compile_fail,E0599
+/// ```compile_fail,E0277
 /// let tree = vonk_spatial::DynamicAabbTree::<4>::try_new(0.);
 /// ```
 #[derive(Clone, Debug)]
 #[must_use]
-pub struct DynamicAabbTree<const D: usize> {
+pub struct DynamicAabbTree<const D: usize>
+where
+    [(); D]: crate::spatial::Planar,
+{
     padding: f32,
     root: Option<usize>,
     leaves: HashMap<u64, usize>,
-    nodes: Vec<Node<D>>,
+    nodes: Vec<Node>,
     free: Vec<usize>,
 }
 
 #[derive(Clone, Copy, Debug)]
-enum Contents<const D: usize> {
-    Leaf { id: u64, tight: Envelope<D> },
+enum Contents {
+    Leaf { id: u64, tight: Envelope },
     Branch([usize; 2]),
 }
 
 #[derive(Clone, Copy, Debug)]
-struct Node<const D: usize> {
+struct Node {
     parent: Option<usize>,
     height: usize,
-    bounds: Envelope<D>,
-    contents: Contents<D>,
+    bounds: Envelope,
+    contents: Contents,
 }
 
-impl<const D: usize> Node<D> {
+impl Node {
     /// Returns the original object bounds; the node must be a leaf.
-    fn tight(&self) -> Envelope<D> {
+    fn tight(&self) -> Envelope {
         let Contents::Leaf { tight, .. } = self.contents else {
             unreachable!("only leaves are indexed by ID")
         };
@@ -73,19 +76,15 @@ impl<const D: usize> Node<D> {
     }
 }
 
-/// Computes the perimeter or surface measure used to compare insertion costs.
-fn surface<const D: usize>(bounds: Envelope<D>) -> f64 {
+/// Computes the perimeter used to compare insertion costs.
+fn perimeter(bounds: Envelope) -> f64 {
     let s = bounds.lengths();
-    if D == 2 {
-        2. * (s[0] + s[1])
-    } else {
-        2. * (s[0] * s[1] + s[1] * s[2] + s[2] * s[0])
-    }
+    2. * (s[0] + s[1])
 }
 
-impl<const D: usize> DynamicAabbTree<D> {
+impl DynamicAabbTree<2> {
     /// Places a node in reusable or fresh storage and returns its index.
-    fn allocate(&mut self, node: Node<D>) -> usize {
+    fn allocate(&mut self, node: Node) -> usize {
         if let Some(i) = self.free.pop() {
             self.nodes[i] = node;
             i
@@ -96,10 +95,10 @@ impl<const D: usize> DynamicAabbTree<D> {
     }
 
     /// Selects a sibling leaf for insertion by comparing bounding-envelope costs.
-    fn sibling(&self, mut i: usize, bounds: Envelope<D>) -> usize {
+    fn sibling(&self, mut i: usize, bounds: Envelope) -> usize {
         let growth = |j: usize| {
             let current = self.nodes[j].bounds;
-            surface(current.union(bounds)) - surface(current)
+            perimeter(current.union(bounds)) - perimeter(current)
         };
         while let Contents::Branch([a, b]) = self.nodes[i].contents {
             i = if growth(a) <= growth(b) { a } else { b };
@@ -181,7 +180,7 @@ impl<const D: usize> DynamicAabbTree<D> {
     }
 
     /// Reports matching leaf candidates with their original object bounds.
-    fn visit(&self, i: usize, query: Envelope<D>, candidate: &mut impl FnMut(u64, Envelope<D>)) {
+    fn visit(&self, i: usize, query: Envelope, candidate: &mut impl FnMut(u64, Envelope)) {
         let node = &self.nodes[i];
         if node.bounds.overlaps(query) {
             match node.contents {
@@ -201,7 +200,7 @@ impl<const D: usize> DynamicAabbTree<D> {
         a: usize,
         b: usize,
         hits: &mut Vec<(u64, u64)>,
-        intersects: fn(Envelope<D>, Envelope<D>) -> bool,
+        intersects: fn(Envelope, Envelope) -> bool,
     ) {
         let left = &self.nodes[a];
         let right = &self.nodes[b];
@@ -267,133 +266,127 @@ impl<const D: usize> DynamicAabbTree<D> {
     }
 }
 
-macro_rules! dynamic_tree {
-    ($d:literal, $aabb:ident) => {
-        impl DynamicAabbTree<$d> {
-            /// Creates an empty tree with `padding` added to each face of a new leaf.
-            ///
-            /// # Errors
-            ///
-            /// Returns [`SpatialError::InvalidInput`] for negative or nonfinite padding.
-            pub fn try_new(padding: f32) -> Result<Self, SpatialError> {
-                if !padding.is_finite() || padding < 0. {
-                    return Err(SpatialError::InvalidInput);
-                }
-                Ok(Self {
-                    padding,
-                    root: None,
-                    leaves: HashMap::new(),
-                    nodes: Vec::new(),
-                    free: Vec::new(),
-                })
-            }
-
-            /// Returns the number of indexed IDs.
-            pub fn len(&self) -> usize {
-                self.leaves.len()
-            }
-
-            /// Returns whether there are no indexed IDs.
-            pub fn is_empty(&self) -> bool {
-                self.root.is_none()
-            }
-
-            /// Returns the last tight box, or `None` for an unknown ID.
-            pub fn bounds(&self, id: u64) -> Option<$aabb> {
-                self.leaves.get(&id).map(|&i| self.nodes[i].tight().into())
-            }
-
-            /// Creates an unattached leaf, retaining tight bounds if padding would overflow.
-            fn leaf(&self, id: u64, tight: $aabb) -> Node<$d> {
-                let bounds = tight.try_expanded(f64::from(self.padding)).unwrap_or(tight);
-                Node {
-                    parent: None,
-                    height: 0,
-                    bounds: bounds.into(),
-                    contents: Contents::Leaf {
-                        id,
-                        tight: tight.into(),
-                    },
-                }
-            }
-
-            /// Adds a box with a caller-assigned ID.
-            ///
-            /// # Errors
-            ///
-            /// Returns [`SpatialError::DuplicateId`] if the ID already exists.
-            pub fn insert(&mut self, id: u64, bounds: $aabb) -> Result<(), SpatialError> {
-                if self.leaves.contains_key(&id) {
-                    return Err(SpatialError::DuplicateId);
-                }
-                let leaf = self.allocate(self.leaf(id, bounds));
-                self.leaves.insert(id, leaf);
-                self.attach(leaf);
-                self.check_tree();
-                Ok(())
-            }
-
-            /// Replaces the tight box, reinserting the leaf only if it escapes its padding.
-            ///
-            /// # Errors
-            ///
-            /// Returns [`SpatialError::MissingId`] for an unknown ID.
-            pub fn update(&mut self, id: u64, bounds: $aabb) -> Result<(), SpatialError> {
-                let &i = self.leaves.get(&id).ok_or(SpatialError::MissingId)?;
-                let tight = bounds.into();
-                if self.nodes[i].bounds.encloses(tight) {
-                    self.nodes[i].contents = Contents::Leaf { id, tight };
-                } else {
-                    self.detach(i);
-                    self.nodes[i] = self.leaf(id, bounds);
-                    self.attach(i);
-                }
-                self.check_tree();
-                Ok(())
-            }
-
-            /// Removes an ID and returns its last tight box.
-            ///
-            /// # Errors
-            ///
-            /// Returns [`SpatialError::MissingId`] for an unknown ID.
-            pub fn remove(&mut self, id: u64) -> Result<$aabb, SpatialError> {
-                let i = self.leaves.remove(&id).ok_or(SpatialError::MissingId)?;
-                self.detach(i);
-                self.free.push(i);
-                self.check_tree();
-                Ok(self.nodes[i].tight().into())
-            }
-
-            /// Returns each ID whose tight box touches or overlaps `query` once, in arbitrary order.
-            ///
-            /// Test candidate shapes separately for exact contact.
-            pub fn query_aabb(&self, query: $aabb) -> Vec<u64> {
-                let mut hits = Vec::new();
-                if let Some(root) = self.root {
-                    self.visit(root, query.into(), &mut |id, tight| {
-                        if query.intersects(tight.into()) {
-                            hits.push(id);
-                        }
-                    });
-                }
-                hits
-            }
-
-            /// Returns each touching or overlapping tight-box pair once, smaller ID first.
-            ///
-            /// Pair order is unspecified. Test candidate shapes separately for exact contact.
-            pub fn overlapping_pairs(&self) -> Vec<(u64, u64)> {
-                let mut hits = Vec::new();
-                if let Some(root) = self.root {
-                    self.pairs(root, root, &mut hits, |a, b| {
-                        $aabb::from(a).intersects(b.into())
-                    });
-                }
-                hits
-            }
+impl DynamicAabbTree<2> {
+    /// Creates an empty tree with `padding` added to each face of a new leaf.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SpatialError::InvalidInput`] for negative or nonfinite padding.
+    pub fn try_new(padding: f32) -> Result<Self, SpatialError> {
+        if !padding.is_finite() || padding < 0. {
+            return Err(SpatialError::InvalidInput);
         }
-    };
+        Ok(Self {
+            padding,
+            root: None,
+            leaves: HashMap::new(),
+            nodes: Vec::new(),
+            free: Vec::new(),
+        })
+    }
+
+    /// Returns the number of indexed IDs.
+    pub fn len(&self) -> usize {
+        self.leaves.len()
+    }
+
+    /// Returns whether there are no indexed IDs.
+    pub fn is_empty(&self) -> bool {
+        self.root.is_none()
+    }
+
+    /// Returns the last tight box, or `None` for an unknown ID.
+    pub fn bounds(&self, id: u64) -> Option<Aabb2> {
+        self.leaves.get(&id).map(|&i| self.nodes[i].tight().into())
+    }
+
+    /// Creates an unattached leaf, retaining tight bounds if padding would overflow.
+    fn leaf(&self, id: u64, tight: Aabb2) -> Node {
+        let bounds = tight.try_expanded(f64::from(self.padding)).unwrap_or(tight);
+        Node {
+            parent: None,
+            height: 0,
+            bounds: bounds.into(),
+            contents: Contents::Leaf {
+                id,
+                tight: tight.into(),
+            },
+        }
+    }
+
+    /// Adds a box with a caller-assigned ID.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SpatialError::DuplicateId`] if the ID already exists.
+    pub fn insert(&mut self, id: u64, bounds: Aabb2) -> Result<(), SpatialError> {
+        if self.leaves.contains_key(&id) {
+            return Err(SpatialError::DuplicateId);
+        }
+        let leaf = self.allocate(self.leaf(id, bounds));
+        self.leaves.insert(id, leaf);
+        self.attach(leaf);
+        self.check_tree();
+        Ok(())
+    }
+
+    /// Replaces the tight box, reinserting the leaf only if it escapes its padding.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SpatialError::MissingId`] for an unknown ID.
+    pub fn update(&mut self, id: u64, bounds: Aabb2) -> Result<(), SpatialError> {
+        let &i = self.leaves.get(&id).ok_or(SpatialError::MissingId)?;
+        let tight = bounds.into();
+        if self.nodes[i].bounds.encloses(tight) {
+            self.nodes[i].contents = Contents::Leaf { id, tight };
+        } else {
+            self.detach(i);
+            self.nodes[i] = self.leaf(id, bounds);
+            self.attach(i);
+        }
+        self.check_tree();
+        Ok(())
+    }
+
+    /// Removes an ID and returns its last tight box.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SpatialError::MissingId`] for an unknown ID.
+    pub fn remove(&mut self, id: u64) -> Result<Aabb2, SpatialError> {
+        let i = self.leaves.remove(&id).ok_or(SpatialError::MissingId)?;
+        self.detach(i);
+        self.free.push(i);
+        self.check_tree();
+        Ok(self.nodes[i].tight().into())
+    }
+
+    /// Returns each ID whose tight box touches or overlaps `query` once, in arbitrary order.
+    ///
+    /// Test candidate shapes separately for exact contact.
+    pub fn query_aabb(&self, query: Aabb2) -> Vec<u64> {
+        let mut hits = Vec::new();
+        if let Some(root) = self.root {
+            self.visit(root, query.into(), &mut |id, tight| {
+                if query.intersects(tight.into()) {
+                    hits.push(id);
+                }
+            });
+        }
+        hits
+    }
+
+    /// Returns each touching or overlapping tight-box pair once, smaller ID first.
+    ///
+    /// Pair order is unspecified. Test candidate shapes separately for exact contact.
+    pub fn overlapping_pairs(&self) -> Vec<(u64, u64)> {
+        let mut hits = Vec::new();
+        if let Some(root) = self.root {
+            self.pairs(root, root, &mut hits, |a, b| {
+                Aabb2::from(a).intersects(b.into())
+            });
+        }
+        hits
+    }
 }
-dynamic_tree!(2, Aabb2);
-dynamic_tree!(3, Aabb3);

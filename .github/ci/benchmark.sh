@@ -30,11 +30,11 @@ measure checksum 'Frame/crc32c/1k' new
 measure collection 'CollectionExt/group_by_key'
 measure collision 'Penetration/translation'
 measure config 'Settings/resolve' new
-measure geometry 'Aabb3/from_points'
+measure geometry 'Aabb2/from_points'
 measure id 'HandlePool/allocate/reuse' new
-measure math 'Matrix4/mul_matrix'
+measure math 'Matrix2/mul_matrix'
 measure serialization 'Frame/encode/1k' new
-measure spatial 'Bvh/ray_candidates/3d_sparse'
+measure spatial 'Bvh/ray_candidates/2d_sparse'
 measure string 'str/natural_cmp'
 measure time 'FixedStep/advance/frame' new
 bash .github/ci/compare.sh "$results" | tee "$results/changes.txt"

@@ -105,7 +105,6 @@ macro_rules! point {
     };
 }
 point!(Point2, Vector2, 2, x, y);
-point!(Point3, Vector3, 3, x, y, z);
 
 macro_rules! apply {
     ($p:ident, $v:ident, $n:ident, $point:ident, $vector:ident,
@@ -161,15 +160,4 @@ apply!(
     Affine2,
     Matrix3,
     Matrix2x3
-);
-apply!(
-    Point3,
-    Vector3,
-    Normal3,
-    transform_point3,
-    transform_vector3,
-    Transform3,
-    Affine3,
-    Matrix4,
-    Matrix3x4
 );

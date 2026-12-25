@@ -11,6 +11,21 @@ On macOS, install SDL2 and pkg-config with `brew install sdl2 pkgconf`.
 Other desktop builds use bundled SDL2 and require CMake and a C compiler.
 See the [SDL licenses](../../crates/vonk-window/NOTICES.md).
 
+## Optional features
+
+```sh
+cargo run --locked -p starbounder --features sprites,debug-tools,ecs
+```
+
+- `sprites` adds animated fuel cells and a star layer that shifts as you fly.
+- `ecs` adds short-lived exhaust particles when thrusting or braking.
+- `debug-tools` enables **L** for ship, asteroid, pickup and gate radii.
+  Middle-click to toggle timings. Before launch or in flight, right-click
+  to freeze or resume. Left-click while frozen to advance one tick with
+  the flight controls released.
+
+## Controls
+
 | Key | Action |
 |---|---|
 | Left / Right | Turn, including before launch |

@@ -5,18 +5,12 @@
 //! the advertised operations to types defined in `vonk_math`.
 
 use vonk_geometry::{
-    Aabb2, Aabb3, BoundingVolume, Capsule2, Capsule3, Centroid, Circle, ClosestPoint, Cone,
-    Contains, ConvexPolygon, ConvexPolyhedron, Cylinder, Distance, Ellipse, Ellipsoid, Frustum,
-    HeightField, Intersection, Intersects, Line2, Line3, LineIntersection, LineSegment2,
-    LineSegment3, Obb2, Obb3, Plane, PlaneIntersection, Polygon, Quad2, Quad3, Ray2, Ray3, RayCast,
-    RayPlaneIntersection, Rectangle, SampleInterior, SampleSurface, SegmentIntersection, ShapeCast,
-    SignedDistance, Sphere, SupportMap, SurfaceArea, Transformable, Triangle2, Triangle3,
-    TriangleMesh, Volume,
+    Aabb2, BoundingVolume, Capsule2, Centroid, Circle, ClosestPoint, Contains, ConvexPolygon,
+    Distance, Ellipse, Intersection, Intersects, Line2, LineIntersection, LineSegment2, Obb2,
+    Polygon, Quad2, Ray2, RayCast, Rectangle, SampleInterior, SampleSurface, SegmentIntersection,
+    ShapeCast, SignedDistance, SupportMap, Transformable, Triangle2,
 };
-use vonk_math::{
-    Interval, Isometry2, Isometry3, Matrix4, Point2, Point3, Rotation3, Scalar, UnitInterval,
-    UnitVector2, UnitVector3, Vector2, Vector3, Vector4,
-};
+use vonk_math::{Interval, Isometry2, Point2, Scalar, UnitInterval, UnitVector2, Vector2};
 
 /// Compares generic query dispatch with corresponding concrete methods.
 #[test]
@@ -105,33 +99,6 @@ fn generic_callers_match_family_methods() {
         Ellipse,
         Capsule2
     );
-    dimension!(
-        Point3,
-        Vector3,
-        UnitVector3,
-        Isometry3,
-        Line3,
-        Ray3,
-        LineSegment3,
-        Triangle3,
-        Quad3,
-        Aabb3,
-        Sphere,
-        Ellipsoid,
-        Capsule3
-    );
-    let axis = LineSegment3::try_new(Point3::ORIGIN, Point3::new(0., 0., 1.)).unwrap();
-    let p = Point3::new(0., 0., 3.);
-    let r = Ray3::try_new(p, -Vector3::Z).unwrap();
-    solid!(
-        Cylinder::try_new(axis, 1.).unwrap(),
-        p,
-        Isometry3::IDENTITY,
-        r
-    );
-    solid!(Cone::try_new(axis, 1.).unwrap(), p, Isometry3::IDENTITY, r);
-    let frustum = Frustum::try_new(Matrix4::IDENTITY).unwrap();
-    assert_eq!(frustum.contains_target(&p), frustum.contains(p));
 }
 
 /// Checks sampling input and output types through trait bounds.
@@ -148,11 +115,6 @@ fn sampling_dimensions() {
     }
     sample::<Aabb2, U, [U; 2], Point2>();
     sample::<Circle, U, [U; 2], Point2>();
-    sample::<Aabb3, [U; 2], [U; 3], Point3>();
-    sample::<Sphere, [U; 2], [U; 3], Point3>();
-    /// Requires the spatial surface sampler to accept two normalized coordinates.
-    fn surface<S: SampleSurface<Sample = [U; 2], Point = Point3>>() {}
-    surface::<Triangle3>();
 }
 
 /// Checks that casts use the right vector dimension and normalized time type.
@@ -168,8 +130,6 @@ fn typed_sweeps() {
     fn sweep<S: ShapeCast<S, Vector = V>, V>() {}
     sweep::<Circle, Vector2>();
     sweep::<Aabb2, Vector2>();
-    sweep::<Sphere, Vector3>();
-    sweep::<Aabb3, Vector3>();
 }
 
 /// Checks the direction of binary query capabilities using ordered type pairs.
@@ -181,18 +141,12 @@ fn ordered_pairs() {
     fn geometry<A: Intersects<B> + Intersection<B, Output = O>, B, O>() {}
     closed::<Interval>();
     closed::<Aabb2>();
-    closed::<Aabb3>();
     closed::<Circle>();
-    closed::<Sphere>();
     geometry::<Interval, Interval, Interval>();
     geometry::<Aabb2, Aabb2, Aabb2>();
-    geometry::<Aabb3, Aabb3, Aabb3>();
     geometry::<Line2, Line2, LineIntersection>();
     geometry::<LineSegment2, LineSegment2, SegmentIntersection>();
-    geometry::<Plane, Ray3, RayPlaneIntersection>();
-    geometry::<Ray3, Plane, RayPlaneIntersection>();
-    geometry::<Plane, Plane, PlaneIntersection>();
-    let b = Sphere::try_new(Point3::ORIGIN, 1.).unwrap();
+    let b = Circle::try_new(Point2::ORIGIN, 1.).unwrap();
     let r = &b;
     assert!(r.contains_target(&b) && b.contains_target(&b) && r.contains_target(&b.center()));
 }
@@ -205,8 +159,8 @@ fn query<P: Copy, S: ClosestPoint<Point = P> + Distance<P>>(s: &S, p: P) -> (P, 
 /// Exercises trait calls with borrowed shapes without obscuring their inherent methods.
 #[test]
 fn borrowed_and_owned_queries_preserve_inherent_calls() {
-    let s = Sphere::try_new(Point3::ORIGIN, 1.).unwrap();
-    let p = Point3::new(3., 0., 0.);
+    let s = Circle::try_new(Point2::ORIGIN, 1.).unwrap();
+    let p = Point2::new(3., 0.);
     assert_eq!(query(&s, p), (s.closest_point(p), s.distance(p)));
     let poly = Polygon::try_new(vec![
         Point2::ORIGIN,
@@ -273,33 +227,9 @@ fn public_query_matrix() {
         Polygon,
         ConvexPolygon
     );
-    family!(
-        Point3,
-        Vector3,
-        Ray3,
-        Isometry3,
-        Line3,
-        LineSegment3,
-        Triangle3,
-        Quad3,
-        Aabb3,
-        Obb3,
-        Sphere,
-        Ellipsoid,
-        Obb3,
-        Sphere,
-        Capsule3,
-        Cylinder,
-        Cone,
-        ConvexPolyhedron
-    );
-    check!(Plane: ClosestPoint<Point=Point3> + Distance<Point3> + SignedDistance<Point=Point3> + RayCast<Ray=Ray3> + Transformable<Isometry3,Output=Plane>);
-    check!(TriangleMesh: ClosestPoint<Point=Point3> + Distance<Point3> + RayCast<Ray=Ray3> + SurfaceArea + Transformable<Isometry3,Output=TriangleMesh>);
     check!(LineSegment2: RayCast<Ray=Ray2>);
     check!(Triangle2: Contains<Point2>);
     check!(Quad2: Contains<Point2>);
-    check!(Frustum: Contains<Point3>);
-    check!(Vector4: Distance<Vector4>);
     check!(Interval: Contains<Scalar> + ClosestPoint<Point=Scalar> + Distance<Scalar> + Intersection<Interval,Output=Interval>);
 }
 
@@ -312,28 +242,11 @@ fn property_matrix() {
         )+}
     }
     space!(Point2,UnitVector2,Aabb2;Point2,LineSegment2,Triangle2,Rectangle,Obb2,Circle,Ellipse,Capsule2,ConvexPolygon);
-    space!(Point3,UnitVector3,Aabb3;Point3,LineSegment3,Triangle3,Aabb3,Obb3,Sphere,Ellipsoid,Capsule3,Cylinder,Cone,ConvexPolyhedron);
     check!(Quad2: BoundingVolume<Bounds=Aabb2> + Centroid<Point=Point2>);
-    check!(Quad3: BoundingVolume<Bounds=Aabb3> + Centroid<Point=Point3> + SurfaceArea);
     check!(Polygon: BoundingVolume<Bounds=Aabb2> + Centroid<Point=Point2>);
-    check!(TriangleMesh: BoundingVolume<Bounds=Aabb3> + Centroid<Point=Point3>);
-    check!(HeightField: BoundingVolume<Bounds=Aabb3>);
     check!(Interval: Centroid<Point=Scalar>);
-    check!(Triangle3: SurfaceArea);
-    check!(Ellipsoid: Volume);
-    macro_rules! body{($($ty:ty),+) => {$(check!($ty: Volume + SurfaceArea);)+}}
-    body!(
-        Aabb3,
-        Obb3,
-        Sphere,
-        Capsule3,
-        Cylinder,
-        Cone,
-        ConvexPolyhedron
-    );
     macro_rules! signed{($p:ty;$($ty:ty),+) => {$(check!($ty: SignedDistance<Point=$p>);)+}}
     signed!(Point2;Aabb2,Obb2,Circle,Capsule2);
-    signed!(Point3;Aabb3,Obb3,Sphere,Capsule3);
 }
 
 mod points {
@@ -349,12 +262,12 @@ mod points {
             p.support_point(UnitVector2::try_new(Vector2::X).unwrap()),
             Some(p)
         );
-        assert!(Point3::new(f32::NAN, 0., 0.).bounding_volume().is_none());
+        assert!(Point2::new(f32::NAN, 0.).bounding_volume().is_none());
         assert_eq!(Point2::ORIGIN.distance_to(&Point2::new(3., 4.)), 5.);
-        assert_eq!(Point3::ORIGIN.distance_to(&Point3::new(0., 0., 3.)), 3.);
         assert_eq!(
-            Point3::ORIGIN.try_transform(&Isometry3::new(Vector3::Z, Rotation3::IDENTITY)),
-            Some(Point3::new(0., 0., 1.))
+            Point2::ORIGIN
+                .try_transform(&Isometry2::new(Vector2::Y, vonk_math::Rotation2::IDENTITY)),
+            Some(Point2::new(0., 1.))
         );
     }
 }
@@ -391,13 +304,10 @@ mod numbers {
 
 mod vectors {
 
-    /// Uses one distance contract across planar and spatial inputs.
     #[test]
-    fn generic_distance_across_dimensions() {
+    fn vector_distance() {
         use vonk_geometry::Distance;
-        use vonk_math::{Vector2, Vector3, Vector4};
+        use vonk_math::Vector2;
         assert_eq!(Vector2::X.distance_to(&Vector2::ZERO), 1.);
-        assert_eq!(Vector3::Y.distance_to(&Vector3::ZERO), 1.);
-        assert_eq!(Vector4::W.distance_to(&Vector4::ZERO), 1.);
     }
 }

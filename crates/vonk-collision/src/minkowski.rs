@@ -23,15 +23,15 @@ impl Vertex {
     }
 }
 
-pub(crate) struct Pair<'a, const D: usize> {
-    pub a: &'a dyn Shape<D>,
-    pub b: &'a dyn Shape<D>,
+pub(crate) struct Pair<'a> {
+    pub a: &'a dyn Shape<2>,
+    pub b: &'a dyn Shape<2>,
     pub shift: V,
     pub direction: V,
     pub tolerance: f64,
     pub limit: usize,
 }
-impl<'a, const D: usize> Pair<'a, D> {
+impl<'a> Pair<'a> {
     /// Sets the separation tolerance from the larger shape extent.
     ///
     /// # Errors
@@ -39,8 +39,8 @@ impl<'a, const D: usize> Pair<'a, D> {
     /// Returns an error if either shape lacks representable bounds.
     pub fn new(
         query: ValidatedQuery<'_>,
-        a: &'a dyn Shape<D>,
-        b: &'a dyn Shape<D>,
+        a: &'a dyn Shape<2>,
+        b: &'a dyn Shape<2>,
     ) -> Result<Self> {
         let q = query.settings();
         let [lo, hi] = a.bounds().ok_or(CollisionError::Unrepresentable)?.limits();

@@ -2,8 +2,7 @@
 //!
 //! Use an absolute tolerance for quantities near zero, a relative bound for
 //! values spanning several scales, and ULPs to compare adjacent
-//! representations. Quaternion components can differ in sign for the same
-//! rotation.
+//! representations.
 
 use crate::*;
 
@@ -87,85 +86,27 @@ macro_rules! compare {
 }
 pub(crate) use compare;
 compare!(Vector2, Vector2::to_array);
-compare!(Vector3, Vector3::to_array);
-compare!(Vector4, Vector4::to_array);
 compare!(Matrix2, |x: Matrix2| x.rows);
 compare!(Matrix3, |x: Matrix3| x.rows);
-compare!(Matrix4, |x: Matrix4| x.rows);
-compare!(Quaternion, Quaternion::to_array);
-compare!(UnitQuaternion, |x: UnitQuaternion| [x.to_quaternion()]);
 compare!(Radians, |x: Radians| [x.to_radians()]);
 compare!(Scale2, |x: Scale2| [x.0]);
-compare!(Scale3, |x: Scale3| [x.0]);
 compare!(Polar, |x: Polar| [x.radius(), x.angle().to_radians()]);
-compare!(Spherical, |x: Spherical| [
-    x.radius(),
-    x.azimuth().to_radians(),
-    x.elevation().to_radians()
-]);
-compare!(Cylindrical, |x: Cylindrical| [
-    x.planar().radius(),
-    x.planar().angle().to_radians(),
-    x.height()
-]);
-compare!(DualQuaternion, |x: DualQuaternion| [x.real(), x.dual()]);
 compare!(OrthonormalBasis2, OrthonormalBasis2::axes);
-compare!(OrthonormalBasis3, OrthonormalBasis3::axes);
-compare!(Projection3, |x: Projection3| [x.to_matrix4()]);
-compare!(AxisAngle, |x: AxisAngle| x
-    .axis()
-    .into_inner()
-    .extend(x.angle().to_radians())
-    .to_array());
 compare!(Isometry2, |x: Isometry2| x
     .translation
     .extend(x.rotation.angle().to_radians())
     .to_array());
-compare!(Isometry3, |x: Isometry3| [
-    x.translation.extend(0.),
-    Vector4::from_array(x.rotation.to_quaternion().to_array())
-]);
 compare!(Similarity2, |x: Similarity2| [
     x.translation.x,
     x.translation.y,
     x.rotation.angle().to_radians(),
     x.scale
 ]);
-compare!(Similarity3, |x: Similarity3| [
-    x.translation.extend(x.scale),
-    Vector4::from_array(x.rotation.to_quaternion().to_array())
-]);
-impl ApproxEq for EulerAngles {
-    /// Requires matching Euler order before comparing the three angles by tolerance.
-    fn relative_eq(self, b: Self, a: f32, r: f32) -> bool {
-        self.order() == b.order()
-            && self
-                .angles()
-                .into_iter()
-                .zip(b.angles())
-                .all(|(x, y)| x.relative_eq(y, a, r))
-    }
-    /// Requires matching Euler order and checks the ULP distance for each angle.
-    fn ulps_eq(self, b: Self, n: u32) -> bool {
-        self.order() == b.order()
-            && self
-                .angles()
-                .into_iter()
-                .zip(b.angles())
-                .all(|(x, y)| x.ulps_eq(y, n))
-    }
-}
 compare!(Affine2, |x: Affine2| [x.to_matrix3()]);
-compare!(Affine3, |x: Affine3| [x.to_matrix4()]);
 compare!(Transform2, |x: Transform2| [
     x.translation.x,
     x.translation.y,
     x.rotation.to_radians(),
     x.scale.x,
     x.scale.y
-]);
-compare!(Transform3, |x: Transform3| [
-    x.translation.extend(0.),
-    Vector4::from_array(x.rotation.to_quaternion().to_array()),
-    x.scale.extend(0.)
 ]);

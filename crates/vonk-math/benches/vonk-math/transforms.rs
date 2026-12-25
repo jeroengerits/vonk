@@ -8,10 +8,7 @@
 
 use criterion::Criterion;
 use std::hint::black_box;
-use vonk_math::{
-    Affine2, Affine3, Matrix2, Matrix3, Normal2, Normal3, Radians, Transform2, Transform3,
-    UnitQuaternion, Vector2, Vector3,
-};
+use vonk_math::{Affine2, Matrix2, Normal2, Radians, Transform2, Vector2};
 
 macro_rules! composition_cases {
     ($group:ident, $a:ident, $other:ident, $input:ident, $normal:ident, $rotation:ident, $scale:ident) => {
@@ -113,7 +110,6 @@ macro_rules! transform_cases {
     }};
 }
 
-/// Registers transformation cases for planar and spatial inputs.
 pub(super) fn benchmarks(c: &mut Criterion) {
     let angle = Radians::new(0.5);
     let point = Vector2::new(3.25, -4.5);
@@ -130,20 +126,5 @@ pub(super) fn benchmarks(c: &mut Criterion) {
         point,
         angle,
         scale
-    );
-    let rotation = UnitQuaternion::try_from_axis_angle(Vector3::new(1.0, 2.0, -3.0), angle)
-        .expect("finite nonzero axis");
-    transform_cases!(
-        c,
-        Transform3,
-        Affine3,
-        Matrix3,
-        to_matrix4,
-        transform_point3,
-        transform_vector3,
-        Normal3,
-        point.extend(7.0),
-        rotation,
-        scale.extend(-1.5)
     );
 }

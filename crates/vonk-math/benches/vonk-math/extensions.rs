@@ -58,24 +58,6 @@ pub(super) fn run(c: &mut Criterion) {
         "to_world" => bb(f).to_world(bb(v)),
         "to_local" => bb(f).to_local(bb(v))
     );
-    let u = Vector3::ONE;
-    let q = Rotation3::from_rotation_z(a);
-    let iso = Isometry3::new(u, q);
-    let d = DualQuaternion::try_from_isometry(iso).unwrap();
-    let (re, du) = (d.real(), d.dual());
-    cases!(
-        c, "DualQuaternion",
-        "try_new" => DualQuaternion::try_new(bb(re), bb(du)),
-        "try_new/invalid" => DualQuaternion::try_new(bb(re), bb(re)),
-        "try_from_isometry" => DualQuaternion::try_from_isometry(bb(iso)),
-        "real" => bb(d).real(),
-        "dual" => bb(d).dual(),
-        "to_isometry" => bb(d).to_isometry(),
-        "inverse" => bb(d).inverse(),
-        "try_compose" => bb(d).try_compose(bb(d)),
-        "mul_point" => bb(d) * bb(Point3::ORIGIN),
-        "mul_vector" => bb(d) * bb(u)
-    );
     macro_rules! family {
         ($sim:ident, $scale:ident, $h:ident, $v:ident, $p:ident, $m:ident, $rot:expr) => {
             let v = $v::ONE*2.;
@@ -129,18 +111,7 @@ pub(super) fn run(c: &mut Criterion) {
         Matrix3,
         r
     );
-    family!(
-        Similarity3,
-        Scale3,
-        Homogeneous3,
-        Vector3,
-        Point3,
-        Matrix4,
-        q
-    );
     let p = Polar::from_cartesian(v).unwrap();
-    let s = Spherical::from_cartesian(u).unwrap();
-    let y = Cylindrical::from_cartesian(u).unwrap();
     cases!(
         c, "Polar",
         "try_new" => Polar::try_new(bb(1.), bb(a)),
@@ -149,23 +120,6 @@ pub(super) fn run(c: &mut Criterion) {
         "to_cartesian" => bb(p).to_cartesian(),
         "radius" => bb(p).radius(),
         "angle" => bb(p).angle()
-    );
-    cases!(
-        c, "Spherical",
-        "try_new" => Spherical::try_new(bb(2.), bb(a), bb(a)),
-        "from_cartesian" => Spherical::from_cartesian(bb(u)),
-        "to_cartesian" => bb(s).to_cartesian(),
-        "radius" => bb(s).radius(),
-        "azimuth" => bb(s).azimuth(),
-        "elevation" => bb(s).elevation()
-    );
-    cases!(
-        c, "Cylindrical",
-        "try_new" => Cylindrical::try_new(bb(p), bb(2.)),
-        "from_cartesian" => Cylindrical::from_cartesian(bb(u)),
-        "to_cartesian" => bb(y).to_cartesian(),
-        "height" => bb(y).height(),
-        "planar" => bb(y).planar()
     );
     let x = Point2::new(1., 0.);
     let y = Point2::new(0., 2.);

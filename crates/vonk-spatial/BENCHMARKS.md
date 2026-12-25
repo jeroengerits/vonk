@@ -4,10 +4,10 @@ Compile the [spatial target](benches/vonk-spatial/main.rs) from the workspace ro
 with `cargo check --locked -p vonk-spatial --benches`.
 
 [spatial.rs](benches/vonk-spatial/spatial.rs) groups [storage operations](README.md#choosing-spatial-storage)
-by workload. Cell cases cover grids, voxel storage and spatial hashing.
-Static cases cover KD trees, BVHs and BSP trees. Dynamic cases cover region
-trees, R-trees and dynamic AABB trees. IDs use `Type/operation` with a
-case suffix for dimensions or input distributions.
+by workload. Cell cases cover grids and spatial hashing.
+Static cases cover KD trees and BVHs. Dynamic cases cover quadtrees,
+R-trees and dynamic AABB trees. IDs use `Type/operation` with a
+case suffix for 2D inputs or their distributions.
 
 For example, `Bvh/ray_candidates` measures candidate selection over prepared
 boxes. Triangle intersection belongs to [vonk-geometry](../vonk-geometry/BENCHMARKS.md).

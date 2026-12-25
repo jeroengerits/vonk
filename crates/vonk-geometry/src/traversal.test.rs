@@ -2,27 +2,23 @@
 //! touches. Reversing raster endpoints must reverse the pixel sequence in every
 //! octant.
 
-use vonk_geometry::{Ray2, Ray3, bresenham, dda2, dda3};
-use vonk_math::{Point2, Point3, Vector2, Vector3};
+use vonk_geometry::{Ray2, bresenham, dda2};
+use vonk_math::{Point2, Vector2};
 
 /// Checks grid dimensions against index overflow and exact plane-coordinate representation.
 #[test]
 #[cfg(target_pointer_width = "64")]
 fn traversal_rejects_dimensions_beyond_exact_plane_coordinates() {
     let ray = Ray2::try_new(Point2::ORIGIN, Vector2::X).unwrap();
-    let spatial = Ray3::try_new(Point3::ORIGIN, Vector3::Z).unwrap();
     for (size, error) in [
-        ([1, 0, 1], vonk_geometry::GeometryError::InvalidInput),
+        ([1, 0], vonk_geometry::GeometryError::InvalidInput),
         (
-            [1, 1, (1 << 53) + 1],
+            [1, (1 << 53) + 1],
             vonk_geometry::GeometryError::SizeOverflow,
         ),
-        (
-            [usize::MAX, 1, 1],
-            vonk_geometry::GeometryError::SizeOverflow,
-        ),
+        ([usize::MAX, 1], vonk_geometry::GeometryError::SizeOverflow),
     ] {
-        assert_eq!(dda3(spatial, size).err(), Some(error));
+        assert_eq!(dda2(ray, size).err(), Some(error));
     }
     assert!(matches!(
         dda2(ray, [(1 << 53) + 1, 1]),
@@ -119,20 +115,6 @@ fn traversal_matches_independent_cell_intervals() {
                             )),
                             "{r:?}"
                         );
-                    }
-                    for dz in [-1., 0., 1.] {
-                        if let Some(r) =
-                            Ray3::try_new(Point3::new(x, y, 1.), Vector3::new(dx, dy, dz))
-                        {
-                            assert!(
-                                dda3(r, [3, 2, 4]).unwrap().eq(scan(
-                                    r.origin().to_array(),
-                                    r.direction().to_array(),
-                                    [3, 2, 4]
-                                )),
-                                "{r:?}"
-                            );
-                        }
                     }
                 }
             }

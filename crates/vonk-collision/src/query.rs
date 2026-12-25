@@ -36,8 +36,6 @@ pub struct Query {
     pub absolute: f64,
     /// Additional tolerance per unit of shape extent.
     pub relative: f64,
-    /// Threshold for parallel unit directions.
-    pub angular: f64,
     /// Fractional tolerance for simultaneous impacts.
     pub time_tolerance: f64,
     /// Maximum steps per iterative algorithm.
@@ -49,7 +47,6 @@ impl Default for Query {
         Self {
             absolute: 1e-10,
             relative: 2e-7,
-            angular: 1e-10,
             time_tolerance: 1e-12,
             max_iterations: 128,
         }
@@ -58,7 +55,10 @@ impl Default for Query {
 
 /// World-space entry point and distance along a unit ray.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct RayHit<const D: usize> {
+pub struct RayHit<const D: usize>
+where
+    [(); D]: crate::shapes::Planar,
+{
     /// Distance from the ray origin.
     pub distance: f64,
     /// World-space hit location.
@@ -66,7 +66,10 @@ pub struct RayHit<const D: usize> {
 }
 /// First hit of a shape against a stationary target.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct ShapeHit<const D: usize> {
+pub struct ShapeHit<const D: usize>
+where
+    [(); D]: crate::shapes::Planar,
+{
     /// Fraction of the input displacement.
     pub fraction: f64,
     /// Contact geometry at impact when available.
@@ -74,7 +77,10 @@ pub struct ShapeHit<const D: usize> {
 }
 /// The first contact of two linearly moving shapes.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct TimeOfImpact<const D: usize> {
+pub struct TimeOfImpact<const D: usize>
+where
+    [(); D]: crate::shapes::Planar,
+{
     /// Normalized time in the closed interval from zero to one.
     pub time: f64,
     /// Contact in the world frame at this time.
@@ -90,7 +96,10 @@ pub struct CollisionPair {
 }
 /// A pair of nearest world-space witnesses.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct ClosestPoints<const D: usize> {
+pub struct ClosestPoints<const D: usize>
+where
+    [(); D]: crate::shapes::Planar,
+{
     /// Nonnegative gap, zero for contact.
     pub distance: f64,
     /// Witness on or in A.
@@ -100,7 +109,10 @@ pub struct ClosestPoints<const D: usize> {
 }
 /// Minimum translation of B to contact, with paired surface witnesses.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Penetration<const D: usize> {
+pub struct Penetration<const D: usize>
+where
+    [(); D]: crate::shapes::Planar,
+{
     /// Unit direction in which B can exit A.
     pub normal: [f64; D],
     /// Translation magnitude, zero when touching.
@@ -110,16 +122,16 @@ pub struct Penetration<const D: usize> {
     /// Surface point on B.
     pub b: [f64; D],
 }
-impl<const D: usize> Penetration<D> {
+impl Penetration<2> {
     /// Returns the world-space displacement that moves B to contact with A.
     #[must_use]
-    pub fn translation(&self) -> [f64; D] {
+    pub fn translation(&self) -> [f64; 2] {
         self.normal.map(|component| component * self.depth)
     }
 }
 
 /// Converts a query witness to finite single-precision coordinates if representable.
-fn narrow<const D: usize>(values: [f64; D]) -> Result<[f32; D]> {
+fn narrow(values: [f64; 2]) -> Result<[f32; 2]> {
     if values.iter().all(|v| v.abs() <= f64::from(f32::MAX)) {
         Ok(values.map(|v| v as f32))
     } else {
@@ -127,49 +139,44 @@ fn narrow<const D: usize>(values: [f64; D]) -> Result<[f32; D]> {
     }
 }
 
-macro_rules! scene_results {
-    ($d:literal, $point:ty, $vector:ty) => {
-        impl Penetration<$d> {
-            /// Rounds the displacement of B to scene precision after scaling the normal.
-            ///
-            /// # Errors
-            /// Returns [`CollisionError::Unrepresentable`] outside the finite `f32` range.
-            pub fn try_translation_vector(&self) -> Result<$vector> {
-                narrow(self.translation()).map(<$vector>::from_array)
-            }
-        }
-
-        impl RayHit<$d> {
-            /// Rounds the world-space hit location to scene precision.
-            ///
-            /// # Errors
-            /// Returns [`CollisionError::Unrepresentable`] outside the finite `f32` range.
-            pub fn try_point(&self) -> Result<$point> {
-                narrow(self.point).map(<$point>::from_array)
-            }
-        }
-
-        impl ClosestPoints<$d> {
-            /// Rounds both witnesses to scene precision in operand order (A, B).
-            ///
-            /// # Errors
-            /// Returns [`CollisionError::Unrepresentable`] if either point exceeds the finite `f32` range.
-            pub fn try_points(&self) -> Result<($point, $point)> {
-                Ok((
-                    <$point>::from_array(narrow(self.a)?),
-                    <$point>::from_array(narrow(self.b)?),
-                ))
-            }
-        }
-    };
+impl Penetration<2> {
+    /// Rounds the displacement of B to scene precision after scaling the normal.
+    ///
+    /// # Errors
+    /// Returns [`CollisionError::Unrepresentable`] outside the finite `f32` range.
+    pub fn try_translation_vector(&self) -> Result<vonk_math::Vector2> {
+        narrow(self.translation()).map(vonk_math::Vector2::from_array)
+    }
 }
 
-scene_results!(2, vonk_math::Point2, vonk_math::Vector2);
-scene_results!(3, vonk_math::Point3, vonk_math::Vector3);
+impl RayHit<2> {
+    /// Rounds the world-space hit location to scene precision.
+    ///
+    /// # Errors
+    /// Returns [`CollisionError::Unrepresentable`] outside the finite `f32` range.
+    pub fn try_point(&self) -> Result<vonk_math::Point2> {
+        narrow(self.point).map(vonk_math::Point2::from_array)
+    }
+}
 
+impl ClosestPoints<2> {
+    /// Rounds both witnesses to scene precision in operand order (A, B).
+    ///
+    /// # Errors
+    /// Returns [`CollisionError::Unrepresentable`] if either point exceeds the finite `f32` range.
+    pub fn try_points(&self) -> Result<(vonk_math::Point2, vonk_math::Point2)> {
+        Ok((
+            vonk_math::Point2::from_array(narrow(self.a)?),
+            vonk_math::Point2::from_array(narrow(self.b)?),
+        ))
+    }
+}
 /// Classification of a closed shape pair.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct IntersectionResult<const D: usize> {
+pub struct IntersectionResult<const D: usize>
+where
+    [(); D]: crate::shapes::Planar,
+{
     /// Includes boundary contact.
     pub intersects: bool,
     /// Present exactly for intersecting pairs.
@@ -177,7 +184,10 @@ pub struct IntersectionResult<const D: usize> {
 }
 /// One pair of world-space anchors on a contact patch.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct ContactPoint<const D: usize> {
+pub struct ContactPoint<const D: usize>
+where
+    [(); D]: crate::shapes::Planar,
+{
     /// Anchor on A.
     pub a: [f64; D],
     /// Anchor on B.
@@ -189,10 +199,13 @@ pub struct ContactPoint<const D: usize> {
 }
 /// A bounded set of contacts with a common separation direction.
 #[derive(Debug, Clone, PartialEq)]
-pub struct ContactManifold<const D: usize> {
+pub struct ContactManifold<const D: usize>
+where
+    [(); D]: crate::shapes::Planar,
+{
     /// Unit separation direction for B.
     pub normal: [f64; D],
-    /// At most two anchors in 2D and four in 3D.
+    /// At most two contact anchors.
     pub contacts: Vec<ContactPoint<D>>,
 }
 
@@ -213,15 +226,9 @@ impl Query {
     ///
     /// Returns an invalid-input error for unsupported tolerances.
     pub(crate) fn validate(&self) -> Result<ValidatedQuery<'_>> {
-        if [
-            self.absolute,
-            self.relative,
-            self.angular,
-            self.time_tolerance,
-        ]
-        .iter()
-        .any(|&v| !v.is_finite() || v < 0.)
-            || self.angular >= 1.
+        if [self.absolute, self.relative, self.time_tolerance]
+            .iter()
+            .any(|&v| !v.is_finite() || v < 0.)
             || self.relative >= 1.
             || self.time_tolerance > 1.
         {
@@ -233,7 +240,7 @@ impl Query {
     ///
     /// # Errors
     /// Returns a query error on invalid settings or inconclusive geometry.
-    pub fn intersects<const D: usize>(&self, a: &dyn Shape<D>, b: &dyn Shape<D>) -> Result<bool> {
+    pub fn intersects(&self, a: &dyn Shape<2>, b: &dyn Shape<2>) -> Result<bool> {
         self.validate()?.intersects(a, b)
     }
 }
@@ -244,12 +251,12 @@ impl ValidatedQuery<'_> {
     /// # Errors
     ///
     /// Propagates errors from support mapping or an inconclusive iterative query.
-    fn intersects<const D: usize>(self, a: &dyn Shape<D>, b: &dyn Shape<D>) -> Result<bool> {
+    fn intersects(self, a: &dyn Shape<2>, b: &dyn Shape<2>) -> Result<bool> {
         if let (Some(x), Some(y)) = (a.axis_box(), b.axis_box()) {
             return Ok(x.overlaps(y));
         }
         match (a.kind(), b.kind()) {
-            (Kind::Poly(x), Kind::Poly(y)) => Ok(sat::test(&x, &y, D, self.0.angular).is_some()),
+            (Kind::Poly(x), Kind::Poly(y)) => Ok(sat::test(&x, &y).is_some()),
             (Kind::Ball(x, r), Kind::Ball(y, s)) => Ok((y - x).len() <= r + s),
             _ => {
                 let pair = Pair::new(self, a, b)?;
@@ -264,11 +271,11 @@ impl Query {
     ///
     /// # Errors
     /// Propagates errors from [`Self::penetration`].
-    pub fn intersection<const D: usize>(
+    pub fn intersection(
         &self,
-        a: &dyn Shape<D>,
-        b: &dyn Shape<D>,
-    ) -> Result<IntersectionResult<D>> {
+        a: &dyn Shape<2>,
+        b: &dyn Shape<2>,
+    ) -> Result<IntersectionResult<2>> {
         let penetration = self.penetration(a, b)?;
         Ok(IntersectionResult {
             intersects: penetration.is_some(),
@@ -279,11 +286,11 @@ impl Query {
     ///
     /// # Errors
     /// Rejects invalid settings and nonfinite hits.
-    pub fn ray_cast<const D: usize, R: CollisionRay<D>>(
+    pub fn ray_cast<R: CollisionRay<2>>(
         &self,
         shape: &impl RayCast<Ray = R>,
         ray: R,
-    ) -> Result<Option<RayHit<D>>> {
+    ) -> Result<Option<RayHit<2>>> {
         self.validate()?;
         let Some(t) = shape.ray_cast(ray) else {
             return Ok(None);
@@ -301,11 +308,11 @@ impl Query {
     ///
     /// # Errors
     /// Reports invalid settings, unavailable support or inconclusive iterations.
-    pub fn penetration<const D: usize>(
+    pub fn penetration(
         &self,
-        a: &dyn Shape<D>,
-        b: &dyn Shape<D>,
-    ) -> Result<Option<Penetration<D>>> {
+        a: &dyn Shape<2>,
+        b: &dyn Shape<2>,
+    ) -> Result<Option<Penetration<2>>> {
         self.validate()?.penetration(a, b)
     }
 }
@@ -316,18 +323,18 @@ impl ValidatedQuery<'_> {
     /// # Errors
     ///
     /// Propagates errors from support mapping, clipping or iterative refinement.
-    pub(crate) fn penetration<const D: usize>(
+    pub(crate) fn penetration(
         self,
-        a: &dyn Shape<D>,
-        b: &dyn Shape<D>,
-    ) -> Result<Option<Penetration<D>>> {
+        a: &dyn Shape<2>,
+        b: &dyn Shape<2>,
+    ) -> Result<Option<Penetration<2>>> {
         match (a.kind(), b.kind()) {
             (Kind::Poly(x), Kind::Poly(y)) => {
-                let Some(h) = sat::test(&x, &y, D, self.0.angular) else {
+                let Some(h) = sat::test(&x, &y) else {
                     return Ok(None);
                 };
                 let mut p = h.penetration();
-                let contacts = clipping::contacts::<D>(&x, &y, &h, self.0.absolute)?;
+                let contacts = clipping::contacts(&x, &y, &h, self.0.absolute)?;
                 if let Some(c) = contacts.iter().max_by(|x, y| x.depth.total_cmp(&y.depth)) {
                     p.a = c.a;
                     p.b = c.b;
@@ -362,11 +369,7 @@ impl Query {
     ///
     /// # Errors
     /// Reports invalid settings, unavailable support or inconclusive iterations.
-    pub fn distance<const D: usize>(
-        &self,
-        a: &dyn Shape<D>,
-        b: &dyn Shape<D>,
-    ) -> Result<ClosestPoints<D>> {
+    pub fn distance(&self, a: &dyn Shape<2>, b: &dyn Shape<2>) -> Result<ClosestPoints<2>> {
         let query = self.validate()?;
         let mut pair = Pair::new(query, a, b)?;
         let mut s = gjk::solve(&pair)?;
@@ -388,14 +391,14 @@ impl Query {
     ///
     /// # Errors
     /// Reports an inconclusive overlap query or an unrepresentable contact.
-    pub fn manifold<const D: usize>(
+    pub fn manifold(
         &self,
-        a: &dyn Shape<D>,
-        b: &dyn Shape<D>,
-    ) -> Result<Option<ContactManifold<D>>> {
+        a: &dyn Shape<2>,
+        b: &dyn Shape<2>,
+    ) -> Result<Option<ContactManifold<2>>> {
         let query = self.validate()?;
         if let (Kind::Poly(x), Kind::Poly(y)) = (a.kind(), b.kind()) {
-            let Some(h) = sat::test(&x, &y, D, self.angular) else {
+            let Some(h) = sat::test(&x, &y) else {
                 return Ok(None);
             };
             let contacts = manifold::reduce(clipping::contacts(

@@ -78,8 +78,7 @@ pub(super) fn run(c: &mut Criterion) {
         };
     }
     conversions!(Matrix2, Vector2);
-    conversions!(Matrix3, Vector3);
-    conversions!(Matrix4, Vector4);
+    cases!(c,"Matrix", "from_Matrix3" => Matrix::from(bb(Matrix3::IDENTITY)), "to_Matrix3" => Matrix3::from(bb(a)));
     macro_rules! compact {
         ($ty:ident, $aff:ident, $m:ident, $to:ident, $name:literal) => {
             let a = $ty::from($aff::IDENTITY);
@@ -93,7 +92,6 @@ pub(super) fn run(c: &mut Criterion) {
         };
     }
     compact!(Matrix2x3, Affine2, Matrix3, to_matrix3, "to_matrix3");
-    compact!(Matrix3x4, Affine3, Matrix4, to_matrix4, "to_matrix4");
     let m = Matrix3::from(a);
     let s = SymmetricMatrix3::try_from_matrix3(m).unwrap();
     cases!(
@@ -102,7 +100,7 @@ pub(super) fn run(c: &mut Criterion) {
         "try_from_matrix3" => SymmetricMatrix3::try_from_matrix3(bb(m)),
         "to_matrix3" => bb(s).to_matrix3(),
         "mul_matrix" => bb(s) * bb(s),
-        "mul_vector" => bb(s) * bb(Vector3::ONE)
+    "mul_vector" => bb(s) * bb(x)
     );
     compare!(c, "SymmetricMatrix3", s, "abs_diff_eq");
 }

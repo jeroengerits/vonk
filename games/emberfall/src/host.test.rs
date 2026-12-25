@@ -4,6 +4,31 @@ pub mod session;
 use host::{Host, Screen};
 use vonk_core::input::{Button, Key};
 
+#[cfg(feature = "debug-tools")]
+#[test]
+fn debugger_advances_one_replay_tick_without_changing_live_state() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut h = Host::new(dir.path(), 42).unwrap();
+    tap(&mut h, Key::Enter);
+    h.frame(0).unwrap();
+    tap(&mut h, Key::Space);
+    h.frame(4 * host::STEP).unwrap();
+    let live = h.game().clone();
+    tap(&mut h, Key::P);
+    h.frame(0).unwrap();
+    h.button(Button::Mouse(3), true);
+    h.frame(10 * host::STEP).unwrap();
+    assert_eq!(h.replay_progress(), Some(0));
+    h.button(Button::Mouse(1), true);
+    h.frame(0).unwrap();
+    assert_eq!(h.replay_progress(), Some(25));
+    h.button(Button::Mouse(3), true);
+    h.frame(10 * host::STEP).unwrap();
+    assert_eq!(h.replay_progress(), Some(25));
+    tap(&mut h, Key::P);
+    assert_eq!(h.game(), &live);
+}
+
 fn tap(host: &mut Host, key: Key) {
     host.button(Button::Key(key), true);
     host.button(Button::Key(key), false);

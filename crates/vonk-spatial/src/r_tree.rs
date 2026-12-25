@@ -7,62 +7,65 @@
 use crate::SpatialError;
 use crate::region_trees::Envelope;
 use std::collections::{HashMap, hash_map::Entry as MapEntry};
-use vonk_geometry::{Aabb2, Aabb3};
+use vonk_geometry::Aabb2;
 
 const CAPACITY: usize = 8;
 const MIN_FILL: usize = 4;
 
-/// A mutable 2D or 3D box index with all objects at the same leaf depth.
+/// A mutable 2D box index with all objects at the same leaf depth.
 ///
 /// Each non-root node holds four to eight entries. Insertion minimizes area
-/// or volume enlargement. Quadratic splits choose the pair with the greatest
+/// enlargement. Quadratic splits choose the pair with the greatest
 /// wasted space, breaking ties in storage order. Deletion reinserts entries
 /// from underfilled nodes at their original height.
 ///
 /// # Examples
 ///
 /// ```
-/// use vonk_geometry::Aabb3;
-/// use vonk_math::Point3;
+/// use vonk_geometry::Aabb2;
+/// use vonk_math::Point2;
 /// use vonk_spatial::{RTree, SpatialError};
-/// let mut tree = RTree::<3>::new();
-/// let origin = Aabb3::try_new(Point3::ORIGIN, Point3::ORIGIN).ok_or(SpatialError::InvalidInput)?;
+/// let mut tree = RTree::<2>::new();
+/// let origin = Aabb2::try_new(Point2::ORIGIN, Point2::ORIGIN).ok_or(SpatialError::InvalidInput)?;
 /// tree.insert(12, origin)?;
 /// assert_eq!(tree.query_aabb(origin), [12]);
 /// # Ok::<(), SpatialError>(())
 /// ```
 ///
-/// ```compile_fail,E0599
+/// ```compile_fail,E0277
 /// let tree = vonk_spatial::RTree::<1>::new();
 /// ```
 #[derive(Clone, Debug)]
 #[must_use]
-pub struct RTree<const D: usize> {
-    root: Node<D>,
+pub struct RTree<const D: usize>
+where
+    [(); D]: crate::spatial::Planar,
+{
+    root: Node,
     height: usize,
-    objects: HashMap<u64, Envelope<D>>,
+    objects: HashMap<u64, Envelope>,
 }
 
 #[derive(Clone, Debug, Default)]
-struct Node<const D: usize> {
-    entries: Vec<Entry<D>>,
+struct Node {
+    entries: Vec<Entry>,
 }
 
 #[derive(Clone, Debug)]
-struct Entry<const D: usize> {
-    bounds: Envelope<D>,
-    target: Target<D>,
+struct Entry {
+    bounds: Envelope,
+    target: Target,
 }
 
 #[derive(Clone, Debug)]
-enum Target<const D: usize> {
+enum Target {
     Object(u64),
-    Child(Node<D>),
+    Child(Node),
 }
 
-impl<const D: usize> Entry<D> {
+impl Entry {
     /// Wraps a child with the enclosing bounds used by its parent.
-    fn branch(child: Node<D>) -> Self {
+    fn branch(child: Node) -> Self {
         Self {
             bounds: child.cover(),
             target: Target::Child(child),
@@ -70,19 +73,19 @@ impl<const D: usize> Entry<D> {
     }
 }
 
-/// Computes envelope area or volume for insertion and split decisions.
-fn measure<const D: usize>(bounds: Envelope<D>) -> f64 {
+/// Computes envelope area for insertion and split decisions.
+fn measure(bounds: Envelope) -> f64 {
     bounds.lengths().into_iter().product()
 }
 
 /// Returns the additional measure needed to enclose a second envelope.
-fn enlargement<const D: usize>(current: Envelope<D>, added: Envelope<D>) -> f64 {
+fn enlargement(current: Envelope, added: Envelope) -> f64 {
     measure(current.union(added)) - measure(current)
 }
 
-impl<const D: usize> Node<D> {
+impl Node {
     /// Returns the enclosing bounds of a nonempty node.
-    fn cover(&self) -> Envelope<D> {
+    fn cover(&self) -> Envelope {
         self.entries
             .iter()
             .map(|e| e.bounds)
@@ -91,7 +94,7 @@ impl<const D: usize> Node<D> {
     }
 
     /// Inserts at the requested depth and returns the sibling if the node splits.
-    fn insert(&mut self, entry: Entry<D>, levels: usize) -> Option<Self> {
+    fn insert(&mut self, entry: Entry, levels: usize) -> Option<Self> {
         if levels == 0 {
             self.entries.push(entry);
         } else {
@@ -173,7 +176,7 @@ impl<const D: usize> Node<D> {
     fn detach(
         &mut self,
         id: u64,
-        old: Envelope<D>,
+        old: Envelope,
         height: usize,
         orphans: &mut Vec<(usize, Self)>,
     ) -> bool {
@@ -206,7 +209,7 @@ impl<const D: usize> Node<D> {
     }
 
     /// Visits candidate objects in branches whose enclosing bounds overlap the query.
-    fn visit(&self, query: Envelope<D>, candidate: &mut impl FnMut(u64, Envelope<D>)) {
+    fn visit(&self, query: Envelope, candidate: &mut impl FnMut(u64, Envelope)) {
         for entry in &self.entries {
             match &entry.target {
                 Target::Object(id) => candidate(*id, entry.bounds),
@@ -219,7 +222,7 @@ impl<const D: usize> Node<D> {
     }
 
     /// Checks occupancy, height and enclosing bounds against the object index.
-    fn check(&self, objects: &HashMap<u64, Envelope<D>>, height: usize, root: bool) -> usize {
+    fn check(&self, objects: &HashMap<u64, Envelope>, height: usize, root: bool) -> usize {
         let min = if !root {
             MIN_FILL
         } else if height == 0 {
@@ -247,9 +250,9 @@ impl<const D: usize> Node<D> {
     }
 }
 
-impl<const D: usize> RTree<D> {
+impl RTree<2> {
     /// Reinserts an entry at its original subtree height, splitting the root if needed.
-    fn insert_at(&mut self, entry: Entry<D>, height: usize) {
+    fn insert_at(&mut self, entry: Entry, height: usize) {
         if let Some(right) = self.root.insert(entry, self.height - height) {
             let left = std::mem::take(&mut self.root);
             self.root.entries = vec![Entry::branch(left), Entry::branch(right)];
@@ -258,7 +261,7 @@ impl<const D: usize> RTree<D> {
     }
 
     /// Removes an object's old entry and condenses underfilled branches.
-    fn unlink(&mut self, id: u64, old: Envelope<D>) {
+    fn unlink(&mut self, id: u64, old: Envelope) {
         let mut orphans = Vec::new();
         let removed = self.root.detach(id, old, self.height, &mut orphans);
         debug_assert!(removed);
@@ -278,7 +281,7 @@ impl<const D: usize> RTree<D> {
     }
 
     /// Indexes the object bounds and inserts a corresponding leaf entry.
-    fn place(&mut self, id: u64, bounds: Envelope<D>) {
+    fn place(&mut self, id: u64, bounds: Envelope) {
         self.insert_at(
             Entry {
                 bounds,
@@ -293,98 +296,92 @@ impl<const D: usize> RTree<D> {
     }
 }
 
-macro_rules! r_tree {
-    ($d:literal, $aabb:ident) => {
-        impl Default for RTree<$d> {
-            /// Creates an empty index with a leaf root and no registered objects.
-            fn default() -> Self {
-                Self::new()
-            }
-        }
-
-        impl RTree<$d> {
-            /// Creates an empty index with no fixed spatial domain.
-            pub fn new() -> Self {
-                Self {
-                    root: Node::default(),
-                    height: 0,
-                    objects: HashMap::new(),
-                }
-            }
-
-            /// Returns the number of indexed IDs.
-            pub fn len(&self) -> usize {
-                self.objects.len()
-            }
-
-            /// Returns whether there are no indexed IDs.
-            pub fn is_empty(&self) -> bool {
-                self.objects.is_empty()
-            }
-
-            /// Returns the last stored box, or `None` for an unknown ID.
-            pub fn bounds(&self, id: u64) -> Option<$aabb> {
-                self.objects.get(&id).copied().map(Into::into)
-            }
-
-            /// Adds a box with a caller-assigned ID.
-            ///
-            /// # Errors
-            ///
-            /// Returns [`SpatialError::DuplicateId`] if the ID already exists.
-            pub fn insert(&mut self, id: u64, bounds: $aabb) -> Result<(), SpatialError> {
-                let MapEntry::Vacant(slot) = self.objects.entry(id) else {
-                    return Err(SpatialError::DuplicateId);
-                };
-                let bounds = bounds.into();
-                slot.insert(bounds);
-                self.place(id, bounds);
-                Ok(())
-            }
-
-            /// Replaces the indexed box by removing and reinserting its ID.
-            ///
-            /// # Errors
-            ///
-            /// Returns [`SpatialError::MissingId`] for an unknown ID.
-            pub fn update(&mut self, id: u64, bounds: $aabb) -> Result<(), SpatialError> {
-                let slot = self.objects.get_mut(&id).ok_or(SpatialError::MissingId)?;
-                let bounds = bounds.into();
-                let old = std::mem::replace(slot, bounds);
-                self.unlink(id, old);
-                self.place(id, bounds);
-                Ok(())
-            }
-
-            /// Removes an ID and returns its last box.
-            ///
-            /// # Errors
-            ///
-            /// Returns [`SpatialError::MissingId`] for an unknown ID.
-            pub fn remove(&mut self, id: u64) -> Result<$aabb, SpatialError> {
-                let old = self.objects.remove(&id).ok_or(SpatialError::MissingId)?;
-                self.unlink(id, old);
-                debug_assert_eq!(
-                    self.root.check(&self.objects, self.height, true),
-                    self.len()
-                );
-                Ok(old.into())
-            }
-
-            /// Returns each ID whose box touches or overlaps `query` once, in arbitrary order.
-            ///
-            /// Test candidate shapes separately for exact contact.
-            pub fn query_aabb(&self, query: $aabb) -> Vec<u64> {
-                let mut hits = Vec::new();
-                self.root.visit(query.into(), &mut |id, bounds| {
-                    if query.intersects(bounds.into()) {
-                        hits.push(id);
-                    }
-                });
-                hits
-            }
-        }
-    };
+impl Default for RTree<2> {
+    /// Creates an empty index with a leaf root and no registered objects.
+    fn default() -> Self {
+        Self::new()
+    }
 }
-r_tree!(2, Aabb2);
-r_tree!(3, Aabb3);
+
+impl RTree<2> {
+    /// Creates an empty index with no fixed spatial domain.
+    pub fn new() -> Self {
+        Self {
+            root: Node::default(),
+            height: 0,
+            objects: HashMap::new(),
+        }
+    }
+
+    /// Returns the number of indexed IDs.
+    pub fn len(&self) -> usize {
+        self.objects.len()
+    }
+
+    /// Returns whether there are no indexed IDs.
+    pub fn is_empty(&self) -> bool {
+        self.objects.is_empty()
+    }
+
+    /// Returns the last stored box, or `None` for an unknown ID.
+    pub fn bounds(&self, id: u64) -> Option<Aabb2> {
+        self.objects.get(&id).copied().map(Into::into)
+    }
+
+    /// Adds a box with a caller-assigned ID.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SpatialError::DuplicateId`] if the ID already exists.
+    pub fn insert(&mut self, id: u64, bounds: Aabb2) -> Result<(), SpatialError> {
+        let MapEntry::Vacant(slot) = self.objects.entry(id) else {
+            return Err(SpatialError::DuplicateId);
+        };
+        let bounds = bounds.into();
+        slot.insert(bounds);
+        self.place(id, bounds);
+        Ok(())
+    }
+
+    /// Replaces the indexed box by removing and reinserting its ID.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SpatialError::MissingId`] for an unknown ID.
+    pub fn update(&mut self, id: u64, bounds: Aabb2) -> Result<(), SpatialError> {
+        let slot = self.objects.get_mut(&id).ok_or(SpatialError::MissingId)?;
+        let bounds = bounds.into();
+        let old = std::mem::replace(slot, bounds);
+        self.unlink(id, old);
+        self.place(id, bounds);
+        Ok(())
+    }
+
+    /// Removes an ID and returns its last box.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SpatialError::MissingId`] for an unknown ID.
+    pub fn remove(&mut self, id: u64) -> Result<Aabb2, SpatialError> {
+        let old = self.objects.remove(&id).ok_or(SpatialError::MissingId)?;
+        self.unlink(id, old);
+        debug_assert_eq!(
+            self.root.check(&self.objects, self.height, true),
+            self.len()
+        );
+        Ok(old.into())
+    }
+
+    /// Returns each ID whose box touches or overlaps `query` once, in arbitrary order.
+    ///
+    /// Test candidate shapes separately for exact contact.
+    pub fn query_aabb(&self, query: Aabb2) -> Vec<u64> {
+        let mut hits = Vec::new();
+        self.root.visit(query.into(), &mut |id, bounds| {
+            if query.intersects(bounds.into()) {
+                hits.push(id);
+            }
+        });
+        hits
+    }
+}

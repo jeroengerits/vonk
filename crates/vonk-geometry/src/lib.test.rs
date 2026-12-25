@@ -21,8 +21,8 @@ fn query_prelude_extends_math_types() {
 #[test]
 fn algorithm_exports_use_prelude_points() -> Result<(), vonk_geometry::GeometryError> {
     use vonk_geometry::{
-        Aabb2, ConvexPolygon, Ray2, Ray3, bresenham, dda2, dda3, delaunay2, marching_cubes,
-        marching_squares, simplify_polyline2, simplify_polyline3, voronoi2,
+        Aabb2, ConvexPolygon, Ray2, bresenham, dda2, delaunay2, marching_squares,
+        simplify_polyline2, voronoi2,
     };
     let points = [Point2::ORIGIN, Point2::new(1., 0.), Point2::new(0., 1.)];
     let bounds = Aabb2::try_new(points[0], Point2::new(1., 1.)).unwrap();
@@ -30,28 +30,22 @@ fn algorithm_exports_use_prelude_points() -> Result<(), vonk_geometry::GeometryE
     assert_eq!(delaunay2(&points)?.len(), 1);
     assert_eq!(voronoi2(&points, bounds)?.len(), points.len());
     assert_eq!(simplify_polyline2(&points, 0.)?, [0, 1, 2]);
-    assert_eq!(simplify_polyline3(&[Point3::ORIGIN], 0.)?, [0]);
     assert_eq!(bresenham([0; 2], [1; 2]).count(), 2);
     assert_eq!(
         dda2(Ray2::try_new(points[0], Vector2::X).unwrap(), [1; 2])?.count(),
         1
     );
-    assert_eq!(
-        dda3(Ray3::try_new(Point3::ORIGIN, Vector3::Z).unwrap(), [1; 3])?.count(),
-        1
-    );
     assert!(marching_squares(&[0.; 4], [2; 2], 0.)?.is_empty());
-    assert!(marching_cubes(&[0.; 8], [2; 3], 0.)?.is_none());
     Ok(())
 }
 
 /// Checks that explicit trait imports coexist with the geometry prelude.
 #[test]
 fn explicit_capabilities_work_with_prelude() {
-    use vonk_geometry::{Contains, Distance, Sphere};
-    let ball = Sphere::try_new(Point3::ORIGIN, 2.).unwrap();
+    use vonk_geometry::{Circle, Contains, Distance};
+    let ball = Circle::try_new(Point2::ORIGIN, 2.).unwrap();
     let borrowed = &ball;
-    assert!(ball.contains_target(&Point3::ORIGIN));
-    assert!(borrowed.contains(Point3::ORIGIN));
-    assert_eq!(borrowed.distance_to(&Point3::ORIGIN), 0.);
+    assert!(ball.contains_target(&Point2::ORIGIN));
+    assert!(borrowed.contains(Point2::ORIGIN));
+    assert_eq!(borrowed.distance_to(&Point2::ORIGIN), 0.);
 }

@@ -3,7 +3,7 @@
 //! Keep the case names stable so baseline comparisons match the same
 //! inputs across runs. See `../../BENCHMARKS.md` for filters and baselines.
 //!
-//! Compare queries with the same dimension and distribution. Clustered points
+//! Compare queries with the same distribution. Clustered points
 //! and sparse boxes exercise different pruning behavior.
 
 use criterion::{Criterion, criterion_group, criterion_main};

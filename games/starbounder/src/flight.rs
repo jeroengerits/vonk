@@ -14,7 +14,9 @@ pub const START: Point2 = Point2::new(64., 274.);
 pub const CAPACITY: u16 = 900;
 pub const COAST_TICKS: u16 = 720;
 const TURN: f32 = 0.032;
-const SHIP_RADIUS: f32 = 9.;
+pub const SHIP_RADIUS: f32 = 9.;
+pub const PICKUP_RADIUS: f32 = 21.;
+pub const GATE_RADIUS: f32 = 30.;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Phase {
@@ -52,6 +54,12 @@ pub struct Flight {
     pub burning: bool,
     pub braking: bool,
     pub hit: bool,
+    #[cfg(feature = "ecs")]
+    pub exhaust: vonk_core::ecs::World,
+    #[cfg(feature = "debug-tools")]
+    pub tools: vonk_core::debug::Controls,
+    #[cfg(feature = "debug-tools")]
+    pub sample: vonk_core::debug::Sample,
     keys: [bool; 4],
     clock: App,
     mixer: Mixer,
@@ -79,6 +87,12 @@ impl Flight {
             burning: false,
             braking: false,
             hit: false,
+            #[cfg(feature = "ecs")]
+            exhaust: Default::default(),
+            #[cfg(feature = "debug-tools")]
+            tools: Default::default(),
+            #[cfg(feature = "debug-tools")]
+            sample: Default::default(),
             keys: [false; 4],
             clock: App::new(STEP, 12)?,
             mixer: Mixer::new(8),
@@ -90,6 +104,10 @@ impl Flight {
     }
 
     fn reset_ship(&mut self) {
+        #[cfg(feature = "ecs")]
+        {
+            self.exhaust = Default::default();
+        }
         self.phase = Phase::Ready;
         self.pos = START;
         self.heading = 0.;
@@ -174,6 +192,35 @@ impl Flight {
         }
     }
 
+    #[cfg(feature = "ecs")]
+    fn update_exhaust(&mut self) -> Result<()> {
+        let mut expired = vonk_core::ecs::Commands::default();
+        self.exhaust
+            .each_mut::<(Point2, u8), Vector2>(|id, (pos, life), velocity| {
+                *pos = *pos + *velocity;
+                *life -= 1;
+                if *life == 0 {
+                    expired.despawn(id);
+                }
+            })?;
+        if let Some(&error) = expired.flush(&mut self.exhaust).first() {
+            return Err(error.into());
+        }
+        if self.burning || self.braking {
+            let jet = if self.burning {
+                -self.direction()
+            } else {
+                self.direction()
+            };
+            let id = self.exhaust.spawn()?;
+            let spread = (self.ticks % 5) as f32 * 0.14 - 0.28;
+            self.exhaust.insert(id, (self.pos + jet * 10., 18u8))?;
+            self.exhaust
+                .insert(id, self.velocity + jet * 1.4 + jet.perp() * spread)?;
+        }
+        Ok(())
+    }
+
     fn tick(&mut self) -> Result<()> {
         if !matches!(self.phase, Phase::Ready | Phase::Flight) {
             return Ok(());
@@ -202,6 +249,8 @@ impl Flight {
                 self.mixer.sweep(4200, 85., 42., 0.38);
             }
         }
+        #[cfg(feature = "ecs")]
+        self.update_exhaust()?;
         self.trail.rotate_right(1);
         self.trail[0] = self.pos;
         let mut collision = false;
@@ -239,13 +288,13 @@ impl Flight {
         if let Some(i) = self
             .cells
             .iter()
-            .position(|&cell| (cell - self.pos).length() <= 21.)
+            .position(|&cell| (cell - self.pos).length() <= PICKUP_RADIUS)
         {
             let _ = self.cells.swap_remove(i);
             self.fuel = (self.fuel + 220).min(CAPACITY);
             self.sound(470., 950., 0.02);
         }
-        if (self.gate - self.pos).length() <= 30. {
+        if (self.gate - self.pos).length() <= GATE_RADIUS {
             self.sound(230., 1520., 0.06);
             if self.sector == 3 {
                 self.phase = Phase::Arrived;
@@ -270,13 +319,77 @@ impl Flight {
 impl Application for Flight {
     fn event(&mut self, event: Event) {
         if event == Event::Focus(false) {
+            #[cfg(feature = "debug-tools")]
+            self.tools.apply(vonk_core::debug::Action::Resume);
             self.keys = [false; 4];
             if self.phase == Phase::Flight {
                 self.phase = Phase::Paused;
             }
             return;
         }
-        let Event::Button(Button::Key(key), down) = event else {
+        #[cfg(feature = "debug-tools")]
+        if let Event::Button(button, true) = event {
+            use vonk_core::debug::Action;
+            match button {
+                Button::Mouse(2) => return self.tools.apply(Action::Overlay),
+                Button::Key(Key::L) => return self.tools.apply(Action::Collisions),
+                Button::Mouse(3) if self.tools.paused() => return self.tools.apply(Action::Resume),
+                Button::Mouse(3) if matches!(self.phase, Phase::Ready | Phase::Flight) => {
+                    self.keys.fill(false);
+                    self.clock.reset();
+                    self.mixer.clear();
+                    return self.tools.apply(Action::Pause);
+                }
+                Button::Mouse(1) if self.tools.paused() => return self.tools.apply(Action::Step),
+                Button::Key(Key::Q) => {}
+                _ if self.tools.paused() => return,
+                _ => {}
+            }
+        }
+        if let Event::Button(button, down) = event {
+            self.play_button(button, down);
+        }
+    }
+    fn quitting(&self) -> bool {
+        self.quit
+    }
+    fn muted(&self) -> bool {
+        self.muted
+    }
+    fn mix(&mut self, output: &mut [f32]) {
+        self.mixer.render(output);
+    }
+    fn update(&mut self, ns: u64) -> Result<()> {
+        #[cfg(feature = "debug-tools")]
+        let start = std::time::Instant::now();
+        #[cfg(feature = "debug-tools")]
+        let steps = match self.tools.advance(ns) {
+            vonk_core::debug::Advance::Elapsed(dt) => self.clock.advance(dt)?,
+            vonk_core::debug::Advance::Steps(n) => n,
+        };
+        #[cfg(not(feature = "debug-tools"))]
+        let steps = self.clock.advance(ns)?;
+        #[cfg(feature = "debug-tools")]
+        let before = self.ticks;
+        for _ in 0..steps {
+            self.tick()?;
+        }
+        #[cfg(feature = "debug-tools")]
+        {
+            self.sample = vonk_core::debug::Sample {
+                ticks: self.ticks - before,
+                interval: ns,
+                update: start.elapsed().as_nanos() as u64,
+                draw: 0,
+            };
+        }
+        Ok(())
+    }
+}
+
+impl Flight {
+    fn play_button(&mut self, button: Button, down: bool) {
+        let Button::Key(key) = button else {
             return;
         };
         match key {
@@ -314,21 +427,6 @@ impl Application for Flight {
             Key::Q if down => self.quit = true,
             _ => {}
         }
-    }
-    fn quitting(&self) -> bool {
-        self.quit
-    }
-    fn muted(&self) -> bool {
-        self.muted
-    }
-    fn mix(&mut self, output: &mut [f32]) {
-        self.mixer.render(output);
-    }
-    fn update(&mut self, ns: u64) -> Result<()> {
-        for _ in 0..self.clock.advance(ns)? {
-            self.tick()?;
-        }
-        Ok(())
     }
 }
 

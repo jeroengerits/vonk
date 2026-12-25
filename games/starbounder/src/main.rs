@@ -24,6 +24,10 @@ const RED: Color = Color::rgb(255, 101, 96);
 struct Display {
     canvas: Canvas,
     font: Font,
+    #[cfg(feature = "debug-tools")]
+    history: vonk_core::debug::Metrics,
+    #[cfg(feature = "sprites")]
+    fuel: vonk_core::render::Texture,
 }
 
 impl Display {
@@ -61,6 +65,29 @@ impl Display {
             } else {
                 self.rect(x, y, 1, 1, if i % 3 == 0 { PALE } else { LINE });
             }
+        }
+        #[cfg(feature = "sprites")]
+        {
+            use vonk_core::render::{Camera, Paint, Scene};
+            let camera = Camera::new(
+                Rect::new(12, 60, 776, 428),
+                [
+                    400. + f64::from(g.pos.x - flight::START.x) * 0.1,
+                    274. + f64::from(g.pos.y - flight::START.y) * 0.1,
+                ],
+                1.,
+                0.,
+            )
+            .expect("fixed starfield viewport");
+            let mut stars = Scene::default();
+            for _ in 0..64 {
+                let x = (rng.next_u64() % 880) as i32;
+                let y = (rng.next_u64() % 480) as i32 + 34;
+                stars.push(0, Rect::new(x - 2, y, 5, 1), Paint::Solid(LINE));
+                stars.push(0, Rect::new(x, y - 2, 1, 5), Paint::Solid(LINE));
+                stars.push(1, Rect::new(x, y, 1, 1), Paint::Solid(WHITE));
+            }
+            stars.draw(&mut self.canvas, camera);
         }
         for x in [10, 788] {
             self.rect(x, 58, 2, 432, LINE);
@@ -104,6 +131,28 @@ impl Display {
                 self.disk(x + dx * flip, y + dy - 1, size, Color::rgb(69, 60, 88));
             }
         }
+        #[cfg(feature = "sprites")]
+        {
+            use vonk_core::{
+                animation::{Mode, frame},
+                render::Sprite,
+            };
+            let index = frame(u64::from(g.ticks), 12, 4, Mode::Repeat);
+            let icon = Sprite::new(&self.fuel, Rect::new(index as i32 * 15, 0, 15, 15))
+                .expect("four fuel frames");
+            for cell in &g.cells {
+                self.canvas.blit(
+                    icon,
+                    Rect::new(
+                        cell.x.round() as i32 - 15,
+                        cell.y.round() as i32 - 15,
+                        30,
+                        30,
+                    ),
+                );
+            }
+        }
+        #[cfg(not(feature = "sprites"))]
         for &cell in &g.cells {
             self.point(cell, 14, GOLD);
             self.point(cell, 11, NAVY);
@@ -118,6 +167,20 @@ impl Display {
     }
 
     fn ship(&mut self, g: &Flight) {
+        #[cfg(feature = "ecs")]
+        for (_, &(point, life)) in g.exhaust.query::<(Point2, u8)>() {
+            self.point(
+                point,
+                1 + u32::from(life / 9),
+                if life > 12 {
+                    WHITE
+                } else if life > 6 {
+                    GOLD
+                } else {
+                    RED
+                },
+            );
+        }
         let nose = g.direction();
         let wing = nose.perp();
         for (i, &p) in g.trail.iter().enumerate().rev() {
@@ -168,8 +231,32 @@ impl Display {
     }
 
     fn draw(&mut self, g: &Flight) {
+        #[cfg(feature = "debug-tools")]
+        let start = std::time::Instant::now();
         self.field(g);
         self.ship(g);
+        #[cfg(feature = "debug-tools")]
+        if g.tools.collisions {
+            use vonk_core::{
+                debug::{DrawList, Shape},
+                render::Camera,
+            };
+            let mut list = DrawList::new(g.rocks.len() + g.cells.len() + 2);
+            let circle = |p: Point2, r: f32| Shape::Circle([p.x.into(), p.y.into()], r.into());
+            list.push(circle(g.pos, flight::SHIP_RADIUS), WHITE);
+            list.push(circle(g.gate, flight::GATE_RADIUS), CYAN);
+            for rock in &g.rocks {
+                list.push(circle(rock.pos, rock.radius), RED);
+            }
+            for &cell in &g.cells {
+                list.push(circle(cell, flight::PICKUP_RADIUS), GOLD);
+            }
+            list.draw(
+                &mut self.canvas,
+                Camera::new(Rect::new(12, 60, 776, 428), [400., 274.], 1., 0.)
+                    .expect("fixed field viewport"),
+            );
+        }
         self.text("STARBOUNDER", 124, 18, 3, WHITE);
         self.text("SECTOR", 306, 11, 1, PALE);
         self.text(&format!("{} / 3", g.sector), 306, 28, 2, CYAN);
@@ -232,6 +319,20 @@ impl Display {
             1,
             PALE,
         );
+        #[cfg(feature = "debug-tools")]
+        {
+            let mut sample = g.sample;
+            sample.draw = start.elapsed().as_nanos() as u64;
+            self.history.push(sample);
+            if g.tools.overlay || g.tools.paused() {
+                vonk_core::debug::overlay(
+                    &mut self.canvas,
+                    &self.font,
+                    &self.history,
+                    g.tools.paused() || g.phase == Phase::Paused,
+                );
+            }
+        }
     }
 }
 
@@ -302,6 +403,29 @@ fn main() -> Result<()> {
     let mut display = Display {
         canvas: Canvas::new(800, 540)?,
         font: Font::decode(FONT)?,
+        #[cfg(feature = "debug-tools")]
+        history: vonk_core::debug::Metrics::new(320),
+        #[cfg(feature = "sprites")]
+        fuel: {
+            let mut bytes = Vec::with_capacity(60 * 15 * 4);
+            for y in -7i32..=7 {
+                for frame in 0..4 {
+                    for x in -7i32..=7 {
+                        let radius = x.abs() + y.abs();
+                        bytes.extend(match radius {
+                            8.. => [0; 4],
+                            6.. if x + 7 == frame * 4 => [255, 255, 255, 255],
+                            6.. => [255, 191, 77, 255],
+                            _ if x.min(y) >= -3 && x.max(y) <= 3 && (x == 0 || y == 0) => {
+                                [255, 239, 177, 255]
+                            }
+                            _ => [18, 30, 58, 255],
+                        });
+                    }
+                }
+            }
+            vonk_core::render::Texture::new(60, 15, bytes).ok_or("invalid fuel texture")?
+        },
     };
     display.draw(&g);
     if check {

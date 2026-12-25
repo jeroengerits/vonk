@@ -1,0 +1,43 @@
+[package]
+name = "vonk-window"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "Desktop presentation and platform events"
+
+[lints]
+workspace = true
+
+[features]
+desktop = ["dep:sdl2", "sdl2/unsafe_textures"]
+
+[dependencies]
+vonk-input.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+sdl2 = { version = "0.38", features = ["use-pkgconfig"], optional = true }
+
+[target.'cfg(not(target_os = "macos"))'.dependencies]
+sdl2 = { version = "0.38", features = ["bundled", "static-link"], optional = true }
+
+[dev-dependencies]
+criterion.workspace = true
+
+[[test]]
+name = "lib"
+path = "src/lib.test.rs"
+
+[[test]]
+name = "frame"
+path = "src/frame.test.rs"
+
+[[test]]
+name = "desktop"
+path = "src/desktop.test.rs"
+required-features = ["desktop"]
+
+[[bench]]
+name = "vonk-window"
+harness = false
+required-features = ["desktop"]

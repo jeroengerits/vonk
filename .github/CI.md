@@ -74,6 +74,9 @@ Unknown, deleted or shared paths and empty diffs select all packages. Omit
   The SQLite dependency chain includes `foldhash` (Zlib); preserve its
   source notice and mark source alterations. `rustix`, `linux-raw-sys` and
   `r-efi` each offer MIT or Apache-2.0 among their alternatives.
+  The desktop adapter brings in `sdl2-sys` (MIT AND Zlib). Include the
+  [SDL notices](../crates/vonk-window/NOTICES.md) with desktop distributions,
+  preserve the original source notice and mark changes to SDL sources.
   Freshness compares locked and updated Cargo metadata in a temporary copy,
   including transitive dependencies. It also checks direct dependencies against
   the latest stable, non-yanked crates.io releases outside manifest requirements.

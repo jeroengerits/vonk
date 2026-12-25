@@ -1,0 +1,143 @@
+//! Software rendering into a reusable RGB24 frame.
+//!
+//! Coordinates start at the top left. X increases to the right and Y increases
+//! downward. Apply a camera offset to world rectangles and draw the HUD directly.
+//!
+//! ```
+//! use vonk_render::{Canvas, Color, Rect};
+//!
+//! let mut canvas = Canvas::new(2, 1)?;
+//! canvas.fill_translated(Rect::new(10, 0, 1, 1), -9, 0, Color::rgb(20, 40, 60));
+//! canvas.fill(Rect::new(0, 0, 1, 1), Color::rgb(255, 255, 255));
+//! assert_eq!(canvas.pixels(), &[255, 255, 255, 20, 40, 60]);
+//! # Ok::<(), vonk_render::CanvasError>(())
+//! ```
+
+#![forbid(unsafe_code)]
+
+use std::{fmt, ops::Range};
+
+/// An opaque color with eight bits per channel.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Color([u8; 3]);
+
+impl Color {
+    /// Sets the red, green and blue intensities in upload order.
+    #[must_use]
+    pub const fn rgb(red: u8, green: u8, blue: u8) -> Self {
+        Self([red, green, blue])
+    }
+}
+
+/// A rectangle including its top and left edges and excluding its bottom and right edges.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Rect {
+    x: i32,
+    y: i32,
+    width: u32,
+    height: u32,
+}
+
+impl Rect {
+    /// Places the top left at `(x, y)`. Either extent may be zero.
+    #[must_use]
+    pub const fn new(x: i32, y: i32, width: u32, height: u32) -> Self {
+        Self {
+            x,
+            y,
+            width,
+            height,
+        }
+    }
+}
+
+/// A frame could not be created.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum CanvasError {
+    /// A dimension was zero or the pixel count exceeded the frame budget.
+    InvalidSize,
+    /// The allocator could not reserve the frame.
+    Allocation,
+}
+
+impl fmt::Display for CanvasError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::InvalidSize => "canvas must contain 1 to 16,777,216 pixels",
+            Self::Allocation => "could not allocate the canvas",
+        })
+    }
+}
+
+impl std::error::Error for CanvasError {}
+
+/// A fixed-size drawing surface with tightly packed RGB pixels.
+#[derive(Debug)]
+pub struct Canvas {
+    width: usize,
+    height: usize,
+    pixels: Vec<[u8; 3]>,
+}
+
+impl Canvas {
+    /// Allocates a black frame, capped at 48 MiB of pixel storage.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CanvasError::InvalidSize`] for zero dimensions or more than
+    /// 16,777,216 pixels, and [`CanvasError::Allocation`] if reservation fails.
+    pub fn new(width: u32, height: u32) -> Result<Self, CanvasError> {
+        let count = width
+            .checked_mul(height)
+            .filter(|&n| (1..=4096 * 4096).contains(&n))
+            .ok_or(CanvasError::InvalidSize)? as usize;
+        let mut pixels = Vec::new();
+        pixels
+            .try_reserve_exact(count)
+            .map_err(|_| CanvasError::Allocation)?;
+        pixels.resize(count, [0; 3]);
+        Ok(Self {
+            width: width as usize,
+            height: height as usize,
+            pixels,
+        })
+    }
+
+    /// Replaces every pixel without reallocating the frame.
+    pub fn clear(&mut self, color: Color) {
+        self.pixels.fill(color.0);
+    }
+
+    /// Overwrites the visible part of a screen-space rectangle.
+    pub fn fill(&mut self, rect: Rect, color: Color) {
+        self.fill_translated(rect, 0, 0, color);
+    }
+
+    /// Adds `(dx, dy)` to this rectangle before clipping, leaving subsequent draws unchanged.
+    pub fn fill_translated(&mut self, rect: Rect, dx: i32, dy: i32, color: Color) {
+        let columns = clip(rect.x, dx, rect.width, self.width);
+        if columns.is_empty() {
+            return;
+        }
+        for y in clip(rect.y, dy, rect.height, self.height) {
+            let start = y * self.width;
+            self.pixels[start + columns.start..start + columns.end].fill(color.0);
+        }
+    }
+
+    /// Borrows the frame as row-major red, green and blue bytes without padding.
+    #[must_use]
+    pub fn pixels(&self) -> &[u8] {
+        self.pixels.as_flattened()
+    }
+}
+
+fn clip(origin: i32, offset: i32, extent: u32, bound: usize) -> Range<usize> {
+    let start = i64::from(origin) + i64::from(offset);
+    let clamp = |edge: i64| {
+        usize::try_from(edge.max(0))
+            .unwrap_or(usize::MAX)
+            .min(bound)
+    };
+    clamp(start)..clamp(start + i64::from(extent))
+}

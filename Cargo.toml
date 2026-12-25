@@ -1,5 +1,8 @@
 [workspace]
 members = [
+    "crates/vonk-app",
+    "crates/vonk-asset",
+    "crates/vonk-audio",
     "crates/vonk-checksum",
     "crates/vonk-collection",
     "crates/vonk-collision",
@@ -8,12 +11,20 @@ members = [
     "crates/vonk-event",
     "crates/vonk-geometry",
     "crates/vonk-id",
+    "crates/vonk-input",
     "crates/vonk-math",
+    "crates/vonk-random",
+    "crates/vonk-render",
     "crates/vonk-sandbox",
     "crates/vonk-serialization",
     "crates/vonk-spatial",
+    "crates/vonk-state",
     "crates/vonk-string",
+    "crates/vonk-text",
     "crates/vonk-time",
+    "crates/vonk-ui",
+    "crates/vonk-window",
+    "games/emberfall",
 ]
 resolver = "3"
 
@@ -24,6 +35,16 @@ edition = "2024"
 rust-version = "1.101"
 
 [workspace.dependencies]
+vonk-app = { path = "crates/vonk-app", version = "0.0.1" }
+vonk-asset = { path = "crates/vonk-asset", version = "0.0.1" }
+vonk-audio = { path = "crates/vonk-audio", version = "0.0.1" }
+vonk-input = { path = "crates/vonk-input", version = "0.0.1" }
+vonk-random = { path = "crates/vonk-random", version = "0.0.1" }
+vonk-render = { path = "crates/vonk-render", version = "0.0.1" }
+vonk-state = { path = "crates/vonk-state", version = "0.0.1" }
+vonk-text = { path = "crates/vonk-text", version = "0.0.1" }
+vonk-ui = { path = "crates/vonk-ui", version = "0.0.1" }
+vonk-window = { path = "crates/vonk-window", version = "0.0.1" }
 vonk-checksum = { path = "crates/vonk-checksum", version = "0.0.1" }
 vonk-collection = { path = "crates/vonk-collection", version = "0.0.1" }
 vonk-collision = { path = "crates/vonk-collision", version = "0.0.1" }

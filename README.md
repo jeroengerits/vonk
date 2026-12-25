@@ -6,7 +6,7 @@
 
 [vonk](https://github.com/jeroengerits/vonk) is a modular game engine written in Rust.
 Its libraries work independently of the engine. Start with the [mesh ray query](#quick-start),
-[find an operation](#find-an-operation), or choose a package below.
+[play Emberfall](#play-emberfall), [find an operation](#find-an-operation), or choose a package below.
 
 Cargo package names use hyphens (`vonk-collection`). Rust imports use underscores
 (`vonk_collection::prelude::*`).
@@ -25,8 +25,37 @@ Cargo package names use hyphens (`vonk-collection`). Rust imports use underscore
 | [vonk-config](crates/vonk-config/README.md) | Typed settings, defaults, validation and environment overrides. |
 | [vonk-checksum](crates/vonk-checksum/README.md) | Incremental CRC-32C shared by records and event streams. No runtime dependencies. |
 | [vonk-serialization](crates/vonk-serialization/README.md) | Bounded binary records, version checks and schema migrations. |
-| [vonk-core](crates/vonk-core/src/lib.rs) | Engine entry point for time, IDs, configuration, events and serialization. |
+| [vonk-app](crates/vonk-app/src/lib.rs) | Fixed updates, catch-up limits, pause and shutdown. |
+| [vonk-input](crates/vonk-input/src/lib.rs) | Button bindings, ordered presses and tick-based repeats. |
+| [vonk-window](crates/vonk-window/src/lib.rs) | Optional SDL2 desktop window, platform events, RGB presentation and audio output. |
+| [vonk-render](crates/vonk-render/src/lib.rs) | Reusable RGB24 canvas, clipped fills and translation. |
+| [vonk-random](crates/vonk-random/src/lib.rs) | Seeded random draws, state restoration and shuffling. |
+| [vonk-asset](crates/vonk-asset/src/lib.rs) | Named resources with bounded loading. |
+| [vonk-text](crates/vonk-text/src/lib.rs) | Bitmap font decoding, measurement and drawing. |
+| [vonk-audio](crates/vonk-audio/src/lib.rs) | Bounded mono mixer and synthesized sound effects. |
+| [vonk-state](crates/vonk-state/src/lib.rs) | Guarded state transitions. |
+| [vonk-ui](crates/vonk-ui/src/lib.rs) | Menu selection, navigation and hit testing. |
+| [vonk-core](crates/vonk-core/src/lib.rs) | Engine entry point for simulation, persistence, input and presentation. |
 | [vonk-sandbox](crates/vonk-sandbox/src/main.rs) | Minimal executable that depends only on `vonk-core`. |
+
+## Play Emberfall
+
+Guide falling embers into complete rows in a nine-column kiln. See the
+[game guide](games/emberfall/README.md) for controls, saves and desktop setup.
+On macOS, install SDL2 and pkg-config with `brew install sdl2 pkgconf`.
+Other desktop builds use bundled SDL2 and require CMake and a C toolchain.
+
+```sh
+cargo run --locked -p emberfall
+```
+
+For a finite simulation, drawing and replay check without SDL2:
+
+```sh
+cargo run --locked -p emberfall --no-default-features -- --headless
+```
+
+The [ten milestone plans](PLANS/) describe how the engine packages fit together.
 
 ## Quick start
 

@@ -40,6 +40,12 @@ checksum = "107d767ae7f210ff0fc54d5c3a5b82d419af40bac5d038cc0a8a85c1c9720d0c"
 
 [[package]]
 name = "bitflags"
+version = "1.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bef38d45163c2f1dde094a7dfd33ccf595c92905c8f8f4fdc18d06fb1037718a"
+
+[[package]]
+name = "bitflags"
 version = "2.13.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3ded4057c258ba199e2d26386d3af3780957ecaee6c4ef4041c6b4b8b97c0b06"
@@ -119,6 +125,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e0921b3876b3a1df8a1c9f912e7f94342458022c2e84288015893d83c4d62a79"
 
 [[package]]
+name = "cmake"
+version = "0.1.58"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c0f78a02292a74a88ac736019ab962ece0bc380e3f977bf72e376c5d78ff0678"
+dependencies = [
+ "cc",
+]
+
+[[package]]
 name = "criterion"
 version = "0.8.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -162,6 +177,15 @@ name = "either"
 version = "1.19.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0e9c71c2167ca323c882b99918929403426e2373ea17242ff5653e0d5e1058be"
+
+[[package]]
+name = "emberfall"
+version = "0.0.1"
+dependencies = [
+ "criterion",
+ "tempfile",
+ "vonk-core",
+]
 
 [[package]]
 name = "errno"
@@ -257,6 +281,12 @@ name = "itoa"
 version = "1.0.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
+
+[[package]]
+name = "lazy_static"
+version = "1.5.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "20870f649af7073d53e38067b2a84312175d56ea15217e1b15bc83506ec50afb"
 
 [[package]]
 name = "libc"
@@ -393,7 +423,7 @@ version = "0.44.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "18c59678a9392184cbb205d0b162dd5a96950101ed44679c7afbe676dd6e2cb9"
 dependencies = [
- "bitflags",
+ "bitflags 2.13.2",
  "fallible-iterator",
  "fallible-streaming-iterator",
  "hashlink",
@@ -407,7 +437,7 @@ version = "1.1.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "78fc28619c8989d5a51b5e9d2aa50debdfbb0ede0659b117f31a1bf800072f51"
 dependencies = [
- "bitflags",
+ "bitflags 2.13.2",
  "errno",
  "libc",
  "linux-raw-sys",
@@ -421,6 +451,31 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "93fc1dc3aaa9bfed95e02e6eadabb4baf7e3078b0bd1b4d7b6b0b68378900502"
 dependencies = [
  "winapi-util",
+]
+
+[[package]]
+name = "sdl2"
+version = "0.38.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4db1d240858317779637c181e89447d56cb10b32d3cc058458a3832b6595f958"
+dependencies = [
+ "bitflags 1.3.2",
+ "lazy_static",
+ "libc",
+ "sdl2-sys",
+]
+
+[[package]]
+name = "sdl2-sys"
+version = "0.38.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7bde51d5e086579801b2a2b08c1983ec7c5db9f16ffdba3c609b084b5ef1477c"
+dependencies = [
+ "cfg-if",
+ "cmake",
+ "libc",
+ "pkg-config",
+ "version-compare",
 ]
 
 [[package]]
@@ -572,6 +627,34 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "accd4ea62f7bb7a82fe23066fb0957d48ef677f6eeb8215f372f52e48bb32426"
 
 [[package]]
+name = "version-compare"
+version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "579a42fc0b8e0c63b76519a339be31bed574929511fa53c1a3acae26eb258f29"
+
+[[package]]
+name = "vonk-app"
+version = "0.0.1"
+dependencies = [
+ "criterion",
+ "vonk-time",
+]
+
+[[package]]
+name = "vonk-asset"
+version = "0.0.1"
+dependencies = [
+ "criterion",
+]
+
+[[package]]
+name = "vonk-audio"
+version = "0.0.1"
+dependencies = [
+ "criterion",
+]
+
+[[package]]
 name = "vonk-checksum"
 version = "0.0.1"
 dependencies = [
@@ -606,17 +689,27 @@ dependencies = [
 name = "vonk-core"
 version = "0.0.1"
 dependencies = [
+ "vonk-app",
+ "vonk-asset",
+ "vonk-audio",
  "vonk-collection",
  "vonk-collision",
  "vonk-config",
  "vonk-event",
  "vonk-geometry",
  "vonk-id",
+ "vonk-input",
  "vonk-math",
+ "vonk-random",
+ "vonk-render",
  "vonk-serialization",
  "vonk-spatial",
+ "vonk-state",
  "vonk-string",
+ "vonk-text",
  "vonk-time",
+ "vonk-ui",
+ "vonk-window",
 ]
 
 [[package]]
@@ -645,7 +738,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "vonk-input"
+version = "0.0.1"
+dependencies = [
+ "criterion",
+]
+
+[[package]]
 name = "vonk-math"
+version = "0.0.1"
+dependencies = [
+ "criterion",
+]
+
+[[package]]
+name = "vonk-random"
+version = "0.0.1"
+dependencies = [
+ "criterion",
+]
+
+[[package]]
+name = "vonk-render"
 version = "0.0.1"
 dependencies = [
  "criterion",
@@ -676,6 +790,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "vonk-state"
+version = "0.0.1"
+dependencies = [
+ "criterion",
+]
+
+[[package]]
 name = "vonk-string"
 version = "0.0.1"
 dependencies = [
@@ -683,10 +804,34 @@ dependencies = [
 ]
 
 [[package]]
+name = "vonk-text"
+version = "0.0.1"
+dependencies = [
+ "criterion",
+ "vonk-render",
+]
+
+[[package]]
 name = "vonk-time"
 version = "0.0.1"
 dependencies = [
  "criterion",
+]
+
+[[package]]
+name = "vonk-ui"
+version = "0.0.1"
+dependencies = [
+ "criterion",
+]
+
+[[package]]
+name = "vonk-window"
+version = "0.0.1"
+dependencies = [
+ "criterion",
+ "sdl2",
+ "vonk-input",
 ]
 
 [[package]]

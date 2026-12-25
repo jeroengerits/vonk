@@ -1,0 +1,21 @@
+[package]
+name = "vonk-asset"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "Bounded named game resources"
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+criterion.workspace = true
+
+[[test]]
+name = "lib"
+path = "src/lib.test.rs"
+
+[[bench]]
+name = "vonk-asset"
+harness = false

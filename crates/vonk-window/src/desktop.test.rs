@@ -1,0 +1,147 @@
+use std::process::Command;
+
+use sdl2::event::{Event as Native, WindowEvent};
+use sdl2::keyboard::{Keycode, Mod, Scancode};
+use sdl2::mouse::MouseButton;
+use vonk_input::{Button, Key};
+use vonk_window::{Error, Event, Window};
+
+#[test]
+fn dimensions_are_checked_before_video_startup() {
+    assert!(matches!(Window::new("test", 0, 4), Err(Error::Dimensions)));
+}
+
+#[test]
+fn dummy_desktop() -> Result<(), Box<dyn std::error::Error>> {
+    // Each child gets its own SDL globals and drivers without mutating the test runner's environment.
+    if std::env::var_os("VONK_WINDOW_SMOKE").is_none() {
+        for driver in ["dummy", "unavailable"] {
+            let status = Command::new(std::env::current_exe()?)
+                .args(["--exact", "dummy_desktop", "--nocapture"])
+                .env("VONK_WINDOW_SMOKE", "1")
+                .env("SDL_VIDEODRIVER", "dummy")
+                .env("SDL_AUDIODRIVER", driver)
+                .status()?;
+            assert!(status.success(), "audio driver: {driver}");
+        }
+        return Ok(());
+    }
+
+    assert_eq!(std::env::var("SDL_VIDEODRIVER")?, "dummy");
+    assert!(matches!(
+        Window::new("invalid\0title", 8, 6),
+        Err(Error::Video(_))
+    ));
+    let mut window = Window::new("smoke", 8, 6)?;
+    assert!(Window::new("second pump", 8, 6).is_err());
+    let rgb = [127; 8 * 6 * 3];
+    assert!(matches!(
+        window.present(&rgb[1..]),
+        Err(Error::FrameLength { .. })
+    ));
+    window.present(&rgb)?;
+    window.present(&rgb)?;
+    window.queue_audio(&[0.0; 48_000]);
+    let queued = window.queued_samples();
+    assert!(queued <= 4_800);
+    if std::env::var("SDL_AUDIODRIVER")? == "dummy" {
+        assert!(queued > 0);
+    } else {
+        assert_eq!(queued, 0);
+    }
+    window.clear_audio();
+    assert_eq!(window.queued_samples(), 0);
+
+    let _ = window.poll();
+    let sdl = sdl2::init()?;
+    let events = sdl.event()?;
+    let win = |win_event| Native::Window {
+        timestamp: 0,
+        window_id: 1,
+        win_event,
+    };
+    let key = |code, repeat| Native::KeyDown {
+        timestamp: 0,
+        window_id: 1,
+        scancode: Some(code),
+        keycode: Keycode::from_scancode(code),
+        keymod: Mod::NOMOD,
+        repeat,
+    };
+    for event in [
+        key(Scancode::Left, false),
+        key(Scancode::Left, true),
+        win(WindowEvent::FocusLost),
+        key(Scancode::Left, false),
+        win(WindowEvent::FocusGained),
+        Native::KeyUp {
+            timestamp: 0,
+            window_id: 1,
+            scancode: Some(Scancode::Left),
+            keycode: Some(Keycode::LEFT),
+            keymod: Mod::NOMOD,
+            repeat: false,
+        },
+        Native::MouseButtonDown {
+            timestamp: 0,
+            window_id: 1,
+            which: 0,
+            mouse_btn: MouseButton::Left,
+            clicks: 1,
+            x: 2,
+            y: 3,
+        },
+        Native::MouseButtonUp {
+            timestamp: 0,
+            window_id: 1,
+            which: 0,
+            mouse_btn: MouseButton::Left,
+            clicks: 1,
+            x: -1,
+            y: 3,
+        },
+        Native::ControllerButtonDown {
+            timestamp: 0,
+            which: 7,
+            button: sdl2::controller::Button::A,
+        },
+        Native::ControllerButtonUp {
+            timestamp: 0,
+            which: 7,
+            button: sdl2::controller::Button::A,
+        },
+        win(WindowEvent::SizeChanged(8, 6)),
+        win(WindowEvent::Minimized),
+    ] {
+        events.push_event(event)?;
+    }
+    assert_eq!(
+        window.poll(),
+        [
+            Event::Button(Button::Key(Key::Left), true),
+            Event::Focus(false),
+            Event::Focus(true),
+            Event::Button(Button::Key(Key::Left), false),
+            Event::Pointer(2, 3),
+            Event::Button(Button::Mouse(1), true),
+            Event::Pointer(-1, -1),
+            Event::Button(Button::Mouse(1), false),
+            Event::Button(Button::Controller(7, 0), true),
+            Event::Button(Button::Controller(7, 0), false),
+            Event::Resized(8, 6),
+            Event::Resized(0, 0),
+        ]
+    );
+    window.present(&rgb)?;
+    events.push_event(win(WindowEvent::Restored))?;
+    assert_eq!(window.poll(), [Event::Resized(8, 6)]);
+    window.present(&rgb)?;
+    events.push_event(key(Scancode::F11, false))?;
+    events.push_event(key(Scancode::F11, true))?;
+    assert!(!window.poll().iter().any(|e| matches!(e, Event::Button(..))));
+    events.push_event(win(WindowEvent::Close))?;
+    assert!(window.poll().contains(&Event::Quit));
+    drop(window);
+    Window::new("reopened", 8, 6)?.present(&rgb)?;
+    Ok(())
+}

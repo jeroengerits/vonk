@@ -9,7 +9,20 @@ rust-version.workspace = true
 [lints]
 workspace = true
 
+[features]
+desktop = ["vonk-window/desktop"]
+
 [dependencies]
+vonk-app.workspace = true
+vonk-asset.workspace = true
+vonk-audio.workspace = true
+vonk-input.workspace = true
+vonk-random.workspace = true
+vonk-render.workspace = true
+vonk-state.workspace = true
+vonk-text.workspace = true
+vonk-ui.workspace = true
+vonk-window.workspace = true
 vonk-config.workspace = true
 vonk-event.workspace = true
 vonk-id.workspace = true

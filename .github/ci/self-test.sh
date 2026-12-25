@@ -7,13 +7,17 @@ scope() {
     printf '%s\0' "$@" | bash .github/ci/scope.sh --stdin
 }
 all=$(bash .github/ci/scope.sh)
-[[ $(scope crates/vonk-checksum/src/lib.rs) == '["vonk-checksum","vonk-core","vonk-event","vonk-sandbox","vonk-serialization"]' ]]
-[[ $(scope crates/vonk-math/src/vectors.rs) == '["vonk-collision","vonk-core","vonk-geometry","vonk-math","vonk-sandbox","vonk-spatial"]' ]]
-[[ $(scope crates/vonk-spatial/src/bvh.rs) == '["vonk-collision","vonk-core","vonk-sandbox","vonk-spatial"]' ]]
-[[ $(scope crates/vonk-core/src/lib.rs) == '["vonk-core","vonk-sandbox"]' ]]
-[[ $(scope crates/vonk-string/src/words.rs crates/vonk-collection/src/lib.rs) == '["vonk-collection","vonk-core","vonk-sandbox","vonk-string"]' ]]
-for crate in config event id serialization time; do
-    expected=$(jq -cn --arg crate "vonk-$crate" '[$crate, "vonk-core", "vonk-sandbox"] | sort')
+[[ $(scope games/emberfall/src/main.rs) == '["emberfall"]' ]]
+[[ $(scope crates/vonk-checksum/src/lib.rs) == '["emberfall","vonk-checksum","vonk-core","vonk-event","vonk-sandbox","vonk-serialization"]' ]]
+[[ $(scope crates/vonk-math/src/vectors.rs) == '["emberfall","vonk-collision","vonk-core","vonk-geometry","vonk-math","vonk-sandbox","vonk-spatial"]' ]]
+[[ $(scope crates/vonk-spatial/src/bvh.rs) == '["emberfall","vonk-core","vonk-sandbox","vonk-spatial"]' ]]
+[[ $(scope crates/vonk-core/src/lib.rs) == '["emberfall","vonk-core","vonk-sandbox"]' ]]
+[[ $(scope crates/vonk-string/src/words.rs crates/vonk-collection/src/lib.rs) == '["emberfall","vonk-collection","vonk-core","vonk-sandbox","vonk-string"]' ]]
+[[ $(scope crates/vonk-time/src/fixed.rs) == '["emberfall","vonk-app","vonk-core","vonk-sandbox","vonk-time"]' ]]
+[[ $(scope crates/vonk-render/src/lib.rs) == '["emberfall","vonk-core","vonk-render","vonk-sandbox","vonk-text"]' ]]
+[[ $(scope crates/vonk-input/src/lib.rs) == '["emberfall","vonk-core","vonk-input","vonk-sandbox","vonk-window"]' ]]
+for crate in config event id serialization app asset audio random state text ui window; do
+    expected=$(jq -cn --arg crate "vonk-$crate" '[$crate, "emberfall", "vonk-core", "vonk-sandbox"] | sort')
     [[ $(scope "crates/vonk-$crate/src/lib.rs") == "$expected" ]]
 done
 [[ $(scope crates/removed/src/lib.rs) == "$all" ]]

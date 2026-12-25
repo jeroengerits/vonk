@@ -11,7 +11,7 @@ expected_targets() {
         name=${test_file##*/}
         echo "$PWD/crates/vonk-event/Cargo.toml ${name%.rs} $test_file"
     done
-    for source in "$PWD"/crates/*/src/*.rs; do
+    for source in "$PWD"/crates/*/src/*.rs "$PWD"/games/*/src/*.rs; do
         case "$source" in
             */vonk-sandbox/src/main.rs|*.test.rs) continue ;;
         esac
@@ -28,7 +28,7 @@ expected_targets() {
 
 expected=$(expected_targets | sort)
 
-for test_file in "$PWD"/crates/*/src/*.test.rs; do
+for test_file in "$PWD"/crates/*/src/*.test.rs "$PWD"/games/*/src/*.test.rs; do
     if [[ ! -f "${test_file%.test.rs}.rs" ]]; then
         echo "Test without source module: $test_file" >&2
         exit 1

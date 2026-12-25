@@ -14,8 +14,8 @@ if [[ -n ${1:-} ]]; then
     fi
     while IFS= read -r -d '' path; do
         case "$path" in
-            crates/*/*)
-                name=${path#crates/}
+            crates/*/*|games/*/*)
+                name=${path#*/}
                 name=${name%%/*}
                 if grep -Fxq -- "$name" <<<"$packages"; then
                     changed+=("$name")

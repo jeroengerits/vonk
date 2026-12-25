@@ -1,0 +1,38 @@
+[package]
+name = "vonk-time"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "Deterministic simulation clocks, fixed steps and timers"
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+criterion.workspace = true
+
+[[test]]
+name = "lib"
+path = "src/lib.test.rs"
+
+[[test]]
+name = "clock"
+path = "src/clock.test.rs"
+
+[[test]]
+name = "timer"
+path = "src/timer.test.rs"
+
+[[test]]
+name = "fixed"
+path = "src/fixed.test.rs"
+
+[[example]]
+name = "deadline"
+test = true
+harness = false
+
+[[bench]]
+name = "vonk-time"
+harness = false

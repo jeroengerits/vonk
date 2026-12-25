@@ -1,13 +1,19 @@
 [workspace]
 members = [
+    "crates/vonk-checksum",
     "crates/vonk-collection",
     "crates/vonk-collision",
+    "crates/vonk-config",
     "crates/vonk-core",
+    "crates/vonk-event",
     "crates/vonk-geometry",
+    "crates/vonk-id",
     "crates/vonk-math",
     "crates/vonk-sandbox",
+    "crates/vonk-serialization",
     "crates/vonk-spatial",
     "crates/vonk-string",
+    "crates/vonk-time",
 ]
 resolver = "3"
 
@@ -18,6 +24,15 @@ edition = "2024"
 rust-version = "1.101"
 
 [workspace.dependencies]
+vonk-checksum = { path = "crates/vonk-checksum", version = "0.0.1" }
+vonk-collection = { path = "crates/vonk-collection", version = "0.0.1" }
+vonk-collision = { path = "crates/vonk-collision", version = "0.0.1" }
+vonk-config = { path = "crates/vonk-config", version = "0.0.1" }
+vonk-event = { path = "crates/vonk-event", version = "0.0.1" }
+vonk-id = { path = "crates/vonk-id", version = "0.0.1" }
+vonk-serialization = { path = "crates/vonk-serialization", version = "0.0.1" }
+vonk-string = { path = "crates/vonk-string", version = "0.0.1" }
+vonk-time = { path = "crates/vonk-time", version = "0.0.1" }
 vonk-core = { path = "crates/vonk-core", version = "0.0.1" }
 vonk-math = { path = "crates/vonk-math", version = "0.0.1" }
 vonk-geometry = { path = "crates/vonk-geometry", version = "0.0.1" }

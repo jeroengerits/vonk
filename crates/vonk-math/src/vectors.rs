@@ -662,13 +662,19 @@ mod vector3 {
         /// assert_eq!(area.try_normalize(), Some(Vector3::Z));
         /// ```
         pub fn cross(self, other: Self) -> Self {
-            let [ax, ay, az] = self.to_array().map(f64::from);
-            let [bx, by, bz] = other.to_array().map(f64::from);
-            Self::new(
-                (ay * bz - az * by) as f32,
-                (az * bx - ax * bz) as f32,
-                (ax * by - ay * bx) as f32,
-            )
+            let a = self.to_array().map(f64::from);
+            let b = other.to_array().map(f64::from);
+            Self::from_array(Self::cross_f64(a, b).map(|v| v as f32))
+        }
+
+        /// Returns the right-handed cross product without narrowing either operand or result.
+        ///
+        /// Use this for intermediate geometry calculations that already use `f64`.
+        /// [`Self::cross`] rounds its final components to `f32`.
+        #[must_use]
+        #[inline]
+        pub fn cross_f64([x, y, z]: [f64; 3], [u, v, w]: [f64; 3]) -> [f64; 3] {
+            [y * w - z * v, z * u - x * w, x * v - y * u]
         }
 
         /// Appends a w-component to form a four-dimensional vector.

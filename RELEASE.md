@@ -41,6 +41,15 @@ Later pushes compare against the previous `dev` revision.
 2. Commit this release plan separately. Push both commits to `dev`.
 3. Confirm both workflows pass for the final commit and the tree is clean.
 
+## Simulation libraries
+
+Include `vonk-time`, `vonk-id`, `vonk-config` and `vonk-checksum` first.
+Both `vonk-serialization` and `vonk-event` depend on `vonk-checksum`.
+Include both before the engine facade. Update the workspace manifest, lockfile, CI selection tests and
+documentation together. Verify the [compatibility fixtures](docs/foundations.md)
+before changing a persisted format. Retain the old fixture when adding a
+migration. Keep `vonk-sandbox` dependent only on `vonk-core`.
+
 ## Checks for each push
 
 Stage explicit paths. Review `git diff --cached` and `git diff --cached --check`.

@@ -1,0 +1,36 @@
+[package]
+name = "vonk-serialization"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "Bounded binary records and deterministic schema migrations"
+
+[lints]
+workspace = true
+
+[dependencies]
+vonk-checksum.workspace = true
+
+[dev-dependencies]
+criterion.workspace = true
+
+[[bench]]
+name = "vonk-serialization"
+harness = false
+
+[[test]]
+name = "lib"
+path = "src/lib.test.rs"
+
+[[test]]
+name = "codec"
+path = "src/codec.test.rs"
+
+[[test]]
+name = "frame"
+path = "src/frame.test.rs"
+
+[[test]]
+name = "migration"
+path = "src/migration.test.rs"

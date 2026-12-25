@@ -73,7 +73,22 @@ fn boundary<const N: usize>(p: Wide<N>, [a, b, c]: [Wide<N>; 3]) -> Wide<N> {
 }
 
 macro_rules! faces {
-    ($tri:ident,$quad:ident,$p:ident,$pose:ident,$n:literal,$description:literal) => {
+    (proximity $p:ident, $($face:ident),+) => {
+        $(
+            impl $face {
+                /// Nearest point on the face, including its boundary.
+                pub fn closest_point(self, p: $p) -> $p {
+                    $p::from_array(self.closest(p).narrow())
+                }
+                /// Shortest distance to the finite face.
+                pub fn distance(self, p: $p) -> f32 {
+                    (p.wide() - self.closest(p)).length() as f32
+                }
+            }
+        )+
+    };
+    ($tri:ident,$quad:ident,$p:ident,$ray:ident,$pose:ident,$n:literal,$description:literal) => {
+        faces!(proximity $p, $tri, $quad);
         impl $tri {
             /// Sums the three vertices before narrowing so centroid weights can be applied later.
             pub(crate) fn vertex_sum(self) -> Wide<$n> {
@@ -127,14 +142,6 @@ macro_rules! faces {
             pub fn area(self) -> f32 {
                 (self.double_area() * 0.5) as f32
             }
-            /// Nearest point on the face, including its boundary.
-            pub fn closest_point(self, p: $p) -> $p {
-                $p::from_array(self.closest(p).narrow())
-            }
-            /// Shortest distance to the finite face.
-            pub fn distance(self, p: $p) -> f32 {
-                (p.wide() - self.closest(p)).length() as f32
-            }
             /// Applies a rigid motion, rejecting overflow and collapsed faces.
             pub fn transformed(self, pose: $pose) -> Option<Self> {
                 let [a, b, c] = self.0.map(|p| pose * p);
@@ -158,13 +165,9 @@ macro_rules! faces {
             fn closest(self, p: $p) -> Wide<$n> {
                 nearer(p.wide(), self.0[0].closest(p), self.0[1].closest(p))
             }
-            /// Nearest point on either face.
-            pub fn closest_point(self, p: $p) -> $p {
-                $p::from_array(self.closest(p).narrow())
-            }
-            /// Shortest distance to either face.
-            pub fn distance(self, p: $p) -> f32 {
-                (p.wide() - self.closest(p)).length() as f32
+            /// Returns the nearest forward ray hit across both component triangles.
+            pub fn ray_intersection(self, ray: $ray) -> Option<f32> {
+                self.0.iter().filter_map(|t| t.ray_intersection(ray)).min_by(f32::total_cmp)
             }
             /// Applies a rigid motion, rejecting overflow and collapsed faces.
             pub fn transformed(self, pose: $pose) -> Option<Self> {
@@ -179,6 +182,7 @@ faces!(
     Triangle2,
     Quad2,
     Point2,
+    Ray2,
     Isometry2,
     2,
     "A simple quadrilateral split along an interior diagonal."
@@ -187,6 +191,7 @@ faces!(
     Triangle3,
     Quad3,
     Point3,
+    Ray3,
     Isometry3,
     3,
     "Two triangular faces sharing the first-to-third diagonal, possibly nonplanar."
@@ -248,13 +253,6 @@ impl Quad2 {
     /// Includes the perimeter and internal diagonal.
     pub fn contains(self, p: Point2) -> bool {
         self.0.iter().any(|t| t.contains(p))
-    }
-    /// First forward hit distance across both filled triangles.
-    pub fn ray_intersection(self, ray: Ray2) -> Option<f32> {
-        self.0
-            .iter()
-            .filter_map(|t| t.ray_intersection(ray))
-            .min_by(f32::total_cmp)
     }
 }
 impl Triangle3 {
@@ -356,12 +354,5 @@ impl Quad3 {
             return None;
         }
         Some(Self([left, right]))
-    }
-    /// Nearest transverse ray hit across both faces.
-    pub fn ray_intersection(self, ray: Ray3) -> Option<f32> {
-        self.0
-            .iter()
-            .filter_map(|t| t.ray_intersection(ray))
-            .min_by(f32::total_cmp)
     }
 }

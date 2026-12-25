@@ -22,6 +22,26 @@ env:
   RUST_BACKTRACE: short
 
 jobs:
+  event-memory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --no-self-update
+      - run: cargo +stable test --locked -p vonk-event --no-default-features
+
+  event-sqlite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --no-self-update
+      - run: cargo +stable test --locked -p vonk-event --features sqlite
+
   plan:
     runs-on: ubuntu-latest
     timeout-minutes: 5

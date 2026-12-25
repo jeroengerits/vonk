@@ -109,15 +109,6 @@ pub(crate) fn cast_entry<const D: usize>(
     entry(displacement).filter(|time| (0.0..=1.).contains(time))
 }
 
-/// Rejects out-of-sweep times before single-precision rounding can move them onto an endpoint.
-pub(crate) fn fraction(t: f64) -> Option<vonk_math::UnitInterval> {
-    // A hit just beyond the end of the sweep can round to 1.0 in f32.
-    if !(0.0..=1.0).contains(&t) {
-        return None;
-    }
-    vonk_math::UnitInterval::try_new(t as f32)
-}
-
 /// Extremal points of a bounded convex shape.
 ///
 /// Use [`vonk_math::UnitVector2`] or [`vonk_math::UnitVector3`] to validate the search
@@ -425,6 +416,15 @@ macro_rules! adapt {
             /// Uses the concrete shape's boundary inclusion rule.
             fn contains_target(&self, p: &$p) -> bool {
                 Self::contains($crate::traits::adapt!($mode self), *p)
+            }
+        }
+    };
+    (@ $mode:ident $shape:ty, sweep($v:ty)) => {
+        impl $crate::ShapeCast<Self> for $shape {
+            type Vector = $v;
+            fn shape_cast(&self, rhs: &Self, displacement: $v) -> Option<vonk_math::UnitInterval> {
+                let time = self.shape_cast_f64(rhs, displacement.to_array().map(f64::from))?;
+                vonk_math::UnitInterval::try_new(time as f32)
             }
         }
     };

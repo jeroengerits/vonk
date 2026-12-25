@@ -32,7 +32,7 @@ pub(super) fn benchmarks(c: &mut Criterion) {
     c.bench_function("RayHit/try_point", |it| {
         it.iter(|| bb(&ray_hit).try_point())
     });
-    c.bench_function("Ray2/at", |it| {
+    c.bench_function("Ray2/at/CollisionRay", |it| {
         it.iter(|| CollisionRay::at(bb(ray), bb(3.)))
     });
     let mut group = c.benchmark_group("Query");

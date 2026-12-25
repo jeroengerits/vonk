@@ -9,6 +9,8 @@ cargo metadata --locked --format-version 1 --all-features | jq -e '
         select(.license as $license | [
             "Apache-2.0", "MIT", "MIT OR Apache-2.0", "Apache-2.0 OR MIT",
             "MIT/Apache-2.0", "Unlicense OR MIT", "Unlicense/MIT",
+            "Zlib", "Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT",
+            "MIT OR Apache-2.0 OR LGPL-2.1-or-later",
             "BSD-2-Clause OR Apache-2.0 OR MIT", "(MIT OR Apache-2.0) AND Unicode-3.0"
         ] | index($license) == null) | {name,version,license}] |
     if length > 0 then error("Review dependency licenses: \(.)")

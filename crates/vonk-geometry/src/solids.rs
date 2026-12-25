@@ -403,13 +403,7 @@ fn ellipsoid_closest<const N: usize>(p: Wide<N>, c: Wide<N>, r: Wide<N>) -> Wide
 
 macro_rules! radial_shapes {
     ($ball:ident,$ell:ident,$capsule:ident,$p:ident,$v:ident,$ray:ident,$seg:ident,$pose:ident,$n:literal) => {
-        impl crate::ShapeCast<Self> for $ball {
-            type Vector = $v;
-            /// Returns the first ball contact within the closed translation interval.
-            fn shape_cast(&self, b: &Self, d: $v) -> Option<vonk_math::UnitInterval> {
-                crate::traits::fraction(self.shape_cast_f64(b, d.to_array().map(f64::from))?)
-            }
-        }
+        adapt!(copy $ball, sweep($v));
         impl $ball {
             /// Returns first contact in `[0, 1]` for a full displacement, or `None` for misses or invalid motion.
             #[must_use]

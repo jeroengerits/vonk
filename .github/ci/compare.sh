@@ -3,7 +3,13 @@ set -euo pipefail
 
 root=${1:?expected a directory with base and head measurements}
 failed=0
-for package in collection collision geometry math spatial string; do
+packages=(collection collision geometry math spatial string)
+for package in checksum config id serialization time; do
+    if [[ -d "$root/base/$package" || -d "$root/head/$package" ]]; then
+        packages+=("$package")
+    fi
+done
+for package in "${packages[@]}"; do
     files=$(find "$root/base/$package" -path '*/new/estimates.json' -type f)
     if [[ -z $files ]]; then
         echo "Missing baseline for $package" >&2

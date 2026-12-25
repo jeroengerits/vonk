@@ -550,6 +550,19 @@ mod vector3 {
         assert_eq!(A.cross(A), Vector3::ZERO);
     }
 
+    #[test]
+    fn cross_f64_preserves_wide_coordinates_and_cancellation() {
+        let a = [1., 1., 1.];
+        let b = [1., 1. + f64::EPSILON, 1.];
+        let e = f64::EPSILON;
+        assert_eq!(Vector3::cross_f64(a, b), [-e, 0., e]);
+        assert_eq!(Vector3::cross_f64(b, a), [e, 0., -e]);
+        assert_eq!(
+            Vector3::cross_f64([1e80, 0., 0.], [0., 1., 0.]),
+            [0., 0., 1e80]
+        );
+    }
+
     // Evaluating the products in f32 would turn exact cancellation into infinity minus infinity.
     /// Uses large parallel inputs whose intermediate products exceed single precision.
     #[test]

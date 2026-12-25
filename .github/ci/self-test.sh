@@ -7,10 +7,15 @@ scope() {
     printf '%s\0' "$@" | bash .github/ci/scope.sh --stdin
 }
 all=$(bash .github/ci/scope.sh)
-[[ $(scope crates/vonk-math/src/vectors.rs) == '["vonk-collision","vonk-geometry","vonk-math","vonk-spatial"]' ]]
-[[ $(scope crates/vonk-spatial/src/bvh.rs) == '["vonk-collision","vonk-spatial"]' ]]
+[[ $(scope crates/vonk-checksum/src/lib.rs) == '["vonk-checksum","vonk-core","vonk-event","vonk-sandbox","vonk-serialization"]' ]]
+[[ $(scope crates/vonk-math/src/vectors.rs) == '["vonk-collision","vonk-core","vonk-geometry","vonk-math","vonk-sandbox","vonk-spatial"]' ]]
+[[ $(scope crates/vonk-spatial/src/bvh.rs) == '["vonk-collision","vonk-core","vonk-sandbox","vonk-spatial"]' ]]
 [[ $(scope crates/vonk-core/src/lib.rs) == '["vonk-core","vonk-sandbox"]' ]]
-[[ $(scope crates/vonk-string/src/words.rs crates/vonk-collection/src/lib.rs) == '["vonk-collection","vonk-string"]' ]]
+[[ $(scope crates/vonk-string/src/words.rs crates/vonk-collection/src/lib.rs) == '["vonk-collection","vonk-core","vonk-sandbox","vonk-string"]' ]]
+for crate in config event id serialization time; do
+    expected=$(jq -cn --arg crate "vonk-$crate" '[$crate, "vonk-core", "vonk-sandbox"] | sort')
+    [[ $(scope "crates/vonk-$crate/src/lib.rs") == "$expected" ]]
+done
 [[ $(scope crates/removed/src/lib.rs) == "$all" ]]
 [[ $(scope crates/vonk-string/src/lib.rs Cargo.lock) == "$all" ]]
 echo "Package selection: direct, transitive, dev, binary, removed and global changes passed."
@@ -21,16 +26,16 @@ estimate() {
     jq -n --argjson n "$1" '{median:{point_estimate:$n,
         confidence_interval:{lower_bound:($n-1),upper_bound:($n+1)}}}'
 }
-for package in collection collision geometry math spatial string; do
+for package in checksum collection collision config geometry id math serialization spatial string time; do
     mkdir -p "$dir"/{base,head}/"$package"/case/new
     estimate 100 > "$dir/base/$package/case/new/estimates.json"
     estimate 110 > "$dir/head/$package/case/new/estimates.json"
 done
 bash .github/ci/compare.sh "$dir" >/dev/null
-sample="$dir/head/math/case/new/estimates.json"
+sample="$dir/head/checksum/case/new/estimates.json"
 estimate 130 > "$sample"
 if bash .github/ci/compare.sh "$dir" > "$dir/log"; then exit 1; fi
-grep -q 'REGRESSION: math/case' "$dir/log"
+grep -q 'REGRESSION: checksum/case' "$dir/log"
 rm "$sample"
 if bash .github/ci/compare.sh "$dir" >/dev/null 2>&1; then exit 1; fi
 echo "Synthetic Criterion reports: tolerance, regression and missing data passed."

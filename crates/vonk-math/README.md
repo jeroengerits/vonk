@@ -61,7 +61,10 @@ acts first. Translation moves points only. Specialized vectors, matrices
 and raw quaternions default to zero. Rotations, rigid maps, scales,
 similarities, transforms and affine maps default to identity.
 
-`Scalar` is `f32`. Wide products and sums reduce intermediate overflow, but
+`Scalar` is `f32`. `Vector3::cross_f64` accepts two `[f64; 3]` arrays and
+keeps the result in that precision for geometry and collision queries.
+`Vector3::cross` uses the same calculation and rounds the result to `f32`.
+Wide products and sums reduce intermediate overflow, but
 do not give exact arithmetic. Cancellation can still lose small terms.
 Final conversion can round to a subnormal, zero or infinity. Unrestricted
 arithmetic follows IEEE floating point. Checked constructors reject invalid

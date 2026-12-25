@@ -316,13 +316,7 @@ macro_rules! boxes {
                 })
             }
         }
-        impl crate::ShapeCast<Self> for $aabb {
-            type Vector = $v;
-            /// Returns the first closed contact fraction of the full box translation.
-            fn shape_cast(&self, b: &Self, d: $v) -> Option<vonk_math::UnitInterval> {
-                crate::traits::fraction(self.shape_cast_f64(b, d.to_array().map(f64::from))?)
-            }
-        }
+        adapt!(copy $aabb, sweep($v));
         impl $aabb {
             /// Returns first contact in `[0, 1]` for a full displacement, or `None` for misses or invalid motion.
             #[must_use]

@@ -128,6 +128,13 @@ pub(super) fn benchmarks(c: &mut Criterion) {
         Vector3::new(black_box(x.x), black_box(x.y), black_box(x.z))
     );
     bench!(group, "cross", black_box(x).cross(black_box(y)));
+    let a64 = x.to_array().map(f64::from);
+    let b64 = y.to_array().map(f64::from);
+    bench!(
+        group,
+        "cross_f64",
+        Vector3::cross_f64(black_box(a64), black_box(b64))
+    );
     bench!(group, "extend", black_box(x).extend(black_box(1.0)));
     bench!(group, "truncate", black_box(x).truncate());
     batches::vector3(&mut group);

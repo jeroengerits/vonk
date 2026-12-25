@@ -42,7 +42,9 @@ bash .github/ci/api.sh origin/dev
 ```
 
 `rust.sh` builds the selection, runs tests, doctests and executable examples,
-and compiles benchmark targets. To restrict it to committed changes, compare
+and compiles benchmark targets. It passes `memory` to the event `save_load`
+example and exercises `sqlite` as well in all-features mode.
+To restrict it to committed changes, compare
 against the merge base:
 
 ```sh
@@ -69,6 +71,9 @@ Unknown, deleted or shared paths and empty diffs select all packages. Omit
   The license gate reviews exact expressions for every external package in
   Cargo metadata, including development dependencies. Missing or unfamiliar
   expressions need review. The workspace itself has no declared license.
+  The SQLite dependency chain includes `foldhash` (Zlib); preserve its
+  source notice and mark source alterations. `rustix`, `linux-raw-sys` and
+  `r-efi` each offer MIT or Apache-2.0 among their alternatives.
   Freshness compares locked and updated Cargo metadata in a temporary copy,
   including transitive dependencies. It also checks direct dependencies against
   the latest stable, non-yanked crates.io releases outside manifest requirements.
@@ -86,8 +91,10 @@ Unknown, deleted or shared paths and empty diffs select all packages. Omit
   revision contains only CI files. New libraries are reported. Removing a library fails.
 - **Benchmarks:** `bash .github/ci/benchmark.sh <revision>` takes real
   measurements. Run only on an idle machine when you intend to benchmark.
-  One case per benchmark suite compares the baseline and working tree on the
-  same machine. A regression fails when the new median's lower confidence
+  One case per Criterion suite compares the baseline and working tree on the
+  same machine. Packages absent from the baseline revision are reported
+  separately. Run the [event harness](../crates/vonk-event/BENCHMARKS.md)
+  independently. A regression fails when the new median's lower confidence
   bound exceeds the baseline upper bound by more than 10%. Missing cases or
   invalid estimates fail. Inspect the local Criterion reports and reproduce
   on dedicated hardware before attributing a slowdown to code. The self-test

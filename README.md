@@ -19,7 +19,13 @@ Cargo package names use hyphens (`vonk-collection`). Rust imports use underscore
 | [vonk-collision](crates/vonk-collision/README.md) | 2D and 3D convex collision queries and linear casts. |
 | [vonk-string](crates/vonk-string/README.md) | UTF-8 text, label templates, wildcard matching and natural sorting. No runtime dependencies. |
 | [vonk-collection](crates/vonk-collection/README.md) | Iterator extensions for grouping, indexing, selection, sets and ranking. No runtime dependencies. |
-| [vonk-core](crates/vonk-core/src/lib.rs) | Library entry point for the engine. It has no public runtime API yet. |
+| [vonk-event](crates/vonk-event/README.md) | Typed facts, independent readers and step-based delivery. |
+| [vonk-time](crates/vonk-time/README.md) | Scaled clocks, pause, timers and fixed simulation steps. |
+| [vonk-id](crates/vonk-id/README.md) | Typed persistent IDs and reusable generational handles. |
+| [vonk-config](crates/vonk-config/README.md) | Typed settings, defaults, validation and environment overrides. |
+| [vonk-checksum](crates/vonk-checksum/README.md) | Incremental CRC-32C shared by records and event streams. No runtime dependencies. |
+| [vonk-serialization](crates/vonk-serialization/README.md) | Bounded binary records, version checks and schema migrations. |
+| [vonk-core](crates/vonk-core/src/lib.rs) | Engine entry point for time, IDs, configuration, events and serialization. |
 | [vonk-sandbox](crates/vonk-sandbox/src/main.rs) | Minimal executable that depends only on `vonk-core`. |
 
 ## Quick start
@@ -40,6 +46,13 @@ for common query traits. Import concrete shapes and indexes explicitly.
 
 | Operation | Crate | Examples |
 |---|---|---|
+| Live game notifications | `vonk_event::prelude::*` | `EventBus`, `Step`, `Start`, `ChannelConfig`, `Subscription` |
+| Simulation time | `vonk_time` | `Clock`, `FixedStep`, `Timer` |
+| Identity and lifetime | `vonk_id` | `Id<T>`, `IdGenerator<T>`, `Handle<T>`, `HandlePool<T>` |
+| Game settings | `vonk_config` | `Settings`, `resolve`, `from_env`, `from_process` |
+| Byte integrity | `vonk_checksum` | `crc32c` (also available from `vonk_serialization`) |
+| Save data | `vonk_serialization` | `Encoder`, `Decoder`, `encode`, `decode`, `Migration` |
+| Engine imports | `vonk_core` | `time`, `id`, `config`, `event`, `serialization` |
 | Core types, functions and prelude | `vonk_math` | `Scalar`, `Point3`, `Vector3`, `Barycentric`, `Isometry3`, `Projection3`, `Interval`, `ApproxEq`, `DecompositionError` |
 | Shapes and intersection results | `vonk_geometry` | `Aabb2`, `Ray3`, `Plane`, `Sphere`, `TriangleMesh`, `RayPlaneIntersection` |
 | Common query and measurement traits, including implementations on math types | `vonk_geometry::prelude::*` | `Distance`, `Contains`, `BoundingVolume`, `Transformable`, `RayCast`, `ShapeCast` |
@@ -78,6 +91,11 @@ Import `vonk_geometry::Distance` for `point.distance_to(&other)`. The inherent
 
 ## Try the examples
 
+Run `cargo run --locked -p vonk-core --example replay` to resolve game settings,
+detect a collision, play four ticks and restore the game from a checkpoint.
+The [replay guide](docs/foundations.md) describes the two records and the
+compatibility checks.
+
 Run an example from the workspace root with `cargo run --locked -p <package> --example <name>`.
 Each example checks its results with assertions, so a successful run can be silent.
 
@@ -96,6 +114,11 @@ cargo run --locked -p vonk-collision --example contacts
 | `vonk-collection` | [inventory](crates/vonk-collection/examples/inventory.rs) | Count loot by item. |
 | `vonk-collection` | [entities](crates/vonk-collection/examples/entities.rs) | Rank team members by health. |
 | `vonk-collection` | [assets](crates/vonk-collection/examples/assets.rs) | Detect duplicate or missing asset keys. |
+| `vonk-time` | [deadline](crates/vonk-time/examples/deadline.rs) | Reproduce an alarm under different frame schedules. |
+| `vonk-id` | [identity](crates/vonk-id/examples/identity.rs) | Restore an allocator and reject stale handles. |
+| `vonk-config` | [session](crates/vonk-config/examples/session.rs) | Validate settings from the process environment. |
+| `vonk-serialization` | [upgrade](crates/vonk-serialization/examples/upgrade.rs) | Migrate an older record and write the current schema. |
+| `vonk-core` | [replay](crates/vonk-core/examples/replay/main.rs) | Compare live and reconstructed state and trace. |
 
 ## Find an operation
 
@@ -147,5 +170,8 @@ Benchmark checks compile the definitions
 without running measurements. See the [vonk-math](crates/vonk-math/BENCHMARKS.md),
 [vonk-geometry](crates/vonk-geometry/BENCHMARKS.md), [vonk-spatial](crates/vonk-spatial/BENCHMARKS.md),
 [vonk-collision](crates/vonk-collision/BENCHMARKS.md), [vonk-string](crates/vonk-string/BENCHMARKS.md)
-and [vonk-collection](crates/vonk-collection/BENCHMARKS.md)
-guides for case names and baselines.
+and [vonk-collection](crates/vonk-collection/BENCHMARKS.md) guides for case names and baselines.
+Simulation benchmarks cover [time](crates/vonk-time/BENCHMARKS.md),
+[identity](crates/vonk-id/BENCHMARKS.md), [configuration](crates/vonk-config/BENCHMARKS.md),
+[checksums](crates/vonk-checksum/BENCHMARKS.md),
+[records](crates/vonk-serialization/BENCHMARKS.md) and [event delivery](crates/vonk-event/BENCHMARKS.md).

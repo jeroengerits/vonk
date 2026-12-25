@@ -235,9 +235,7 @@ impl Wide<2> {
 impl Wide<3> {
     /// Returns the right-handed spatial area vector in working precision.
     pub(crate) fn cross(self, b: Self) -> Self {
-        let [x, y, z] = self.0;
-        let [u, v, w] = b.0;
-        Self([y * w - z * v, z * u - x * w, x * v - y * u])
+        Self(Vector3::cross_f64(self.0, b.0))
     }
 }
 

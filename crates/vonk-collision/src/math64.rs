@@ -25,9 +25,7 @@ impl V {
     }
     /// Returns the right-handed normal scaled by the spanned parallelogram area.
     pub fn cross(self, b: Self) -> Self {
-        let [x, y, z] = self.0;
-        let [u, v, w] = b.0;
-        Self([y * w - z * v, z * u - x * w, x * v - y * u])
+        Self(vonk_math::Vector3::cross_f64(self.0, b.0))
     }
     /// Returns Euclidean length in query coordinates.
     pub fn len(self) -> f64 {

@@ -374,6 +374,14 @@ name = "vonk-core"
 version = "0.0.1"
 
 [[package]]
+name = "vonk-geometry"
+version = "0.0.1"
+dependencies = [
+ "criterion",
+ "vonk-math",
+]
+
+[[package]]
 name = "vonk-math"
 version = "0.0.1"
 dependencies = [

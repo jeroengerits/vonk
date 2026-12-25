@@ -18,7 +18,7 @@ vonk-render = {workspace=true,optional=true}
 vonk-input.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
-sdl2 = { version = "0.38", features = ["use-pkgconfig"], optional = true }
+sdl2 = { version = "0.39", features = ["use-pkgconfig"], optional = true }
 
 [target.'cfg(not(target_os = "macos"))'.dependencies]
 sdl2 = { version = "0.38", features = ["bundled", "static-link"], optional = true }

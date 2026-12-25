@@ -5,6 +5,21 @@ const BG: [u8; 3] = [0; 3];
 const FG: [u8; 3] = [1, 2, 3];
 
 #[test]
+fn clipped_diamond_and_cut_corners() {
+    let mut c = Canvas::new(3, 3).unwrap();
+    c.diamond(1, 1, 1, INK);
+    assert_eq!(
+        c.pixels(),
+        [BG, FG, BG, FG, FG, FG, BG, FG, BG].as_flattened()
+    );
+    let mut other = Canvas::new(3, 3).unwrap();
+    other.cut_rect(Rect::new(0, 0, 3, 3), 1, INK);
+    assert_eq!(c.pixels(), other.pixels());
+    c.diamond(i32::MIN, i32::MAX, 0, INK);
+    assert_eq!(c.pixels(), other.pixels());
+}
+
+#[test]
 fn rejects_empty_and_oversized_frames() {
     for (width, height) in [(0, 3), (2, 0), (4097, 4096), (u32::MAX, u32::MAX)] {
         assert!(Canvas::new(width, height).is_err());

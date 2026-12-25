@@ -130,7 +130,7 @@ impl SqliteEventStore {
         data.try_reserve_exact(size)
             .map_err(|_| StoreError::Capacity)?;
         data.extend(((size - 8) as u64).to_le_bytes());
-        data.extend(batch.encode());
+        batch.write_to(|bytes| data.extend_from_slice(bytes));
         let prefix = crc(tip.prefix, &data);
         change_one(
             &self.db,

@@ -80,6 +80,39 @@ pub struct Canvas {
 }
 
 impl Canvas {
+    /// Fills a clipped diamond including all pixels within Manhattan distance `radius`.
+    pub fn diamond(&mut self, x: i32, y: i32, radius: u32, color: Color) {
+        let (x, y, r) = (i64::from(x), i64::from(y), i64::from(radius));
+        for row in (y - r).max(0)..=(y + r).min(self.height as i64 - 1) {
+            let half = r - (row - y).abs();
+            let left = (x - half).max(0);
+            let right = (x + half + 1).min(self.width as i64);
+            if left < right {
+                let base = row.cast_unsigned() as usize * self.width;
+                self.pixels
+                    [base + left.cast_unsigned() as usize..base + right.cast_unsigned() as usize]
+                    .fill(color.0);
+            }
+        }
+    }
+
+    /// Fills a rectangle with square cutouts of `cut` pixels at each corner.
+    pub fn cut_rect(&mut self, rect: Rect, cut: u32, color: Color) {
+        let cut = cut.min(rect.width / 2).min(rect.height / 2);
+        self.fill_translated(
+            Rect::new(rect.x, rect.y, rect.width - 2 * cut, rect.height),
+            cut as i32,
+            0,
+            color,
+        );
+        self.fill_translated(
+            Rect::new(rect.x, rect.y, rect.width, rect.height - 2 * cut),
+            0,
+            cut as i32,
+            color,
+        );
+    }
+
     /// Allocates a black frame, capped at 48 MiB of pixel storage.
     ///
     /// # Errors

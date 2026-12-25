@@ -1,5 +1,19 @@
 use vonk_audio::{Cue, Mixer, SAMPLE_RATE};
 
+#[test]
+fn custom_voices_validate_and_stop_at_the_last_sample() {
+    let mut m = Mixer::new(1);
+    assert!(!m.sweep(12, f32::NAN, 50., 0.));
+    assert!(m.sweep(12, 120., 50., 0.));
+    let mut out = [0.; 16];
+    m.render(&mut out);
+    assert_eq!(out[12..], [0.; 4]);
+    let mut tone = vonk_audio::Tone::new(440., 20).unwrap();
+    assert!(tone.mix(&mut out));
+    assert!(!tone.mix(&mut out));
+    assert!(out.iter().any(|v| *v != 0.));
+}
+
 fn render(cues: &[Cue], count: usize) -> Vec<f32> {
     let mut mixer = Mixer::new(cues.len());
     for &cue in cues {

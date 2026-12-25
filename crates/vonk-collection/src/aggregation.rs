@@ -68,10 +68,17 @@ pub(super) fn rank<T, K: Ord>(
     }
     let mut best = BTreeMap::new();
     for (position, item) in items.enumerate() {
-        best.insert((key(&item), position), item);
-        if best.len() > limit {
+        let rank = (key(&item), position);
+        if best.len() == limit {
+            if best
+                .last_key_value()
+                .is_some_and(|(worst, _)| &rank >= worst)
+            {
+                continue;
+            }
             best.pop_last();
         }
+        best.insert(rank, item);
     }
     best.into_values().collect()
 }

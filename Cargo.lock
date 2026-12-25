@@ -283,6 +283,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
 
 [[package]]
+name = "lantern"
+version = "0.0.1"
+dependencies = [
+ "tempfile",
+ "vonk-core",
+]
+
+[[package]]
 name = "lazy_static"
 version = "1.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -633,6 +641,13 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "579a42fc0b8e0c63b76519a339be31bed574929511fa53c1a3acae26eb258f29"
 
 [[package]]
+name = "vonk-animation"
+version = "0.0.1"
+dependencies = [
+ "criterion",
+]
+
+[[package]]
 name = "vonk-app"
 version = "0.0.1"
 dependencies = [
@@ -649,6 +664,13 @@ dependencies = [
 
 [[package]]
 name = "vonk-audio"
+version = "0.0.1"
+dependencies = [
+ "criterion",
+]
+
+[[package]]
+name = "vonk-board"
 version = "0.0.1"
 dependencies = [
  "criterion",
@@ -689,9 +711,11 @@ dependencies = [
 name = "vonk-core"
 version = "0.0.1"
 dependencies = [
+ "vonk-animation",
  "vonk-app",
  "vonk-asset",
  "vonk-audio",
+ "vonk-board",
  "vonk-collection",
  "vonk-collision",
  "vonk-config",
@@ -700,11 +724,17 @@ dependencies = [
  "vonk-id",
  "vonk-input",
  "vonk-math",
+ "vonk-particle",
+ "vonk-pathfinding",
  "vonk-random",
  "vonk-render",
+ "vonk-runtime",
+ "vonk-score",
  "vonk-serialization",
+ "vonk-session",
  "vonk-spatial",
  "vonk-state",
+ "vonk-storage",
  "vonk-string",
  "vonk-text",
  "vonk-time",
@@ -752,6 +782,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "vonk-particle"
+version = "0.0.1"
+dependencies = [
+ "criterion",
+]
+
+[[package]]
+name = "vonk-pathfinding"
+version = "0.0.1"
+dependencies = [
+ "criterion",
+ "vonk-board",
+]
+
+[[package]]
 name = "vonk-random"
 version = "0.0.1"
 dependencies = [
@@ -766,10 +811,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "vonk-runtime"
+version = "0.0.1"
+dependencies = [
+ "criterion",
+ "vonk-window",
+]
+
+[[package]]
 name = "vonk-sandbox"
 version = "0.0.1"
 dependencies = [
  "vonk-core",
+]
+
+[[package]]
+name = "vonk-score"
+version = "0.0.1"
+dependencies = [
+ "criterion",
+ "tempfile",
+ "vonk-serialization",
+ "vonk-storage",
 ]
 
 [[package]]
@@ -778,6 +841,15 @@ version = "0.0.1"
 dependencies = [
  "criterion",
  "vonk-checksum",
+]
+
+[[package]]
+name = "vonk-session"
+version = "0.0.1"
+dependencies = [
+ "criterion",
+ "tempfile",
+ "vonk-event",
 ]
 
 [[package]]
@@ -794,6 +866,14 @@ name = "vonk-state"
 version = "0.0.1"
 dependencies = [
  "criterion",
+]
+
+[[package]]
+name = "vonk-storage"
+version = "0.0.1"
+dependencies = [
+ "criterion",
+ "tempfile",
 ]
 
 [[package]]

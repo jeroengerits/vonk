@@ -10,6 +10,100 @@ fn tap(host: &mut Host, key: Key) {
 }
 
 #[test]
+fn pointer_activation_requires_a_focused_menu_hit() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut h = Host::new(dir.path(), 42).unwrap();
+    let click = |h: &mut Host| h.button(Button::Mouse(1), true);
+    h.pointer(320, Screen::Title.menu_top() + 40);
+    click(&mut h);
+    assert_eq!(h.selected(), Some(0));
+    h.pointer(320, Screen::Title.menu_top() + 80);
+    assert_eq!(h.selected(), Some(2));
+    h.pointer(-1, -1);
+    click(&mut h);
+    assert!(h.message().is_empty());
+    h.pointer(320, Screen::Title.menu_top() + 10);
+    h.focus(false);
+    h.focus(true);
+    click(&mut h);
+    assert_eq!(h.screen(), Screen::Title);
+    h.pointer(320, Screen::Title.menu_top() + 10);
+    click(&mut h);
+    assert_eq!(h.screen(), Screen::Playing);
+    tap(&mut h, Key::Escape);
+    click(&mut h);
+    assert_eq!(h.screen(), Screen::Paused);
+    h.pointer(320, Screen::Paused.menu_top() + 10);
+    click(&mut h);
+    assert_eq!(h.screen(), Screen::Playing);
+}
+
+#[test]
+fn menu_feedback_is_audible_and_mute_cancels_the_tail() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut h = Host::new(dir.path(), 42).unwrap();
+    let mut samples = [0.; 512];
+    tap(&mut h, Key::Down);
+    h.mix(&mut samples);
+    assert!(samples.iter().any(|v| v.abs() > 0.01));
+    tap(&mut h, Key::M);
+    tap(&mut h, Key::Up);
+    h.mix(&mut samples);
+    assert_eq!(samples, [0.; 512]);
+}
+
+#[test]
+fn paused_save_unlocks_load_and_confirmation_expires_without_ticks() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut h = Host::new(dir.path(), 42).unwrap();
+    tap(&mut h, Key::Enter);
+    tap(&mut h, Key::Escape);
+    let paused = h.game().clone();
+    tap(&mut h, Key::Down);
+    tap(&mut h, Key::Enter);
+    assert!(h.has_save());
+    assert_eq!(h.message(), "GAME SAVED");
+    h.frame(3_000_000_000).unwrap();
+    assert!(h.message().is_empty());
+    assert_eq!(h.game(), &paused);
+    tap(&mut h, Key::Down);
+    assert_eq!(h.selected(), Some(2));
+    tap(&mut h, Key::Enter);
+    assert_eq!(h.screen(), Screen::Playing);
+    assert_eq!(h.game(), &paused);
+}
+
+#[test]
+fn controls_have_distinct_bounded_effects_and_replay_stays_silent() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut h = Host::new(dir.path(), 1).unwrap();
+    tap(&mut h, Key::Enter);
+    h.frame(0).unwrap();
+    let mut previous = [0.; 800];
+    for key in [Key::Left, Key::Up, Key::Space] {
+        tap(&mut h, key);
+        h.frame(host::STEP).unwrap();
+        let mut current = [0.; 800];
+        h.mix(&mut current);
+        assert!(current.iter().all(|v| v.abs() <= 1.));
+        assert!(current.iter().any(|v| v.abs() > 0.01));
+        assert_ne!(current, previous);
+        previous = current;
+    }
+    assert_eq!(h.impact().unwrap().points, h.game().score());
+    tap(&mut h, Key::P);
+    h.frame(0).unwrap();
+    for percent in [0, 33, 66, 100] {
+        assert_eq!(h.replay_progress(), Some(percent));
+        assert_eq!(h.impact(), None);
+        h.mix(&mut previous);
+        assert_eq!(previous, [0.; 800]);
+        h.frame(host::STEP).unwrap();
+    }
+    assert_eq!(h.screen(), Screen::Playing);
+}
+
+#[test]
 fn menus_run_without_ticks_and_resume_discards_elapsed_time() {
     let dir = tempfile::tempdir().unwrap();
     let mut host = Host::new(dir.path(), 42).unwrap();

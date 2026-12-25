@@ -1,5 +1,14 @@
 [workspace]
 members = [
+    "crates/vonk-animation",
+    "crates/vonk-board",
+    "crates/vonk-particle",
+    "crates/vonk-pathfinding",
+    "crates/vonk-runtime",
+    "crates/vonk-score",
+    "crates/vonk-session",
+    "crates/vonk-storage",
+    "games/lantern",
     "crates/vonk-app",
     "crates/vonk-asset",
     "crates/vonk-audio",
@@ -35,6 +44,14 @@ edition = "2024"
 rust-version = "1.101"
 
 [workspace.dependencies]
+vonk-animation = { path = "crates/vonk-animation", version = "0.0.1" }
+vonk-board = { path = "crates/vonk-board", version = "0.0.1" }
+vonk-particle = { path = "crates/vonk-particle", version = "0.0.1" }
+vonk-pathfinding = { path = "crates/vonk-pathfinding", version = "0.0.1" }
+vonk-runtime = { path = "crates/vonk-runtime", version = "0.0.1" }
+vonk-score = { path = "crates/vonk-score", version = "0.0.1" }
+vonk-session = { path = "crates/vonk-session", version = "0.0.1" }
+vonk-storage = { path = "crates/vonk-storage", version = "0.0.1" }
 vonk-app = { path = "crates/vonk-app", version = "0.0.1" }
 vonk-asset = { path = "crates/vonk-asset", version = "0.0.1" }
 vonk-audio = { path = "crates/vonk-audio", version = "0.0.1" }

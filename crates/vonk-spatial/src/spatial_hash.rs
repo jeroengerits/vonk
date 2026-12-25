@@ -173,7 +173,7 @@ impl<const D: usize> SpatialHash<D> {
         let Some(span) = Span::new(self.lattice, min, max) else {
             return self.scan(matches);
         };
-        let mut candidates = self.overflow.clone();
+        let mut candidates = HashSet::<u64>::new();
         span.for_each(|key| {
             if let Some(bucket) = self.buckets.get(&key) {
                 candidates.extend(bucket);
@@ -181,6 +181,7 @@ impl<const D: usize> SpatialHash<D> {
         });
         candidates
             .into_iter()
+            .chain(self.overflow.iter().copied())
             .filter(|id| matches(&self.entries[id]))
             .collect()
     }

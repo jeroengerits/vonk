@@ -1,9 +1,11 @@
-use crate::session::{Playback, Session, load_best, save_best};
+use crate::session::{Rules, Session, load_best, save_best};
+type Playback = vonk_core::session::Playback<Rules>;
 use emberfall::{Command, Game};
 use std::path::{Path, PathBuf};
 use vonk_core::{
+    animation::{Mode, frame},
     app::App,
-    audio::{Cue, Mixer},
+    audio::{Mixer, SAMPLE_RATE, Tone},
     input::{Button, Input, Key},
     state::State,
     ui::Menu,
@@ -11,6 +13,10 @@ use vonk_core::{
 
 pub type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 pub const STEP: u64 = 16_666_667;
+pub const MENU_X: i32 = 210;
+pub const MENU_WIDTH: u32 = 220;
+pub const MENU_STRIDE: i32 = 38;
+pub const MENU_HEIGHT: u32 = 32;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Screen {
@@ -23,6 +29,40 @@ pub enum Screen {
 }
 
 impl Screen {
+    pub fn load_index(self) -> Option<usize> {
+        match self {
+            Self::Title => Some(1),
+            Self::Paused => Some(2),
+            _ => None,
+        }
+    }
+
+    fn menu(self, has_save: bool) -> Menu {
+        let mut menu = Menu::new(self.choices().len());
+        if let Some(index) = self.load_index() {
+            menu.set_enabled(index, has_save);
+        }
+        menu
+    }
+
+    pub fn menu_top(self) -> i32 {
+        match self {
+            Self::Paused => 148,
+            Self::Over => 222,
+            _ => 258,
+        }
+    }
+
+    pub fn bounds(self) -> [(std::ops::Range<i32>, std::ops::Range<i32>); 6] {
+        vonk_core::ui::vertical(
+            MENU_X,
+            self.menu_top(),
+            MENU_WIDTH,
+            MENU_HEIGHT,
+            MENU_STRIDE,
+        )
+    }
+
     pub fn choices(self) -> &'static [&'static str] {
         match self {
             Self::Title => &["PLAY", "LOAD SAVE", "QUIT"],
@@ -33,10 +73,24 @@ impl Screen {
     }
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Impact {
+    pub points: u64,
+    pub rows: u32,
+    pub level_up: bool,
+    pub age: u8,
+}
+
 pub struct Host {
     state: State<Screen>,
     menu: Menu,
-    input: Input<Key>,
+    input: Input<Command>,
+    hovered: Option<usize>,
+    title_time: u64,
+    impact: Option<Impact>,
+    chime: Option<Tone>,
+    message_time: u64,
+    has_save: bool,
     clock: App,
     mixer: Mixer,
     muted: bool,
@@ -55,24 +109,43 @@ pub struct Host {
 impl Host {
     pub fn new(directory: &Path, seed: u64) -> Result<Self> {
         let mut input = Input::new(32);
-        for key in [Key::Left, Key::Right, Key::Down, Key::Up, Key::Space] {
-            input.bind(Button::Key(key), key);
+        for (key, command) in [
+            (Key::Left, Command::Left),
+            (Key::Right, Command::Right),
+            (Key::Down, Command::SoftDrop),
+            (Key::Up, Command::Rotate),
+            (Key::Space, Command::Drop),
+        ] {
+            input.bind(Button::Key(key), command);
         }
-        for key in [Key::Left, Key::Right, Key::Down] {
-            let _ = input.set_repeat(key, if key == Key::Down { 2 } else { 10 }, 2);
+        for command in [Command::Left, Command::Right, Command::SoftDrop] {
+            input.set_repeat(
+                command,
+                if command == Command::SoftDrop { 2 } else { 10 },
+                2,
+            );
         }
+        let mut mixer = Mixer::new(8);
+        mixer.set_volume(0.7);
         let best_file = directory.join("best.bin");
         let (best, message) = match load_best(&best_file) {
             Ok(score) => (score, ""),
             Err(_) if !best_file.exists() => (0, ""),
             Err(_) => (0, "CANNOT READ BEST SCORE"),
         };
+        let has_save = directory.join("run.vonkreplay").is_file();
         Ok(Self {
             state: State::new(Screen::Title),
-            menu: Menu::new(Screen::Title.choices().len()),
+            menu: Screen::Title.menu(has_save),
             input,
             clock: App::new(STEP, 8)?,
-            mixer: Mixer::new(8),
+            mixer,
+            hovered: None,
+            title_time: 0,
+            chime: None,
+            impact: None,
+            message_time: 0,
+            has_save,
             muted: false,
             focused: true,
             rebase: true,
@@ -105,11 +178,34 @@ impl Host {
     pub fn muted(&self) -> bool {
         self.muted
     }
-    pub fn message(&self) -> &str {
+    pub fn title_phase(&self) -> i32 {
+        frame(self.title_time, 100_000_000, 240, Mode::Repeat) as i32
+    }
+
+    pub fn impact(&self) -> Option<Impact> {
+        self.impact
+    }
+
+    pub fn replay_progress(&self) -> Option<usize> {
+        let (tick, total) = self.playback.as_ref()?.progress();
+        Some(100 * tick / total.max(1))
+    }
+
+    pub fn has_save(&self) -> bool {
+        self.has_save
+    }
+
+    pub fn message(&self) -> &'static str {
         if self.message.is_empty() && self.best_pending {
             "BEST SCORE NOT SAVED"
         } else {
             self.message
+        }
+    }
+
+    fn chime(&mut self, hz: f32, ms: u32) {
+        if !self.muted && self.screen() != Screen::Replay {
+            self.chime = Tone::new(hz, SAMPLE_RATE * ms / 1000);
         }
     }
 
@@ -120,15 +216,19 @@ impl Host {
         {
             return;
         }
-        self.menu = Menu::new(next.choices().len());
+        self.menu = next.menu(self.has_save);
+        self.impact = None;
         self.reset_controls();
         self.message = "";
+        self.message_time = 0;
     }
 
     fn reset_controls(&mut self) {
         self.clock.reset();
         self.input.clear();
         self.mixer.clear();
+        self.chime = None;
+        self.hovered = None;
         self.rebase = true;
     }
 
@@ -145,6 +245,23 @@ impl Host {
         }
     }
 
+    pub fn pointer(&mut self, x: i32, y: i32) {
+        let screen = self.screen();
+        let previous = self.selected();
+        self.hovered = None;
+        if !self.focused {
+            return;
+        }
+        if let Some(index) = self.menu.hit_test(x, y, &screen.bounds())
+            && self.menu.select(index)
+        {
+            self.hovered = Some(index);
+            if self.selected() != previous {
+                self.chime(720., 42);
+            }
+        }
+    }
+
     pub fn button(&mut self, button: Button, down: bool) {
         if !down {
             self.input.release(button);
@@ -153,12 +270,21 @@ impl Host {
         if !self.focused || self.screen() == Screen::Quit {
             return;
         }
-        let Button::Key(key) = button else { return };
+        let key = match button {
+            Button::Mouse(1) if self.hovered.is_some() && self.hovered == self.selected() => {
+                Key::Enter
+            }
+            Button::Key(key) => key,
+            _ => return,
+        };
+        self.hovered = None;
         match key {
             Key::Q => self.enter(Screen::Quit),
             Key::M => {
                 self.muted = !self.muted;
                 self.mixer.clear();
+                self.chime = None;
+                self.chime(880., 90);
             }
             Key::Escape | Key::P if self.screen() == Screen::Replay => self.stop_replay(),
             _ if self.screen() == Screen::Replay => {}
@@ -173,9 +299,11 @@ impl Host {
             }
             Key::Up => {
                 self.menu.previous_item();
+                self.chime(720., 42);
             }
             Key::Down => {
                 self.menu.next_item();
+                self.chime(620., 42);
             }
             Key::Enter => self.activate(),
             _ => {}
@@ -184,7 +312,10 @@ impl Host {
 
     fn activate(&mut self) {
         match (self.screen(), self.selected()) {
-            (Screen::Title | Screen::Paused, Some(0)) => self.enter(Screen::Playing),
+            (Screen::Title | Screen::Paused, Some(0)) => {
+                self.enter(Screen::Playing);
+                self.chime(880., 115);
+            }
             (Screen::Paused, Some(1)) => self.save(),
             (Screen::Title, Some(1)) | (Screen::Paused, Some(2)) => self.load(),
             (Screen::Over, Some(1)) | (Screen::Paused, Some(3)) => self.replay(),
@@ -212,7 +343,13 @@ impl Host {
     }
 
     fn save(&mut self) {
+        self.message_time = 0;
         self.message = if self.export(&self.directory.join("run.vonkreplay")).is_ok() {
+            self.has_save = true;
+            if let Some(index) = self.screen().load_index() {
+                self.menu.set_enabled(index, true);
+            }
+            self.chime(1060., 120);
             "GAME SAVED"
         } else {
             "SAVE FAILED"
@@ -220,6 +357,11 @@ impl Host {
     }
 
     fn load(&mut self) {
+        self.message_time = 0;
+        self.has_save = self.directory.join("run.vonkreplay").is_file();
+        if let Some(index) = self.screen().load_index() {
+            self.menu.set_enabled(index, self.has_save);
+        }
         match Session::load(&self.directory.join("run.vonkreplay")) {
             Ok(loaded) => {
                 self.record_best();
@@ -230,8 +372,10 @@ impl Host {
                     Screen::Playing
                 });
                 self.reset_controls();
+                self.impact = None;
                 self.message = "GAME LOADED";
             }
+            Err(_) if !self.has_save => self.message = "NO SAVE TO LOAD",
             Err(_) => self.message = "LOAD FAILED  CHECK SAVE",
         }
     }
@@ -261,6 +405,16 @@ impl Host {
     }
 
     pub fn frame(&mut self, delta: u64) -> Result<()> {
+        if self.focused && self.screen() == Screen::Title {
+            self.title_time = self.title_time.wrapping_add(delta);
+        }
+        if !self.message.is_empty() {
+            self.message_time = self.message_time.saturating_add(delta);
+            if self.message_time >= 3_000_000_000 {
+                self.message = "";
+                self.message_time = 0;
+            }
+        }
         if std::mem::take(&mut self.rebase)
             || !matches!(self.screen(), Screen::Playing | Screen::Replay)
         {
@@ -274,44 +428,75 @@ impl Host {
                 }
                 continue;
             }
-            let commands: Vec<_> = self
-                .input
-                .tick()
-                .into_iter()
-                .filter_map(|key| match key {
-                    Key::Left => Some(Command::Left),
-                    Key::Right => Some(Command::Right),
-                    Key::Up => Some(Command::Rotate),
-                    Key::Down => Some(Command::SoftDrop),
-                    Key::Space => Some(Command::Drop),
-                    _ => None,
-                })
-                .collect();
-            let outcome = self.live.tick(&commands)?;
-            let cue = if outcome.game_over {
-                self.enter(Screen::Over);
-                self.record_best();
-                Some(Cue::GameOver)
-            } else if outcome.cleared > 0 {
-                Some(Cue::Clear)
-            } else if outcome.locked {
-                Some(Cue::Lock)
-            } else {
-                None
-            };
-            if !self.muted
-                && let Some(cue) = cue
-            {
-                self.mixer.play(cue);
-            }
-            if outcome.game_over {
+            if self.live_tick()? {
                 break;
             }
         }
         Ok(())
     }
 
+    fn live_tick(&mut self) -> Result<bool> {
+        if let Some(impact) = &mut self.impact {
+            impact.age += 1;
+            if impact.age >= 54 {
+                self.impact = None;
+            }
+        }
+        let commands = self.input.tick();
+        let score = self.game().score();
+        let level = self.game().level();
+        let before = self.game().active_cells();
+        let outcome = self.live.tick(&commands)?;
+        if outcome.locked {
+            let level_up = self.game().level() > level;
+            self.impact = Some(Impact {
+                points: self.game().score() - score,
+                rows: outcome.cleared,
+                level_up,
+                age: 0,
+            });
+            if level_up {
+                self.chime(1320., 450);
+            } else if outcome.cleared > 0 {
+                self.chime(784., 320);
+            } else if commands.contains(&Command::Drop) {
+                self.chime(108., 130);
+            }
+        } else if !commands.is_empty() && !before.eq(self.game().active_cells()) {
+            if commands.contains(&Command::Rotate) {
+                self.chime(540., 70);
+            } else if commands
+                .iter()
+                .any(|c| matches!(c, Command::Left | Command::Right))
+            {
+                self.chime(310., 26);
+            }
+        }
+        let cue = if outcome.game_over {
+            self.enter(Screen::Over);
+            self.record_best();
+            Some((14_400, 165., 32., 0.22))
+        } else if outcome.cleared > 0 {
+            Some((6_720, 340., 2_100., 0.08))
+        } else if outcome.locked {
+            Some((2_880, 230., 55., 0.38))
+        } else {
+            None
+        };
+        if !self.muted
+            && let Some((length, start, end, noise)) = cue
+        {
+            self.mixer.sweep(length, start, end, noise);
+        }
+        Ok(outcome.game_over)
+    }
+
     pub fn mix(&mut self, samples: &mut [f32]) {
         self.mixer.render(samples);
+        if let Some(chime) = &mut self.chime
+            && !chime.mix(samples)
+        {
+            self.chime = None;
+        }
     }
 }

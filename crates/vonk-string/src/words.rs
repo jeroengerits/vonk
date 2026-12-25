@@ -54,7 +54,13 @@ fn join_label(text: &str, separator: char) -> String {
         if !result.is_empty() {
             result.push(separator);
         }
-        result.push_str(&word.to_lowercase());
+        if word.is_ascii() {
+            let start = result.len();
+            result.push_str(word);
+            result[start..].make_ascii_lowercase();
+        } else {
+            result.push_str(&word.to_lowercase());
+        }
     }
     result
 }

@@ -66,3 +66,47 @@ impl Random {
         }
     }
 }
+
+/// Draws every entry once per round, reshuffling the original order at each boundary.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ShuffleBag<T, const N: usize> {
+    random: Random,
+    source: [T; N],
+    bag: [T; N],
+    next: usize,
+}
+
+impl<T: Copy, const N: usize> ShuffleBag<T, N> {
+    /// Starts a seeded sequence. A zero-length bag is rejected at compile time.
+    pub fn new(seed: u64, source: [T; N]) -> Self {
+        const {
+            assert!(N > 0);
+        }
+        let mut random = Random::new(seed);
+        let mut bag = source;
+        random.shuffle(&mut bag);
+        Self {
+            random,
+            source,
+            bag,
+            next: 0,
+        }
+    }
+
+    /// Previews the next draw without advancing the sequence.
+    pub fn peek(&self) -> T {
+        self.bag[self.next]
+    }
+
+    /// Returns the next entry and prepares a fresh round after the last draw.
+    pub fn draw(&mut self) -> T {
+        let item = self.bag[self.next];
+        self.next += 1;
+        if self.next == N {
+            self.bag = self.source;
+            self.random.shuffle(&mut self.bag);
+            self.next = 0;
+        }
+        item
+    }
+}

@@ -5,6 +5,15 @@ use std::hint::black_box;
 use vonk_random::Random;
 
 fn measure(c: &mut Criterion) {
+    use vonk_random::ShuffleBag;
+    let bag = ShuffleBag::new(0, [1, 2, 3, 4]);
+    c.bench_function("ShuffleBag/new", |b| {
+        b.iter(|| ShuffleBag::new(black_box(0), [1, 2, 3, 4]))
+    });
+    c.bench_function("ShuffleBag/peek", |b| b.iter(|| black_box(&bag).peek()));
+    c.bench_function("ShuffleBag/draw", |b| {
+        b.iter_batched_ref(|| bag.clone(), |bag| bag.draw(), BatchSize::SmallInput)
+    });
     c.bench_function("Random/new", |b| b.iter(|| Random::new(black_box(0))));
     let random = Random::new(0);
     c.bench_function("Random/state", |b| b.iter(|| black_box(&random).state()));

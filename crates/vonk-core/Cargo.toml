@@ -10,9 +10,17 @@ rust-version.workspace = true
 workspace = true
 
 [features]
-desktop = ["vonk-window/desktop"]
+desktop = ["vonk-window/desktop", "vonk-runtime/desktop"]
 
 [dependencies]
+vonk-animation.workspace = true
+vonk-board.workspace = true
+vonk-particle.workspace = true
+vonk-pathfinding.workspace = true
+vonk-runtime.workspace = true
+vonk-score.workspace = true
+vonk-session.workspace = true
+vonk-storage.workspace = true
 vonk-app.workspace = true
 vonk-asset.workspace = true
 vonk-audio.workspace = true

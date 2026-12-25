@@ -81,13 +81,17 @@ impl<R: Read> Archive<R> {
         Ok(u32::from_le_bytes(self.fixed()?))
     }
 
-    pub(crate) fn bytes(&mut self, max: usize) -> Result<Vec<u8>, StoreError> {
+    pub(crate) fn read_section(
+        &mut self,
+        max: usize,
+        data: &mut Vec<u8>,
+    ) -> Result<(), StoreError> {
         let len = usize::try_from(self.u64()?).map_err(|_| StoreError::Capacity)?;
         if len > max {
             return Err(StoreError::Capacity);
         }
         self.consume(len)?;
-        let mut data = Vec::new();
+        data.clear();
         // A truncated stream can claim the entire archive budget in a single length word.
         while data.len() < len {
             let start = data.len();
@@ -96,8 +100,8 @@ impl<R: Read> Archive<R> {
             data.resize(start + chunk, 0);
             self.io.read_exact(&mut data[start..])?;
         }
-        self.checksum = crc(self.checksum, &data);
-        Ok(data)
+        self.checksum = crc(self.checksum, data);
+        Ok(())
     }
 
     pub(crate) fn verify(mut self) -> Result<(), StoreError> {
@@ -295,9 +299,9 @@ fn replace_with(
 pub(crate) fn batch_prefix(prefix: u32, bytes: &[u8]) -> u32 {
     crc(crc(prefix, &(bytes.len() as u64).to_le_bytes()), bytes)
 }
-pub(crate) fn section(out: &mut Vec<u8>, bytes: &[u8]) {
-    out.extend((bytes.len() as u64).to_le_bytes());
-    out.extend(bytes);
+fn section(put: &mut impl FnMut(&[u8]), bytes: &[u8]) {
+    put(&(bytes.len() as u64).to_le_bytes());
+    put(bytes);
 }
 pub(crate) struct Decoder<'a>(pub &'a [u8]);
 impl<'a> Decoder<'a> {
@@ -335,30 +339,67 @@ impl<'a> Decoder<'a> {
     }
 }
 
-impl StreamHeader {
-    /// Checks nonzero versions, tick rate and sizes, returning the logical byte charge.
-    pub fn validate(&self, l: &Limits) -> Result<usize, StoreError> {
+pub(crate) const HEADER_FIELDS: usize = 44;
+pub(crate) const EVENT_FIELDS: usize = 22;
+pub(crate) const BATCH_FIELDS: usize = 16;
+
+pub(crate) struct HeaderRef<'a> {
+    pub game: u64,
+    pub rules: u32,
+    pub tick_rate: u32,
+    pub state_version: u32,
+    pub seed: u64,
+    pub config: &'a [u8],
+    pub initial: &'a [u8],
+}
+
+impl HeaderRef<'_> {
+    pub(crate) fn validate(&self, l: &Limits) -> Result<usize, StoreError> {
         if self.rules == 0 || self.tick_rate == 0 || self.state_version == 0 {
             return Err(StoreError::Invalid("header version or tick rate"));
         }
         if self.config.len().max(self.initial.len()) > l.payload {
             return Err(StoreError::Capacity);
         }
-        44usize
+        HEADER_FIELDS
             .checked_add(self.config.len())
             .and_then(|n| n.checked_add(self.initial.len()))
             .filter(|n| *n <= l.bytes)
             .ok_or(StoreError::Capacity)
     }
+
+    pub(crate) fn write_to(&self, mut put: impl FnMut(&[u8])) {
+        put(&self.game.to_le_bytes());
+        put(&self.rules.to_le_bytes());
+        put(&self.tick_rate.to_le_bytes());
+        put(&self.state_version.to_le_bytes());
+        put(&self.seed.to_le_bytes());
+        section(&mut put, self.config);
+        section(&mut put, self.initial);
+    }
+}
+
+impl StreamHeader {
+    fn fields(&self) -> HeaderRef<'_> {
+        HeaderRef {
+            game: self.game,
+            rules: self.rules,
+            tick_rate: self.tick_rate,
+            state_version: self.state_version,
+            seed: self.seed,
+            config: &self.config,
+            initial: &self.initial,
+        }
+    }
+
+    /// Checks nonzero versions, tick rate and sizes, returning the logical byte charge.
+    pub fn validate(&self, l: &Limits) -> Result<usize, StoreError> {
+        self.fields().validate(l)
+    }
     /// Canonical little-endian v1 image.
     pub fn encode(&self) -> Vec<u8> {
-        let mut out = self.game.to_le_bytes().to_vec();
-        out.extend(self.rules.to_le_bytes());
-        out.extend(self.tick_rate.to_le_bytes());
-        out.extend(self.state_version.to_le_bytes());
-        out.extend(self.seed.to_le_bytes());
-        section(&mut out, &self.config);
-        section(&mut out, &self.initial);
+        let mut out = Vec::with_capacity(HEADER_FIELDS + self.config.len() + self.initial.len());
+        self.fields().write_to(|bytes| out.extend_from_slice(bytes));
         out
     }
     /// Decodes exactly one bounded header, rejecting trailing bytes.
@@ -382,16 +423,19 @@ impl StreamHeader {
     }
     /// CRC-32C at revision zero.
     pub fn prefix(&self) -> u32 {
-        crc(0, &self.encode())
+        let mut prefix = 0;
+        self.fields().write_to(|bytes| prefix = crc(prefix, bytes));
+        prefix
     }
 }
+
 impl TickBatch {
     /// Validates sizes and phase order, returning the byte charge including the length word.
     pub fn validate(&self, l: &Limits) -> Result<usize, StoreError> {
         if self.events.len() > l.events {
             return Err(StoreError::Capacity);
         }
-        let mut size = 24usize;
+        let mut size = BATCH_FIELDS + size_of::<u64>();
         let mut phase = 0;
         for e in &self.events {
             if e.version == 0 || e.phase < phase {
@@ -402,7 +446,7 @@ impl TickBatch {
                 return Err(StoreError::Capacity);
             }
             size = size
-                .checked_add(22)
+                .checked_add(EVENT_FIELDS)
                 .and_then(|n| n.checked_add(e.payload.len()))
                 .ok_or(StoreError::Capacity)?;
         }
@@ -411,16 +455,30 @@ impl TickBatch {
         }
         Ok(size)
     }
+    fn encoded_len(&self) -> usize {
+        BATCH_FIELDS
+            + self
+                .events
+                .iter()
+                .map(|e| EVENT_FIELDS + e.payload.len())
+                .sum::<usize>()
+    }
+
+    pub(crate) fn write_to(&self, mut put: impl FnMut(&[u8])) {
+        put(&self.tick.to_le_bytes());
+        put(&(self.events.len() as u64).to_le_bytes());
+        for e in &self.events {
+            put(&e.phase.to_le_bytes());
+            put(&e.schema.to_le_bytes());
+            put(&e.version.to_le_bytes());
+            section(&mut put, &e.payload);
+        }
+    }
+
     /// Canonical batch without its outer length word.
     pub fn encode(&self) -> Vec<u8> {
-        let mut out = self.tick.to_le_bytes().to_vec();
-        out.extend((self.events.len() as u64).to_le_bytes());
-        for e in &self.events {
-            out.extend(e.phase.to_le_bytes());
-            out.extend(e.schema.to_le_bytes());
-            out.extend(e.version.to_le_bytes());
-            section(&mut out, &e.payload);
-        }
+        let mut out = Vec::with_capacity(self.encoded_len());
+        self.write_to(|bytes| out.extend_from_slice(bytes));
         out
     }
     /// Rejects invalid counts, payloads, ordering and trailing bytes.
@@ -431,7 +489,7 @@ impl TickBatch {
         let mut d = Decoder(data);
         let tick = d.u64()?;
         let n = d.length(l.events)?;
-        if n > d.0.len() / 22 {
+        if n > d.0.len() / EVENT_FIELDS {
             return Err(StoreError::Corrupt);
         }
         let mut events = Vec::new();
@@ -453,7 +511,9 @@ impl TickBatch {
     }
     /// Extends a header or batch prefix with the length-delimited batch.
     pub fn prefix(&self, prior: u32) -> u32 {
-        batch_prefix(prior, &self.encode())
+        let mut prefix = crc(prior, &(self.encoded_len() as u64).to_le_bytes());
+        self.write_to(|bytes| prefix = crc(prefix, bytes));
+        prefix
     }
 }
 

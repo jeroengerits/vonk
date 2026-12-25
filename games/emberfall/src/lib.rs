@@ -16,13 +16,13 @@
 
 #![forbid(unsafe_code)]
 
-use vonk_core::random::Random;
+use vonk_core::{board, random::ShuffleBag};
 
 type Board = [[u8; 9]; 16];
 type Cell = (i32, i32);
 
 /// One attempted action on the current cluster.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Command {
     /// Move one column left.
     Left,
@@ -89,37 +89,6 @@ impl Shape {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-struct Supply {
-    random: Random,
-    bag: [Shape; 6],
-    next: usize,
-}
-
-impl Supply {
-    fn new(seed: u64) -> Self {
-        let mut random = Random::new(seed);
-        let mut bag = Shape::SUPPLY;
-        random.shuffle(&mut bag);
-        Self {
-            random,
-            bag,
-            next: 0,
-        }
-    }
-
-    fn draw(&mut self) -> Cluster {
-        let cluster = self.bag[self.next].spawn();
-        self.next += 1;
-        if self.next == self.bag.len() {
-            self.bag = Shape::SUPPLY;
-            self.random.shuffle(&mut self.bag);
-            self.next = 0;
-        }
-        cluster
-    }
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Cluster {
     shape: Shape,
@@ -142,14 +111,12 @@ impl Cluster {
     }
 
     fn indices(self) -> impl Iterator<Item = (usize, usize)> {
-        // Negative coordinates map beyond the board so the same bounds check covers every edge.
         self.cells()
             .map(|(x, y)| (y.cast_unsigned() as usize, x.cast_unsigned() as usize))
     }
 
     fn fits(self, board: &Board) -> bool {
-        self.indices()
-            .all(|(row, col)| board.get(row).and_then(|r| r.get(col)) == Some(&0))
+        board::fits(board, self.cells(), &0)
     }
 
     fn descend(&mut self, board: &Board) -> bool {
@@ -175,7 +142,7 @@ impl Cluster {
 pub struct Game {
     board: Board,
     active: Option<Cluster>,
-    supply: Supply,
+    supply: ShuffleBag<Shape, 6>,
     gravity: u32,
     lines: u32,
     score: u64,
@@ -185,10 +152,10 @@ impl Game {
     /// Starts with an empty kiln and a shuffled supply of six distinct clusters.
     #[must_use]
     pub fn new(seed: u64) -> Self {
-        let mut supply = Supply::new(seed);
+        let mut supply = ShuffleBag::new(seed, Shape::SUPPLY);
         Self {
             board: [[0; 9]; 16],
-            active: Some(supply.draw()),
+            active: Some(supply.draw().spawn()),
             supply,
             gravity: 0,
             lines: 0,
@@ -252,14 +219,15 @@ impl Game {
         for (row, col) in cluster.indices() {
             self.board[row][col] = cluster.shape as u8;
         }
-        let (cleared, pairs) = compact(&mut self.board);
+        let rows = board::compact_rows(&mut self.board, [0; 9], |row| !row.contains(&0));
+        let (cleared, pairs) = (rows.removed as u32, rows.adjacent as u32);
         let points = 5 * cluster.shape.offsets().len() as u64
             + 100 * u64::from(cleared)
             + 75 * u64::from(pairs);
         self.score = self.score.saturating_add(points * u64::from(self.level()));
         self.lines = self.lines.saturating_add(cleared);
         self.gravity = 0;
-        let next = self.supply.draw();
+        let next = self.supply.draw().spawn();
         self.active = next.fits(&self.board).then_some(next);
         Outcome {
             locked: true,
@@ -277,25 +245,42 @@ impl Game {
     /// Returns falling cells in board coordinates, or an empty list after game over.
     #[must_use]
     pub fn active(&self) -> Vec<Cell> {
-        self.active.into_iter().flat_map(Cluster::cells).collect()
+        self.active_cells().map(|(x, y, _)| (x, y)).collect()
+    }
+
+    /// Yields falling `(x, y, shape_id)` cells using the same IDs as [`Self::board`].
+    pub fn active_cells(&self) -> impl Iterator<Item = (i32, i32, u8)> + use<> {
+        self.active
+            .into_iter()
+            .flat_map(|c| c.cells().map(move |(x, y)| (x, y, c.shape as u8)))
     }
 
     /// Projects the cells that an immediate [`Command::Drop`] would lock.
     #[must_use]
     pub fn landing(&self) -> Vec<Cell> {
+        self.landing_cells().collect()
+    }
+
+    /// Yields the projected drop coordinates without allocating a list.
+    pub fn landing_cells(&self) -> impl Iterator<Item = Cell> + use<> {
         self.active
             .map(|c| c.landing(&self.board))
             .into_iter()
             .flat_map(Cluster::cells)
-            .collect()
     }
 
     /// Returns the next cluster relative to its top-left bounding corner.
     #[must_use]
     pub fn preview(&self) -> Vec<Cell> {
-        let next = self.supply.bag[self.supply.next].spawn();
+        self.preview_cells().map(|(x, y, _)| (x, y)).collect()
+    }
+
+    /// Yields `(x, y, shape_id)` relative to the next cluster's top-left corner.
+    pub fn preview_cells(&self) -> impl Iterator<Item = (i32, i32, u8)> + use<> {
+        let next = self.supply.peek().spawn();
         let left = next.cells().map(|(x, _)| x).min().unwrap_or(0);
-        next.cells().map(|(x, y)| (x - left, y)).collect()
+        next.cells()
+            .map(move |(x, y)| (x - left, y, next.shape as u8))
     }
 
     /// Returns the cumulative score, saturating at [`u64::MAX`].
@@ -324,24 +309,4 @@ impl Game {
     pub const fn is_over(&self) -> bool {
         self.active.is_none()
     }
-}
-
-fn compact(board: &mut Board) -> (u32, u32) {
-    let mut write = board.len();
-    let mut cleared = 0;
-    let mut pairs = 0;
-    let mut below_full = false;
-    for read in (0..board.len()).rev() {
-        let full = !board[read].contains(&0);
-        if full {
-            cleared += 1;
-            pairs += u32::from(below_full);
-        } else {
-            write -= 1;
-            board[write] = board[read];
-        }
-        below_full = full;
-    }
-    board[..write].fill([0; 9]);
-    (cleared, pairs)
 }

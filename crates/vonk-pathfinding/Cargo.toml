@@ -1,0 +1,24 @@
+[package]
+name = "vonk-pathfinding"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "Shortest steps on four-connected boards"
+
+[lints]
+workspace = true
+
+[dependencies]
+vonk-board.workspace = true
+
+[dev-dependencies]
+criterion.workspace = true
+
+[[test]]
+name = "lib"
+path = "src/lib.test.rs"
+
+[[bench]]
+name = "vonk-pathfinding"
+harness = false

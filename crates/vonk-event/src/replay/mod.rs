@@ -39,7 +39,7 @@ impl Replay {
         {
             return Err(StoreError::Corrupt);
         }
-        s.read_range(self.stream_id, from, to)
+        Page::read_checked(s, self.stream_id, from, to)
     }
 }
 /// Lookup of immutable saved runs.

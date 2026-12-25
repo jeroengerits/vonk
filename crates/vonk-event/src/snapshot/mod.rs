@@ -1,6 +1,10 @@
 //! Portable checkpoints at completed, confirmed ticks.
 pub mod portable;
+use crate::stream::format::{HEADER_FIELDS, HeaderRef};
 use crate::stream::*;
+
+const SNAPSHOT_FIELDS: usize = 32;
+
 /// Complete state image. Logical deadlines, RNG state and trace counters belong in `state`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Snapshot {
@@ -54,7 +58,7 @@ impl Snapshot {
             checksum: 0,
         };
         value.size(&s.limits())?;
-        value.checksum = crc(0, &value.body());
+        value.checksum = value.body_checksum();
         Ok(value)
     }
     /// Starts a new timeline at this image. Continue after `last_tick`; earlier inputs are absent.
@@ -69,30 +73,50 @@ impl Snapshot {
             initial: self.state.clone(),
         }
     }
-    fn size(&self, l: &Limits) -> Result<usize, StoreError> {
+    fn header(&self) -> HeaderRef<'_> {
+        HeaderRef {
+            game: self.game,
+            rules: self.rules,
+            tick_rate: self.tick_rate,
+            state_version: self.state_version,
+            seed: self.seed,
+            config: &self.config,
+            initial: &self.state,
+        }
+    }
+
+    pub(crate) fn size(&self, l: &Limits) -> Result<usize, StoreError> {
         if self.revision.0 == 0 {
             return Err(StoreError::Invalid("zero snapshot revision"));
         }
         if self.config.len().max(self.state.len()) > l.payload {
             return Err(StoreError::Capacity);
         }
-        self.branch()
+        self.header()
             .validate(l)?
-            .checked_add(32)
+            .checked_add(SNAPSHOT_FIELDS)
             .filter(|n| *n <= l.bytes)
             .ok_or(StoreError::Capacity)
     }
-    fn body(&self) -> Vec<u8> {
-        let mut data = self.stream_id.0.to_le_bytes().to_vec();
-        data.extend(self.revision.0.to_le_bytes());
-        data.extend(self.last_tick.to_le_bytes());
-        data.extend(self.prefix.to_le_bytes());
-        data.extend(self.branch().encode());
-        data
+    fn write_body(&self, mut put: impl FnMut(&[u8])) {
+        put(&self.stream_id.0.to_le_bytes());
+        put(&self.revision.0.to_le_bytes());
+        put(&self.last_tick.to_le_bytes());
+        put(&self.prefix.to_le_bytes());
+        self.header().write_to(put);
+    }
+
+    fn body_checksum(&self) -> u32 {
+        let mut checksum = 0;
+        self.write_body(|bytes| checksum = crc(checksum, bytes));
+        checksum
     }
     /// Canonical snapshot including its checksum.
     pub fn encode(&self) -> Vec<u8> {
-        let mut data = self.body();
+        let mut data = Vec::with_capacity(
+            HEADER_FIELDS + SNAPSHOT_FIELDS + self.config.len() + self.state.len(),
+        );
+        self.write_body(|bytes| data.extend_from_slice(bytes));
         data.extend(self.checksum.to_le_bytes());
         data
     }
@@ -134,7 +158,7 @@ impl Snapshot {
     /// Verifies image integrity and exact timeline linkage, returning the logical byte charge.
     pub fn validate<S: StreamReader + ?Sized>(&self, s: &S) -> Result<usize, StoreError> {
         let size = self.size(&s.limits())?;
-        if crc(0, &self.body()) != self.checksum {
+        if self.body_checksum() != self.checksum {
             return Err(StoreError::Corrupt);
         }
         let id = self.stream_id;
@@ -166,7 +190,7 @@ fn last_tick<S: StreamReader + ?Sized>(
         at.0.checked_sub(1)
             .ok_or(StoreError::Invalid("zero snapshot revision"))?,
     );
-    s.read_range(id, from, at)?
+    Page::read_checked(s, id, from, at)?
         .batches
         .first()
         .map(|b| b.tick)

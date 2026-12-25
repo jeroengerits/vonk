@@ -19,14 +19,13 @@ fn select(poly: &Poly, n: V) -> Result<(usize, &Face)> {
 }
 
 /// Keeps the polygon on the inward side of a plane, including points within tolerance.
-fn clip(points: &[V], origin: V, n: V, eps: f64) -> Vec<V> {
-    let mut out = vec![];
-    let Some(&mut_start) = points.last() else {
-        return out;
+fn clip(points: &mut Vec<V>, out: &mut Vec<V>, origin: V, n: V, eps: f64) {
+    let Some(mut start) = points.last().copied() else {
+        return;
     };
-    let mut start = mut_start;
-    for &end in points {
-        let a = (start - origin).dot(n);
+    out.clear();
+    let mut a = (start - origin).dot(n);
+    for &end in points.iter() {
         let b = (end - origin).dot(n);
         if (a > eps) != (b > eps) {
             out.push(start + (end - start) * (a / (a - b)).clamp(0., 1.));
@@ -35,8 +34,9 @@ fn clip(points: &[V], origin: V, n: V, eps: f64) -> Vec<V> {
             out.push(end);
         }
         start = end;
+        a = b;
     }
-    out
+    std::mem::swap(points, out);
 }
 
 /// Finds the supporting edge parallel to the selected separating-axis edge.
@@ -96,6 +96,7 @@ pub(crate) fn contacts<const D: usize>(
     let flip = x.n.dot(h.n) < y.n.dot(-h.n);
     let (reference, incident, n) = if flip { (y, x, -h.n) } else { (x, y, h.n) };
     let mut points = incident.points.clone();
+    let mut scratch = Vec::with_capacity(points.len() + 1);
     let r = &reference.points;
     if D == 2 {
         let tangent = n.perp();
@@ -104,12 +105,12 @@ pub(crate) fn contacts<const D: usize>(
         } else {
             tangent
         };
-        points = clip(&points, r[0], -t, eps);
-        points = clip(&points, r[1], t, eps);
+        clip(&mut points, &mut scratch, r[0], -t, eps);
+        clip(&mut points, &mut scratch, r[1], t, eps);
     } else {
         for (&p, &q) in r.iter().zip(r.iter().cycle().skip(1)) {
             if let Some(side) = (q - p).cross(n).unit() {
-                points = clip(&points, p, side, eps);
+                clip(&mut points, &mut scratch, p, side, eps);
             }
         }
     }

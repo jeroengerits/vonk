@@ -22,6 +22,27 @@ fn simulation(c: &mut Criterion) {
     read!(
         active, landing, preview, board, score, level, lines, is_over
     );
+    c.bench_function("Game/active_cells", |b| {
+        b.iter(|| {
+            black_box(&g).active_cells().for_each(|cell| {
+                black_box(cell);
+            })
+        })
+    });
+    c.bench_function("Game/landing_cells", |b| {
+        b.iter(|| {
+            black_box(&g).landing_cells().for_each(|cell| {
+                black_box(cell);
+            })
+        })
+    });
+    c.bench_function("Game/preview_cells", |b| {
+        b.iter(|| {
+            black_box(&g).preview_cells().for_each(|cell| {
+                black_box(cell);
+            })
+        })
+    });
 }
 
 criterion_group!(benches, simulation);

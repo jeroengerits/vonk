@@ -6,7 +6,9 @@ use crate::{
     store::RecordingStore,
     stream::{
         Limits, Page, Revision, StoreError, StreamHeader, StreamId, StreamReader, TickBatch, crc,
-        format::{Archive, Temporary, batch_prefix, replace},
+        format::{
+            Archive, BATCH_FIELDS, EVENT_FIELDS, HEADER_FIELDS, Temporary, batch_prefix, replace,
+        },
     },
 };
 use std::{
@@ -21,8 +23,7 @@ const MAGIC: &[u8; 8] = b"VONKRPLY";
 const MIN_FILE: usize = 106;
 const MIN_RECORD: usize = 36;
 const DESCRIPTOR: usize = 28;
-const MIN_HEADER: usize = 44;
-const EMPTY_BATCH_CHARGE: usize = 24;
+const EMPTY_BATCH_CHARGE: usize = BATCH_FIELDS + size_of::<u64>();
 
 struct Budget {
     bytes: usize,
@@ -37,7 +38,8 @@ impl Budget {
             || target.0 > limits.batches as u64
             || target.0 > (limits.archive.saturating_sub(MIN_FILE) / MIN_RECORD) as u64
             || target.0
-                > (limits.bytes.saturating_sub(DESCRIPTOR + MIN_HEADER) / EMPTY_BATCH_CHARGE) as u64
+                > (limits.bytes.saturating_sub(DESCRIPTOR + HEADER_FIELDS) / EMPTY_BATCH_CHARGE)
+                    as u64
         {
             return Err(StoreError::Capacity);
         }
@@ -93,26 +95,25 @@ pub fn save_replay_to(
     archive.put(&id.0.to_le_bytes())?;
     archive.put(&target.0.to_le_bytes())?;
     archive.put(&replay.prefix.to_le_bytes())?;
-    let header = replay.header.encode();
-    archive.section(&header)?;
-    let mut prefix = crc(0, &header);
+    let mut bytes = replay.header.encode();
+    archive.section(&bytes)?;
+    let mut prefix = crc(0, &bytes);
     archive.put(&prefix.to_le_bytes())?;
     let mut at = Revision(0);
     let mut last = None;
     while at < target {
-        let page = source.read_range(id, at, target)?;
-        if page.batches.is_empty() || page.batches.len() > limits.page {
-            return Err(StoreError::CorruptBatch(id, at));
-        }
+        let page = Page::read_checked(source, id, at, target)?;
         for batch in page.batches {
-            if at >= target {
-                return Err(StoreError::Corrupt);
-            }
-            budget.charge(batch.validate(&limits)?, batch.events.len())?;
+            let charge = batch.validate(&limits)?;
+            budget.charge(charge, batch.events.len())?;
             archive.put(&at.0.to_le_bytes())?;
             at = at.advance(last, &batch)?;
             last = Some(batch.tick);
-            let bytes = batch.encode();
+            bytes.clear();
+            bytes
+                .try_reserve(charge - size_of::<u64>())
+                .map_err(|_| StoreError::Capacity)?;
+            batch.write_to(|part| bytes.extend_from_slice(part));
             archive.section(&bytes)?;
             prefix = batch_prefix(prefix, &bytes);
             archive.put(&prefix.to_le_bytes())?;
@@ -122,14 +123,11 @@ pub fn save_replay_to(
                 return Err(StoreError::Corrupt);
             }
         }
-        if page.next != (at < target).then_some(at) {
-            return Err(StoreError::Corrupt);
-        }
     }
     if prefix != replay.prefix {
         return Err(StoreError::Corrupt);
     }
-    archive.section(&image.map(Snapshot::encode).unwrap_or_default())?;
+    archive.section(&image.map_or_else(Vec::new, Snapshot::encode))?;
     archive.finish()
 }
 
@@ -180,8 +178,12 @@ pub fn load_replay_from(
     let target = Revision(archive.u64()?);
     let mut budget = Budget::new(limits, target)?;
     let prefix = archive.u32()?;
-    let max_header = limits.payload.saturating_mul(2).saturating_add(MIN_HEADER);
-    let bytes = archive.bytes(max_header.min(budget.bytes))?;
+    let max_header = limits
+        .payload
+        .saturating_mul(2)
+        .saturating_add(HEADER_FIELDS);
+    let mut bytes = Vec::new();
+    archive.read_section(max_header.min(budget.bytes), &mut bytes)?;
     budget.charge(bytes.len(), 0)?;
     let header = StreamHeader::decode(&bytes, &limits)?;
     let mut running = crc(0, &bytes);
@@ -199,9 +201,9 @@ pub fn load_replay_from(
         budget.charge(8, 0)?;
         let max_batch = budget
             .events
-            .saturating_mul(limits.payload.saturating_add(22))
-            .saturating_add(16);
-        let bytes = archive.bytes(budget.bytes.min(max_batch))?;
+            .saturating_mul(limits.payload.saturating_add(EVENT_FIELDS))
+            .saturating_add(BATCH_FIELDS);
+        archive.read_section(budget.bytes.min(max_batch), &mut bytes)?;
         running = batch_prefix(running, &bytes);
         if archive.u32()? != running {
             return Err(StoreError::CorruptBatch(stream_id, at));
@@ -228,7 +230,7 @@ pub fn load_replay_from(
     } else {
         snapshot_limit(&limits).min(budget.bytes)
     };
-    let bytes = archive.bytes(max_image)?;
+    archive.read_section(max_image, &mut bytes)?;
     archive.verify()?;
     let image = (!bytes.is_empty())
         .then(|| Snapshot::decode(&bytes, &limits))
@@ -328,13 +330,18 @@ impl StreamReader for LoadedReplay {
         let mut stage = self.stage.borrow_mut();
         let (mut start, mut prefix) = stage.entry(from.0)?;
         let mut batches = Vec::new();
+        let mut bytes = Vec::new();
         for offset in from.0..end.0 {
             let (stop, expected) = stage.entry(offset + 1)?;
             let size = stop
                 .checked_sub(start)
                 .filter(|n| *n <= self.limits.bytes as u64)
                 .ok_or(StoreError::Corrupt)?;
-            let mut bytes = vec![0; size as usize];
+            let size = usize::try_from(size).map_err(|_| StoreError::Capacity)?;
+            bytes
+                .try_reserve(size.saturating_sub(bytes.len()))
+                .map_err(|_| StoreError::Capacity)?;
+            bytes.resize(size, 0);
             stage.data.read_at(start, &mut bytes)?;
             if batch_prefix(prefix, &bytes) != expected {
                 return Err(StoreError::CorruptBatch(id, Revision(offset)));

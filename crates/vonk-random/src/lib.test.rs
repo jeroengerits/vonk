@@ -3,6 +3,17 @@
 use vonk_random::Random;
 
 #[test]
+fn bag_restarts_from_canonical_order() {
+    let mut random = Random::new(73);
+    let mut bag = vonk_random::ShuffleBag::new(73, [1, 2, 3, 4]);
+    for _ in 0..10 {
+        let mut expected = [1, 2, 3, 4];
+        random.shuffle(&mut expected);
+        assert_eq!(std::array::from_fn(|_| bag.draw()), expected);
+    }
+}
+
+#[test]
 fn zero_seed_matches_splitmix64() {
     let mut random = Random::new(0);
     assert_eq!(random.state(), 0);

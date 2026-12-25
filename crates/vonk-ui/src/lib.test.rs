@@ -1,6 +1,16 @@
 use vonk_ui::Menu;
 
 #[test]
+fn layout_gaps_and_disabled_items_do_not_hit() {
+    let mut menu = Menu::new(3);
+    let bounds = vonk_ui::vertical::<3>(5, 10, 20, 8, 10);
+    menu.set_enabled(1, false);
+    assert_eq!(menu.hit_test(5, 18, &bounds), None);
+    assert_eq!(menu.hit_test(5, 21, &bounds), None);
+    assert_eq!(menu.hit_test(24, 37, &bounds), Some(2));
+}
+
+#[test]
 fn empty_menu_ignores_navigation_and_activation() {
     let mut menu = Menu::new(0);
     menu.next_item();

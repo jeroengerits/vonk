@@ -11,6 +11,22 @@ fn active_mixer() -> Mixer {
 }
 
 fn bench(c: &mut Criterion) {
+    use vonk_audio::Tone;
+    c.bench_function("Mixer/sweep", |b| {
+        b.iter_batched_ref(
+            || Mixer::new(1),
+            |m| m.sweep(480, 440., 220., 0.1),
+            BatchSize::SmallInput,
+        )
+    });
+    c.bench_function("Tone/new", |b| b.iter(|| Tone::new(black_box(440.), 480)));
+    c.bench_function("Tone/mix", |b| {
+        b.iter_batched_ref(
+            || (Tone::new(440., 480).unwrap(), [0.; 480]),
+            |(tone, buf)| tone.mix(buf),
+            BatchSize::SmallInput,
+        )
+    });
     c.bench_function("Mixer/new", |b| b.iter(|| Mixer::new(black_box(3))));
     c.bench_function("Mixer/play", |b| {
         b.iter_batched_ref(

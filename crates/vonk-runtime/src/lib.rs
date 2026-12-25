@@ -1,0 +1,160 @@
+//! Drive a game with ordered events and elapsed nanoseconds.
+//!
+//! [`advance`] needs no window. The optional `desktop` feature adds a paced
+//! loop with presentation and mono audio buffering.
+//!
+//! ```
+//! use vonk_runtime::{advance,Application,Event};
+//! struct Counter(u64);
+//! impl Application for Counter {
+//!     fn update(&mut self, ns:u64)->vonk_runtime::Result<()> { self.0+=ns; Ok(()) }
+//! }
+//! let mut app=Counter(0);
+//! advance(&mut app, [], 10)?;
+//! assert!(advance(&mut app,[Event::Quit],20)?.quit);
+//! assert_eq!(app.0,10);
+//! # Ok::<(),Box<dyn std::error::Error>>(())
+//! ```
+#![forbid(unsafe_code)]
+pub use vonk_window::Event;
+/// Platform or game failure.
+pub type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
+
+/// Callbacks shared by scripted and interactive frames.
+pub trait Application {
+    /// Handles a platform event other than quit.
+    fn event(&mut self, _event: Event) {}
+    /// Requests orderly shutdown before another update.
+    fn quitting(&self) -> bool {
+        false
+    }
+    /// Flushes game-owned state on orderly shutdown.
+    fn shutdown(&mut self) {}
+    /// Advances the game by elapsed nanoseconds.
+    ///
+    /// # Errors
+    /// Return a simulation or persistence error to terminate execution.
+    fn update(&mut self, ns: u64) -> Result<()>;
+    /// Identifies the current sound context. A change discards queued samples.
+    fn audio_context(&self) -> u64 {
+        0
+    }
+    /// Indicates that the game has no audio to produce.
+    fn muted(&self) -> bool {
+        true
+    }
+    /// Writes mono samples when audio is enabled.
+    fn mix(&mut self, output: &mut [f32]) {
+        output.fill(0.);
+    }
+}
+
+/// Presentation decisions following a single event batch.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct Frame {
+    /// Stop driving this application.
+    pub quit: bool,
+    /// Present even when the image is unchanged.
+    pub refresh: bool,
+    /// Discard audio belonging to an earlier state.
+    pub clear_audio: bool,
+}
+
+/// Dispatches events in order and advances once unless shutdown was requested.
+///
+/// # Errors
+/// Propagates [`Application::update`] failures.
+pub fn advance(
+    app: &mut impl Application,
+    events: impl IntoIterator<Item = Event>,
+    ns: u64,
+) -> Result<Frame> {
+    let mut frame = Frame::default();
+    let previous = (app.audio_context(), app.muted());
+    for event in events {
+        match event {
+            Event::Quit => {
+                frame.quit = true;
+                break;
+            }
+            Event::Focus(_) => {
+                frame.refresh = true;
+                frame.clear_audio = true;
+            }
+            Event::Resized(..) => frame.refresh = true,
+            _ => {}
+        }
+        app.event(event);
+    }
+    if !frame.quit && !app.quitting() {
+        app.update(ns)?;
+    }
+    frame.quit |= app.quitting();
+    if frame.quit {
+        app.shutdown();
+    }
+    frame.clear_audio |= previous != (app.audio_context(), app.muted());
+    Ok(frame)
+}
+
+/// RGB presentation for a desktop application.
+#[cfg(feature = "desktop")]
+pub trait View<A> {
+    /// Updates the image and reports whether its pixels changed.
+    fn update(&mut self, app: &A) -> bool;
+    /// Supplies the current packed RGB image.
+    fn pixels(&self) -> &[u8];
+}
+
+/// Runs a paced desktop loop on the main thread with an already initialized window.
+///
+/// A frame limit allows finite presentation checks without requesting shutdown.
+/// The game owns fixed-step catch-up, focus policy and the initial image.
+///
+/// # Errors
+/// Propagates application and presentation failures.
+#[cfg(feature = "desktop")]
+pub fn run<A: Application>(
+    window: &mut vonk_window::Window,
+    app: &mut A,
+    view: &mut impl View<A>,
+    period: std::time::Duration,
+    limit: Option<usize>,
+) -> Result<()> {
+    use std::time::{Duration, Instant};
+    let mut last = Instant::now();
+    let mut presented = last;
+    let mut samples = [0.; 1600];
+    for i in 0..limit.unwrap_or(usize::MAX) {
+        let now = Instant::now();
+        let delta = now.duration_since(last).as_nanos();
+        last = now;
+        let frame = advance(app, window.poll(), u64::try_from(delta).unwrap_or(u64::MAX))?;
+        if frame.quit {
+            break;
+        }
+        if frame.clear_audio {
+            window.clear_audio();
+        }
+        if !app.muted() {
+            let needed = samples.len().saturating_sub(window.queued_samples());
+            if needed > 0 {
+                app.mix(&mut samples[..needed]);
+                if samples[..needed].iter().any(|&v| v != 0.) {
+                    window.queue_audio(&samples[..needed]);
+                }
+            }
+        }
+        if view.update(app)
+            || frame.refresh
+            || now.duration_since(presented) >= Duration::from_secs(1)
+        {
+            window.present(view.pixels())?;
+            presented = now;
+        }
+        if Some(i + 1) != limit {
+            std::thread::sleep(period.saturating_sub(now.elapsed()));
+        }
+    }
+    Ok(())
+}

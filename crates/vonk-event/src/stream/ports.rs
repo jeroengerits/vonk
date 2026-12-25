@@ -14,6 +14,32 @@ pub trait StreamReader {
     /// Stored running checksum at an exact confirmed revision.
     fn prefix(&self, id: StreamId, at: Revision) -> Result<u32, StoreError>;
 }
+
+impl Page {
+    pub(crate) fn read_checked(
+        source: &(impl StreamReader + ?Sized),
+        id: StreamId,
+        from: Revision,
+        to: Revision,
+    ) -> Result<Self, StoreError> {
+        let page = source.read_range(id, from, to)?;
+        let count = page.batches.len();
+        let end = from
+            .0
+            .checked_add(count as u64)
+            .map(Revision)
+            .ok_or(StoreError::CorruptBatch(id, from))?;
+        if end > to
+            || (from < to && count == 0)
+            || count > source.limits().page
+            || page.next != (end < to).then_some(end)
+        {
+            return Err(StoreError::CorruptBatch(id, from));
+        }
+        Ok(page)
+    }
+}
+
 /// A failed append retains the attempted input for reconciliation or explicit retry.
 #[derive(PartialEq, Eq)]
 pub struct AppendError {

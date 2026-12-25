@@ -3,7 +3,7 @@ mod memory;
 #[cfg(feature = "sqlite")]
 mod sqlite;
 pub use crate::stream::{Limits, Operation, StoreError};
-use crate::stream::{StreamAppender, StreamReader};
+use crate::stream::{Page, StreamAppender, StreamReader};
 pub use memory::InMemoryEventStore;
 #[cfg(feature = "sqlite")]
 pub use sqlite::SqliteEventStore;
@@ -86,15 +86,9 @@ pub(crate) fn stage_import(
     stage.create_stream(id, r.header.clone())?;
     let mut offset = Revision(0);
     while offset < r.target {
-        let page = source.read_range(id, offset, r.target)?;
-        if page.batches.is_empty() || page.batches.len() > source.limits().page {
-            return Err(StoreError::CorruptBatch(id, offset));
-        }
+        let page = Page::read_checked(source, id, offset, r.target)?;
         for b in page.batches {
             offset = stage.append(id, offset, b).map_err(|e| e.reason)?;
-        }
-        if offset > r.target || page.next != (offset < r.target).then_some(offset) {
-            return Err(StoreError::Corrupt);
         }
     }
     if stage.prefix(id, r.target)? != r.prefix {

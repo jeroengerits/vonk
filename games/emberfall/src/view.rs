@@ -1,37 +1,99 @@
-use crate::host::{Host, Result, Screen};
+use crate::host::{Host, Impact, MENU_HEIGHT, MENU_WIDTH, MENU_X, Result, Screen};
+use emberfall::Game;
 use vonk_core::{
-    asset::Assets,
     render::{Canvas, Color, Rect},
     text::{FONT, Font},
 };
 
 pub const WIDTH: u32 = 640;
 pub const HEIGHT: u32 = 480;
-const COAL: Color = Color::rgb(20, 18, 30);
-const GOLD: Color = Color::rgb(255, 194, 94);
-const IVORY: Color = Color::rgb(255, 235, 201);
-const ASH: Color = Color::rgb(191, 171, 183);
-const COPPER: Color = Color::rgb(206, 93, 56);
-const FIRE: Color = Color::rgb(253, 120, 60);
-const OXIDE: Color = Color::rgb(96, 54, 57);
-const BRICK: Color = Color::rgb(56, 38, 51);
+const COAL: Color = Color::rgb(18, 15, 29);
+const GOLD: Color = Color::rgb(255, 190, 81);
+const IVORY: Color = Color::rgb(255, 239, 205);
+const ASH: Color = Color::rgb(207, 183, 190);
+const COPPER: Color = Color::rgb(193, 81, 49);
+const FIRE: Color = Color::rgb(255, 117, 55);
+const OXIDE: Color = Color::rgb(116, 56, 59);
+const BRICK: Color = Color::rgb(58, 36, 52);
+const NIGHT: Color = Color::rgb(12, 12, 25);
 const PITCH: i32 = 26;
-const X: i32 = 344;
-const Y: i32 = 32;
+const X: i32 = 203;
+const Y: i32 = 24;
+const TILE: [(Color, Color); 6] = [
+    (GOLD, Color::rgb(177, 81, 31)),
+    (Color::rgb(100, 211, 191), Color::rgb(37, 105, 121)),
+    (Color::rgb(243, 98, 101), Color::rgb(148, 48, 71)),
+    (FIRE, Color::rgb(157, 51, 35)),
+    (Color::rgb(186, 139, 247), Color::rgb(97, 63, 154)),
+    (Color::rgb(117, 175, 255), Color::rgb(53, 78, 159)),
+];
+
+#[derive(PartialEq, Eq)]
+struct Scene {
+    screen: Screen,
+    selection: Option<usize>,
+    muted: bool,
+    has_save: bool,
+    message: &'static str,
+    best: u64,
+    score: u64,
+    lines: u32,
+    board: [[u8; 9]; 16],
+    falling: [(i32, i32, u8); 5],
+    next: u8,
+    title_phase: i32,
+    impact: Option<Impact>,
+    progress: Option<usize>,
+}
+
+impl Scene {
+    fn capture(host: &Host) -> Self {
+        let game = host.game();
+        let mut falling = [(0, 0, 0); 5];
+        for (slot, cell) in falling.iter_mut().zip(game.active_cells()) {
+            *slot = cell;
+        }
+        Self {
+            screen: host.screen(),
+            selection: host.selected(),
+            muted: host.muted(),
+            has_save: host.has_save(),
+            message: host.message(),
+            best: host.best(),
+            score: game.score(),
+            lines: game.lines(),
+            board: *game.board(),
+            falling,
+            next: game.preview_cells().next().map_or(0, |c| c.2),
+            title_phase: host.title_phase(),
+            impact: host.impact().map(|mut effect| {
+                effect.age = vonk_core::animation::frame(
+                    u64::from(effect.age),
+                    3,
+                    7,
+                    vonk_core::animation::Mode::Once,
+                ) as u8;
+                effect
+            }),
+            progress: host.replay_progress(),
+        }
+    }
+}
 
 pub struct View {
     canvas: Canvas,
     font: Font,
+    last: Option<Scene>,
+    digits: String,
 }
 
 impl View {
     pub fn new() -> Result<Self> {
-        let mut assets = Assets::new(65536);
-        assets.insert("kiln", FONT)?;
-        let font = Font::decode(assets.get("kiln").ok_or("missing typeface")?)?;
         Ok(Self {
             canvas: Canvas::new(WIDTH, HEIGHT)?,
-            font,
+            font: Font::decode(FONT)?,
+            last: None,
+            digits: String::with_capacity(24),
         })
     }
 
@@ -48,169 +110,543 @@ impl View {
         self.text(text, center - (width / 2) as i32, y, scale, color);
     }
 
-    fn ember(&mut self, x: i32, y: i32, kind: u8) {
-        let fill = [
-            FIRE,
-            GOLD,
-            Color::rgb(208, 77, 66),
-            Color::rgb(237, 149, 86),
-            Color::rgb(191, 110, 93),
-        ][usize::from(kind) % 5];
-        self.rect(x + 1, y + 1, 24, 24, OXIDE);
-        self.rect(x + 1, y + 1, 24, 20, fill);
-        self.rect(x + 2, y + 2, 21, 2, IVORY);
-        self.rect(x + 1, y + 4, 2, 16, GOLD);
-        self.rect(x + 9, y + 8, 7, 7, OXIDE);
-        self.rect(x + 11, y + 10, 3, 3, IVORY);
+    fn number(&mut self, value: impl std::fmt::Display, cx: i32, y: i32, scale: u32, color: Color) {
+        use std::fmt::Write;
+        self.digits.clear();
+        let _ = write!(self.digits, "{value}");
+        let scale = scale.min(27 / self.digits.len() as u32).max(1);
+        let width = self.font.measure(&self.digits, scale).0;
+        self.font.draw(
+            &mut self.canvas,
+            &self.digits,
+            cx - (width / 2) as i32,
+            y,
+            scale,
+            color,
+        );
     }
 
-    fn kiln(&mut self, host: &Host) {
-        let game = host.game();
-        self.rect(X - 10, Y - 10, 254, 436, BRICK);
-        for side in [X - 8, X + 236] {
-            for row in 0..16 {
-                self.rect(side, Y + row * PITCH, 6, 24, OXIDE);
-                self.rect(side, Y + row * PITCH, 6, 3, COPPER);
+    fn diamond(&mut self, x: i32, y: i32, r: u32, ink: Color) {
+        self.canvas.diamond(x, y, r, ink);
+    }
+
+    fn line(&mut self, cx: i32, y: i32) {
+        self.rect(cx - 68, y, 136, 1, OXIDE);
+        self.diamond(cx, y, 4, COPPER);
+        self.diamond(cx, y, 2, GOLD);
+    }
+
+    fn pine(&mut self, x: i32, y: i32, size: i32, ink: Color) {
+        self.rect(
+            x - size / 2,
+            y + 4 * size,
+            size.cast_unsigned(),
+            (12 * size).cast_unsigned(),
+            ink,
+        );
+        for layer in 0..4 {
+            for row in 0..=layer + 3 {
+                let half = (row * size + 1) / 2;
+                self.rect(
+                    x - half,
+                    y + (layer * 2 + row) * size,
+                    (2 * half + 1).cast_unsigned(),
+                    size.cast_unsigned(),
+                    ink,
+                );
             }
         }
-        self.rect(X - 2, Y - 2, 238, 420, COAL);
+    }
+
+    fn sunset(&mut self) {
+        let bands = [
+            (0, Color::rgb(26, 19, 44)),
+            (32, Color::rgb(41, 25, 55)),
+            (68, Color::rgb(63, 33, 64)),
+            (96, Color::rgb(96, 42, 69)),
+            (124, Color::rgb(148, 54, 68)),
+            (144, Color::rgb(209, 74, 56)),
+            (164, FIRE),
+            (184, GOLD),
+        ];
+        for (i, &(y, ink)) in bands.iter().enumerate() {
+            let bottom = bands.get(i + 1).map_or(268, |b| b.0);
+            self.rect(0, y, WIDTH, (bottom - y).cast_unsigned(), ink);
+        }
+        for i in 0..54 {
+            let x = (97 * i + 21) % 640;
+            let y = (41 * i * i + 17) % 128;
+            self.diamond(
+                x,
+                y,
+                u32::from(i % 7 == 0),
+                if i % 3 == 0 { GOLD } else { ASH },
+            );
+        }
+        for (x, y, w) in [
+            (0, 136, 68),
+            (81, 151, 87),
+            (185, 161, 46),
+            (417, 146, 78),
+            (509, 151, 44),
+            (552, 132, 88),
+        ] {
+            self.rect(x, y, w, 4, COPPER);
+            self.rect(x + 12, y - 4, w / 2, 4, COPPER);
+        }
+        for dy in (-36_i32..=36).step_by(2) {
+            let half = (36 * 36 - dy * dy).isqrt();
+            self.rect(
+                430 - half,
+                172 + dy,
+                (2 * half).cast_unsigned(),
+                2,
+                Color::rgb(255, 215, 119),
+            );
+        }
+    }
+
+    fn mountain(&mut self) {
+        for i in 0..160_i32 {
+            let x = i * 4;
+            let d = (i - 80).abs();
+            let ridge = 147 + (i * 13 % 47 - 24).abs() / 4 + (i % 37 - 18).abs() * 3;
+            self.rect(x, ridge, 4, 115, Color::rgb(159, 58, 64));
+            let slope = 150 + (d - 4).max(0) * 2 + (i * 7 % 4) * 2;
+            self.rect(x, slope, 4, 116, Color::rgb(83, 37, 61));
+            let peak = 154 + (d - 5).max(0) * 3 + (i * 7 % 5);
+            self.rect(x, peak, 4, 108, BRICK);
+            let bank = 248 - d + ((i * 11) % 7);
+            self.rect(x, bank, 4, 190, Color::rgb(42, 25, 46));
+            self.rect(x, 244 - d / 2 + (i * 5 % 9), 4, 280, COAL);
+        }
+        let bends = [0, -1, -1, 0, 1, 1, 2, 2, 1, 0, -1, -1, -2, -2, -2, -1, 0];
+        for (j, bend) in (0..).zip(bends) {
+            let y = 154 + j * 3;
+            for (x, w) in [
+                (315 + bend * 3, 7),
+                (302 - j * 2 - bend, 3),
+                (333 + j * 2 + bend, 4),
+            ] {
+                self.rect(x - 2, y, w + 4, 3, COPPER);
+                self.rect(x, y, w, 3, if j < 5 { GOLD } else { FIRE });
+            }
+        }
+        self.rect(296, 152, 52, 4, GOLD);
+        self.rect(304, 150, 34, 3, IVORY);
+    }
+
+    fn forest(&mut self) {
+        self.rect(0, 222, WIDTH, HEIGHT - 222, COAL);
+        for i in 0..39_i32 {
+            let x = (i * 79) % 640;
+            let edge = (320 - x).abs();
+            let size = 2 + i % 4;
+            self.pine(x, 247 - edge / 5 - size * 10, size, COAL);
+        }
+        for (x, y, s) in [
+            (0, 109, 14),
+            (51, 151, 11),
+            (99, 204, 8),
+            (608, 126, 14),
+            (551, 199, 9),
+            (494, 227, 6),
+            (143, 233, 6),
+        ] {
+            self.pine(x, y, s, NIGHT);
+        }
+        for i in 0..160_i32 {
+            let x = i * 4;
+            let bank = 277 - (i - 80).abs() / 2 + i * 11 % 7;
+            self.rect(x, bank, 4, HEIGHT, NIGHT);
+        }
+    }
+
+    fn title(&mut self, phase: i32) {
+        self.sunset();
+        self.mountain();
+        self.forest();
+        for i in 0..48 {
+            let x = (i * 137 + 23) % 640;
+            let ember = vonk_core::particle::Particle {
+                origin: [x, 426],
+                velocity: [0, -1],
+                lifetime: 240,
+            };
+            let Some([x, y]) = ember.repeating(
+                (phase * (1 + i % 3)).cast_unsigned().into(),
+                (i * 37).cast_unsigned(),
+            ) else {
+                continue;
+            };
+            if (191..449).contains(&x) {
+                continue;
+            }
+            self.rect(
+                x,
+                y,
+                2,
+                if i % 3 == 0 { 5 } else { 2 },
+                if i % 4 == 0 { GOLD } else { COPPER },
+            );
+        }
+        for i in 0..16 {
+            let rise = (i * 19 + phase) % 30;
+            self.rect(
+                297 + i * 3 + (rise / 4) * (i % 3 - 1),
+                150 - rise,
+                2,
+                3,
+                IVORY,
+            );
+        }
+        self.logo();
+        self.centered("FILL THE ROWS. FEED THE FIRE.", 320, 229, 2, IVORY);
+    }
+
+    fn logo(&mut self) {
+        let word = "EMBERFALL";
+        for (dx, dy, ink) in [
+            (-4, 0, NIGHT),
+            (4, 0, NIGHT),
+            (-4, 10, NIGHT),
+            (4, 10, NIGHT),
+            (0, -4, NIGHT),
+            (0, 14, NIGHT),
+            (0, 10, OXIDE),
+            (0, 6, COPPER),
+        ] {
+            self.centered(word, 320 + dx, 42 + dy, 10, ink);
+        }
+        for (i, ch) in word.bytes().enumerate() {
+            let start = 3 + (ch - b' ') as usize * 7;
+            for (row, &bits) in FONT[start..start + 7].iter().enumerate() {
+                for col in 0..5 {
+                    if bits & (16 >> col) == 0 {
+                        continue;
+                    }
+                    let x = 55 + i as i32 * 60 + col * 10;
+                    let y = 42 + row as i32 * 10;
+                    self.rect(
+                        x,
+                        y,
+                        10,
+                        10,
+                        [
+                            IVORY,
+                            IVORY,
+                            Color::rgb(255, 224, 153),
+                            GOLD,
+                            GOLD,
+                            Color::rgb(255, 157, 63),
+                            FIRE,
+                        ][row],
+                    );
+                    if row == 0 || FONT[start + row - 1] & (16 >> col) == 0 {
+                        self.rect(x, y, 10, 2, Color::rgb(255, 255, 225));
+                    }
+                }
+            }
+        }
+    }
+
+    fn ember(&mut self, x: i32, y: i32, kind: u8, lit: bool) {
+        let (fill, shade) = TILE[usize::from(kind - 1)];
+        self.rect(x + 1, y + 1, 24, 24, if lit { IVORY } else { shade });
+        self.rect(x + 3, y + 3, 20, 20, shade);
+        self.rect(x + 3, y + 3, 20, 17, fill);
+        self.rect(x + 4, y + 3, 17, 2, IVORY);
+        self.rect(x + 3, y + 5, 2, 9, IVORY);
+        self.diamond(x + 13, y + 12, 5, shade);
+        self.diamond(x + 13, y + 11, if lit { 4 } else { 2 }, IVORY);
+    }
+
+    fn kiln(&mut self, game: &Game, effect: Option<Impact>) {
+        let danger = game.board()[..4].iter().flatten().any(|&v| v != 0);
+        let edge = if danger { FIRE } else { COPPER };
+        self.rect(X - 11, Y - 10, 256, 436, BRICK);
+        for x in [X - 11, X + 236] {
+            for row in 0..16 {
+                let y = Y + row * PITCH;
+                self.rect(x, y, 9, 25, OXIDE);
+                self.rect(x, y, 9, 3, edge);
+                self.rect(x + 3, y + 9, 3, 4, BRICK);
+            }
+        }
+        for y in [Y - 10, Y + 418] {
+            self.rect(X - 11, y, 256, 2, edge);
+            for x in [X - 7, X + 240] {
+                self.diamond(x, y + 3, 5, COPPER);
+                self.diamond(x, y + 3, 2, GOLD);
+            }
+        }
+        self.rect(X - 2, Y - 2, 238, 420, NIGHT);
         for (row, cells) in game.board().iter().enumerate() {
-            for (col, &cell) in cells.iter().enumerate() {
+            for (col, &kind) in cells.iter().enumerate() {
                 let x = X + col as i32 * PITCH;
                 let y = Y + row as i32 * PITCH;
-                if cell == 0 {
-                    self.rect(x + 1, y + 1, 24, 24, Color::rgb(35, 28, 43));
-                    self.rect(x + 12, y + 12, 2, 2, BRICK);
+                if kind == 0 {
+                    self.rect(x + 1, y + 1, 24, 24, Color::rgb(32, 26, 43));
+                    self.rect(x + 12, y + 12, 2, 2, Color::rgb(61, 44, 61));
                 } else {
-                    self.ember(x, y, cell);
+                    self.ember(x, y, kind, false);
                 }
             }
         }
-        if !game.is_over() {
-            for (x, y) in game.landing() {
-                let (x, y) = (X + x * PITCH, Y + y * PITCH);
-                self.rect(x + 2, y + 2, 22, 22, COPPER);
-                self.rect(x + 4, y + 4, 18, 18, COAL);
-            }
-            for (x, y) in game.active() {
-                if y >= 0 {
-                    self.ember(X + x * PITCH, Y + y * PITCH, 1);
+        let mut projected = [0_u8; 16];
+        for (x, y) in game.landing_cells() {
+            projected[y.cast_unsigned() as usize] += 1;
+            let (x, y) = (X + x * PITCH, Y + y * PITCH);
+            self.rect(x + 2, y + 2, 22, 22, GOLD);
+            self.rect(x + 4, y + 4, 18, 18, BRICK);
+            self.diamond(x + 13, y + 13, 2, COPPER);
+        }
+        for (x, y, k) in game.active_cells() {
+            self.ember(X + x * PITCH, Y + y * PITCH, k, true);
+        }
+        for (row, count) in projected.into_iter().enumerate() {
+            if count > 0
+                && game.board()[row].iter().filter(|&&c| c == 0).count() == usize::from(count)
+            {
+                let top = Y + row as i32 * PITCH;
+                for x in [X - 7, X + 240] {
+                    self.diamond(x, top + 13, 6, GOLD);
+                    self.diamond(x, top + 13, 3, IVORY);
                 }
+                self.rect(X, top, 234, 1, GOLD);
+                self.rect(X, top + 25, 234, 1, GOLD);
             }
         }
         for i in 0..9 {
-            self.rect(X + i * 26 + 2, 451, 22, 3, FIRE);
-        }
-    }
-
-    fn flame(&mut self) {
-        for (row, pattern) in [
-            "       r   ",
-            "      rr   ",
-            "     rrr   ",
-            "  r rror   ",
-            "  rrooorr  ",
-            " rrooyoorr ",
-            " rooyyyor r",
-            "rooyyyyoorr",
-            "royywwyyyor",
-            "roywwwwyyor",
-            " roowwwyor ",
-            "  rrooorr  ",
-        ]
-        .iter()
-        .enumerate()
-        {
-            for (column, pixel) in pattern.bytes().enumerate() {
-                let color = match pixel {
-                    b'r' => COPPER,
-                    b'o' => FIRE,
-                    b'y' => GOLD,
-                    b'w' => IVORY,
-                    _ => continue,
-                };
-                self.rect(129 + column as i32 * 7, 49 + row as i32 * 7, 7, 7, color);
-            }
-        }
-    }
-
-    fn hud(&mut self, host: &Host) {
-        let game = host.game();
-        self.text("SCORE", 40, 91, 2, ASH);
-        let score = game.score().to_string();
-        self.text(&score, 40, 114, if score.len() > 10 { 2 } else { 4 }, IVORY);
-        self.text("LEVEL", 40, 172, 2, ASH);
-        self.text(&game.level().to_string(), 40, 198, 2, GOLD);
-        self.text("ROWS", 170, 172, 2, ASH);
-        self.text(&game.lines().to_string(), 170, 198, 2, GOLD);
-        self.text("NEXT", 40, 246, 2, ASH);
-        for (x, y) in game.preview() {
-            self.ember(40 + x * 26, 272 + y * 26, 1);
-        }
-        self.text("ARROWS  MOVE", 174, 270, 1, IVORY);
-        self.text("UP      ROTATE", 174, 287, 1, IVORY);
-        self.text("SPACE   DROP", 174, 304, 1, IVORY);
-        self.text("ESC     PAUSE", 174, 321, 1, IVORY);
-        self.text("S SAVE   L LOAD", 174, 338, 1, ASH);
-        self.text("P REPLAY", 174, 355, 1, ASH);
-    }
-
-    pub fn draw(&mut self, host: &Host) -> &[u8] {
-        self.canvas.clear(COAL);
-        for i in 0..38 {
-            let x = (i * 89 + 12) % 640;
-            let y = (i * i * 31 + 20) % 480;
-            self.rect(x, y, 2, 3, OXIDE);
-        }
-        self.kiln(host);
-        let screen = host.screen();
-        if screen == Screen::Title {
-            self.flame();
-            self.centered("EMBERFALL", 168, 154, 5, OXIDE);
-            self.centered("EMBERFALL", 168, 150, 5, IVORY);
-            self.centered("FILL THE ROWS. FEED THE FIRE.", 168, 208, 1, GOLD);
-        } else {
-            self.text("EMBERFALL", 40, 35, 3, GOLD);
-            match screen {
-                Screen::Playing | Screen::Replay => self.hud(host),
-                Screen::Paused => self.text("PAUSED", 40, 96, 4, IVORY),
-                Screen::Over => {
-                    self.text("GAME OVER", 40, 96, 4, IVORY);
-                    self.text(&format!("SCORE {}", host.game().score()), 40, 154, 1, GOLD);
+            let x = X + i * PITCH;
+            self.rect(x + 2, Y + 421, 22, 3, FIRE);
+            if let Some(e) = effect.filter(|e| e.age < 6) {
+                let dy = i32::from(e.age) * (3 + i % 3);
+                self.rect(x + 3, Y + 420, 20, 4, IVORY);
+                if e.rows > 0 {
+                    for side in [X - 16, X + 248] {
+                        self.rect(side, Y + 390 - i * 42 - dy, 3, 7, GOLD);
+                    }
                 }
-                _ => {}
             }
         }
-        for (index, label) in screen.choices().iter().enumerate() {
-            let y = if screen == Screen::Paused { 157 } else { 244 } + index as i32 * 33;
-            let selected = Some(index) == host.selected();
+        if danger && !game.is_over() {
+            self.centered("KILN NEARLY FULL", 320, 459, 2, GOLD);
+        }
+    }
+
+    fn hud(&mut self, game: &Game, scene: &Scene) {
+        let left = 96;
+        let right = 544;
+        self.centered("EMBERFALL", left, 29, 3, GOLD);
+        self.line(left, 68);
+        self.centered("SCORE", left, 95, 2, ASH);
+        self.number(scene.score, left, 121, 4, IVORY);
+        if let Some(effect) = scene.impact {
+            self.number(
+                format_args!("+{}", effect.points),
+                left,
+                173 - i32::from(effect.age) * 2,
+                2,
+                GOLD,
+            );
+            let label = match (effect.level_up, effect.rows) {
+                (true, _) => "LEVEL UP!",
+                (_, 0) => "",
+                (_, 1) => "ROW CLEAR!",
+                _ => "MULTI CLEAR!",
+            };
+            self.centered(label, left, 187, 2, FIRE);
+        }
+        self.centered("BEST", left, 222, 2, ASH);
+        self.number(scene.best, left, 245, 2, IVORY);
+        self.line(left, 285);
+        self.centered("LEVEL", left, 313, 2, ASH);
+        self.number(game.level(), left, 339, 3, GOLD);
+        for i in 0..5 {
+            let x = left - 62 + i * 26;
+            self.rect(x, 376, 20, 7, OXIDE);
+            if i < (game.lines() % 5) as i32 {
+                self.rect(x, 376, 20, 7, GOLD);
+            }
+        }
+        self.number(format_args!("{} ROWS", game.lines()), left, 400, 2, IVORY);
+        self.preview(game, right);
+        self.controls(scene, right);
+    }
+
+    fn preview(&mut self, game: &Game, right: i32) {
+        self.centered("NEXT", right, 32, 2, ASH);
+        let (w, h) = game
+            .preview_cells()
+            .fold((0, 0), |(w, h), (x, y, _)| (w.max(x + 1), h.max(y + 1)));
+        for (x, y, k) in game.preview_cells() {
+            self.ember(
+                right - PITCH * w / 2 + x * PITCH,
+                108 - PITCH * h / 2 + y * PITCH,
+                k,
+                true,
+            );
+        }
+        self.line(right, 171);
+    }
+
+    fn controls(&mut self, scene: &Scene, right: i32) {
+        if let Some(percent) = scene.progress {
+            self.centered("REPLAY", right, 205, 3, GOLD);
+            self.number(format_args!("{percent}%"), right, 254, 2, IVORY);
+            self.rect(right - 60, 286, 120, 5, OXIDE);
+            self.rect(right - 60, 286, (percent * 120 / 100) as u32, 5, GOLD);
+            self.centered("ESC TO EXIT", right, 325, 2, IVORY);
+        } else if matches!(scene.screen, Screen::Paused | Screen::Over) {
+            self.centered("SCORING", right, 199, 2, GOLD);
+            for (i, label) in ["5 PER CELL", "100 PER ROW", "+75 PER PAIR"]
+                .iter()
+                .enumerate()
+            {
+                self.centered(label, right, 238 + i as i32 * 28, 2, IVORY);
+            }
+            self.centered("CLEAR ADJACENT ROWS", right, 338, 1, ASH);
+            self.centered("FOR THE PAIR BONUS", right, 352, 1, ASH);
+            self.centered("X LEVEL", right, 389, 2, GOLD);
+        } else {
+            for (i, (key, label)) in [
+                ("", "MOVE"),
+                ("UP", "ROTATE"),
+                ("DOWN", "LOWER"),
+                ("SPACE", "DROP"),
+                ("ESC", "PAUSE"),
+            ]
+            .iter()
+            .enumerate()
+            {
+                let y = 198 + i as i32 * 34;
+                self.rect(468, y - 5, 66, 24, BRICK);
+                if key.is_empty() {
+                    for direction in [-1, 1] {
+                        let x = 501 + direction * 13;
+                        self.rect(x - 7, y + 6, 15, 3, GOLD);
+                        for offset in 0..4 {
+                            let tip = x + direction * (7 - 2 * offset);
+                            self.rect(tip - 1, y + 6 - offset * 2, 3, 3, GOLD);
+                            self.rect(tip - 1, y + 6 + offset * 2, 3, 3, GOLD);
+                        }
+                    }
+                } else {
+                    self.centered(key, 501, y, 2, GOLD);
+                }
+                self.text(label, 544, y, 2, IVORY);
+            }
+            self.text("S SAVE     L LOAD", 487, 381, 1, ASH);
+            self.centered("P  REPLAY", right, 405, 1, ASH);
+        }
+    }
+
+    fn menu(&mut self, scene: &Scene) {
+        let bounds = scene.screen.bounds();
+        if scene.screen != Screen::Title {
+            self.rect(188, 63, 264, 354, NIGHT);
+            self.rect(191, 66, 258, 348, COPPER);
+            self.rect(193, 68, 254, 344, COAL);
+            if scene.screen == Screen::Paused {
+                self.centered("PAUSED", 320, 91, 4, IVORY);
+            } else {
+                self.centered("GAME OVER", 320, 94, 4, FIRE);
+                self.number(format_args!("SCORE {}", scene.score), 320, 147, 2, IVORY);
+                self.number(format_args!("{} ROWS", scene.lines), 320, 176, 2, GOLD);
+            }
+        }
+        for (i, &label) in scene.screen.choices().iter().enumerate() {
+            let y = bounds[i].1.start;
+            let selected = Some(i) == scene.selection;
+            let empty = scene.screen.load_index() == Some(i) && !scene.has_save;
+            let ink = if selected {
+                GOLD
+            } else if empty {
+                COAL
+            } else {
+                BRICK
+            };
+            self.canvas
+                .cut_rect(Rect::new(MENU_X, y, MENU_WIDTH, MENU_HEIGHT), 4, ink);
             if selected {
-                self.rect(49, y - 7, 238, 28, GOLD);
+                self.rect(MENU_X + 4, y, MENU_WIDTH - 8, 3, IVORY);
+                self.rect(MENU_X + 4, y + 29, MENU_WIDTH - 8, 3, COPPER);
+                for x in [MENU_X + 20, MENU_X + MENU_WIDTH as i32 - 21] {
+                    self.diamond(x, y + 15, 4, COAL);
+                }
             }
-            self.centered(label, 168, y, 2, if selected { COAL } else { IVORY });
+            self.centered(
+                if empty { "NO SAVE" } else { label },
+                320,
+                y + 9,
+                2,
+                if selected {
+                    COAL
+                } else if empty {
+                    ASH
+                } else {
+                    IVORY
+                },
+            );
         }
-        if !screen.choices().is_empty() {
-            self.centered("UP DOWN  SELECT     ENTER  CHOOSE", 168, 364, 1, ASH);
+        if scene.screen == Screen::Title {
+            self.number(format_args!("BEST  {}", scene.best), 320, 390, 2, GOLD);
         }
-        self.text(&format!("BEST {}", host.best()), 40, 389, 1, IVORY);
-        self.text(
-            if host.muted() {
+        self.centered(
+            "UP / DOWN   SELECT     ENTER   CHOOSE",
+            320,
+            if scene.screen == Screen::Title {
+                421
+            } else {
+                391
+            },
+            1,
+            ASH,
+        );
+    }
+
+    pub fn update(&mut self, host: &Host) -> bool {
+        let scene = Scene::capture(host);
+        if self.last.as_ref() == Some(&scene) {
+            return false;
+        }
+        self.canvas.clear(COAL);
+        if scene.screen == Screen::Title {
+            self.title(scene.title_phase);
+        } else {
+            self.kiln(host.game(), scene.impact);
+            self.hud(host.game(), &scene);
+        }
+        if !scene.screen.choices().is_empty() {
+            self.menu(&scene);
+        }
+        self.centered(
+            if scene.muted {
                 "M  SOUND OFF"
             } else {
                 "M  SOUND ON"
             },
-            204,
-            389,
+            96,
+            457,
             1,
             ASH,
         );
-        let message = if screen == Screen::Replay {
-            "REPLAY   ESC TO RETURN"
-        } else {
-            host.message()
-        };
-        self.text(message, 40, 412, 1, GOLD);
-        self.text("F11  FULLSCREEN                 Q  QUIT", 40, 443, 1, ASH);
+        self.centered("F11  FULLSCREEN    Q  QUIT", 544, 457, 1, ASH);
+        if !scene.message.is_empty() {
+            self.rect(174, 451, 292, 28, NIGHT);
+            self.centered(scene.message, 320, 458, 2, GOLD);
+        }
+        self.last = Some(scene);
+        true
+    }
+
+    pub fn draw(&mut self, host: &Host) -> &[u8] {
+        self.update(host);
+        self.pixels()
+    }
+
+    pub fn pixels(&self) -> &[u8] {
         self.canvas.pixels()
     }
 }

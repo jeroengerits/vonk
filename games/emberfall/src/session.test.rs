@@ -44,8 +44,9 @@ fn continue_and_replay_preserve_every_tick() {
 
     let mut playback = resumed.replay().unwrap();
     assert_eq!(playback.game(), &states[0]);
-    for state in &states[1..] {
+    for (index, state) in states.iter().enumerate().skip(1) {
         assert!(playback.step());
+        assert_eq!(playback.progress(), (index, states.len() - 1));
         assert_eq!(playback.game(), state);
     }
     assert!(!playback.step());

@@ -18,6 +18,42 @@ use std::f32::consts::TAU;
 /// Mono PCM samples per second produced by [`Mixer::render`].
 pub const SAMPLE_RATE: u32 = 48_000;
 
+/// A decaying sine tone with a quieter, inharmonic overtone.
+#[derive(Debug)]
+pub struct Tone {
+    hz: f32,
+    length: u32,
+    position: u32,
+}
+
+impl Tone {
+    /// Starts a tone measured in samples. Rejects zero length and invalid frequencies.
+    pub fn new(hz: f32, length: u32) -> Option<Self> {
+        (length > 0 && hz > 0. && hz < SAMPLE_RATE as f32 / 2.).then_some(Self {
+            hz,
+            length,
+            position: 0,
+        })
+    }
+
+    /// Adds to a mono buffer, clipping peaks and returning whether more samples remain.
+    pub fn mix(&mut self, samples: &mut [f32]) -> bool {
+        let step = TAU * self.hz / SAMPLE_RATE as f32;
+        for sample in samples
+            .iter_mut()
+            .take((self.length - self.position) as usize)
+        {
+            let t = self.position as f32;
+            let envelope = (t / 64.).min(1.) * (1. - t / self.length as f32).powi(3);
+            let phase = step * t;
+            *sample = (*sample + envelope * (0.16 * phase.sin() + 0.05 * (phase * 2.71).sin()))
+                .clamp(-1., 1.);
+            self.position += 1;
+        }
+        self.position < self.length
+    }
+}
+
 /// A short impact or sweep, starting at the next rendered sample.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Cue {
@@ -40,12 +76,7 @@ struct Voice {
 }
 
 impl Voice {
-    fn new(cue: Cue) -> Self {
-        let (length, start_hz, end_hz, noise_gain) = match cue {
-            Cue::Lock => (2_880, 230.0, 55.0, 0.38),
-            Cue::Clear => (6_720, 340.0, 2_100.0, 0.08),
-            Cue::GameOver => (14_400, 165.0, 32.0, 0.22),
-        };
+    fn new(length: u16, start_hz: f32, end_hz: f32, noise_gain: f32) -> Self {
         Self {
             position: 0,
             length,
@@ -101,10 +132,29 @@ impl Mixer {
 
     /// Starts a cue, returning `false` if full and leaving active voices intact.
     pub fn play(&mut self, cue: Cue) -> bool {
-        if self.voices.len() == self.capacity {
+        match cue {
+            Cue::Lock => self.sweep(2_880, 230.0, 55.0, 0.38),
+            Cue::Clear => self.sweep(6_720, 340.0, 2_100.0, 0.08),
+            Cue::GameOver => self.sweep(14_400, 165.0, 32.0, 0.22),
+        }
+    }
+
+    /// Starts a linear pitch sweep with a decaying noise component.
+    ///
+    /// Returns false for a full pool, zero samples, frequencies outside
+    /// 0..24 kHz, or noise gain outside the inclusive unit interval.
+    pub fn sweep(&mut self, length: u16, start_hz: f32, end_hz: f32, noise_gain: f32) -> bool {
+        let frequencies = 0.0..SAMPLE_RATE as f32 / 2.;
+        if self.voices.len() == self.capacity
+            || length == 0
+            || !frequencies.contains(&start_hz)
+            || !frequencies.contains(&end_hz)
+            || !(0.0..=1.0).contains(&noise_gain)
+        {
             return false;
         }
-        self.voices.push(Voice::new(cue));
+        self.voices
+            .push(Voice::new(length, start_hz, end_hz, noise_gain));
         true
     }
 

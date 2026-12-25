@@ -1,0 +1,27 @@
+[package]
+name = "vonk-runtime"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "Desktop and headless frame execution"
+
+[lints]
+workspace = true
+
+[dependencies]
+vonk-window.workspace = true
+
+[features]
+desktop = ["vonk-window/desktop"]
+
+[dev-dependencies]
+criterion.workspace = true
+
+[[test]]
+name = "lib"
+path = "src/lib.test.rs"
+
+[[bench]]
+name = "vonk-runtime"
+harness = false

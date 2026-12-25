@@ -7,6 +7,17 @@ fn frame() -> Canvas {
 }
 
 fn measure(c: &mut Criterion) {
+    let ink = Color::rgb(4, 5, 6);
+    c.bench_function("Canvas/diamond", |b| {
+        b.iter_batched_ref(frame, |f| f.diamond(12, 10, 8, ink), BatchSize::LargeInput)
+    });
+    c.bench_function("Canvas/cut_rect", |b| {
+        b.iter_batched_ref(
+            frame,
+            |f| f.cut_rect(Rect::new(2, 2, 100, 50), 4, ink),
+            BatchSize::LargeInput,
+        )
+    });
     c.bench_function("Color/rgb", |b| {
         b.iter(|| Color::rgb(black_box(255), black_box(128), black_box(64)))
     });

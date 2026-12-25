@@ -90,14 +90,21 @@ impl Assets {
         loop {
             let available = self.remaining - bytes.len();
             let size = chunk.len().min(available.saturating_add(1));
-            let n = reader.read(&mut chunk[..size]).map_err(AssetError::Read)?;
+            let buffer = &mut chunk[..size];
+            let n = reader.read(buffer).map_err(AssetError::Read)?;
             if n == 0 {
                 break;
             }
+            let data = buffer.get(..n).ok_or_else(|| {
+                AssetError::Read(io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    "reader reported more bytes than requested",
+                ))
+            })?;
             if n > available {
                 return Err(AssetError::LimitExceeded);
             }
-            bytes.extend_from_slice(&chunk[..n]);
+            bytes.extend_from_slice(data);
         }
         self.install(name, bytes.into_boxed_slice());
         Ok(())

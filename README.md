@@ -6,7 +6,8 @@
 
 [vonk](https://github.com/jeroengerits/vonk) is a modular game engine written in Rust.
 Its libraries work independently of the engine. Start with the [mesh ray query](#quick-start),
-[play Emberfall](#play-emberfall), [find an operation](#find-an-operation), or choose a package below.
+[play Emberfall](#play-emberfall), [escape the mine in Lantern](games/lantern/README.md),
+[find an operation](#find-an-operation), or choose a package below.
 
 Cargo package names use hyphens (`vonk-collection`). Rust imports use underscores
 (`vonk_collection::prelude::*`).
@@ -28,15 +29,41 @@ Cargo package names use hyphens (`vonk-collection`). Rust imports use underscore
 | [vonk-app](crates/vonk-app/src/lib.rs) | Fixed updates, catch-up limits, pause and shutdown. |
 | [vonk-input](crates/vonk-input/src/lib.rs) | Button bindings, ordered presses and tick-based repeats. |
 | [vonk-window](crates/vonk-window/src/lib.rs) | Optional SDL2 desktop window, platform events, RGB presentation and audio output. |
-| [vonk-render](crates/vonk-render/src/lib.rs) | Reusable RGB24 canvas, clipped fills and translation. |
-| [vonk-random](crates/vonk-random/src/lib.rs) | Seeded random draws, state restoration and shuffling. |
+| [vonk-render](crates/vonk-render/src/lib.rs) | RGB24 canvas, clipped fills, translation, diamonds and cut corners. |
+| [vonk-random](crates/vonk-random/src/lib.rs) | Seeded random draws, state restoration, shuffling and `ShuffleBag` previews. |
 | [vonk-asset](crates/vonk-asset/src/lib.rs) | Named resources with bounded loading. |
 | [vonk-text](crates/vonk-text/src/lib.rs) | Bitmap font decoding, measurement and drawing. |
-| [vonk-audio](crates/vonk-audio/src/lib.rs) | Bounded mono mixer and synthesized sound effects. |
+| [vonk-audio](crates/vonk-audio/src/lib.rs) | Bounded mono mixer, configurable sweeps, noise and tones. |
 | [vonk-state](crates/vonk-state/src/lib.rs) | Guarded state transitions. |
-| [vonk-ui](crates/vonk-ui/src/lib.rs) | Menu selection, navigation and hit testing. |
+| [vonk-ui](crates/vonk-ui/src/lib.rs) | Menu selection, navigation, vertical layouts and hit testing. |
+| [vonk-storage](crates/vonk-storage/src/lib.rs) | Game directories, bounded reads and locked file replacement. |
+| [vonk-session](crates/vonk-session/src/lib.rs) | Seeded simulations, ordered command recording, portable saves and independent playback. |
+| [vonk-runtime](crates/vonk-runtime/src/lib.rs) | Event dispatch, headless updates and optional desktop presentation and audio. |
+| [vonk-animation](crates/vonk-animation/src/lib.rs) | Frame selection, looping and scalar easing. |
+| [vonk-board](crates/vonk-board/src/lib.rs) | Cell placement, four-way neighbors and stable row compaction. |
+| [vonk-particle](crates/vonk-particle/src/lib.rs) | Tick-based motion, expiry and recycling for pixel effects. |
+| [vonk-score](crates/vonk-score/src/lib.rs) | Ranking and persistent highest or lowest records. |
+| [vonk-pathfinding](crates/vonk-pathfinding/src/lib.rs) | Shortest next step across a four-connected board with obstacles. |
 | [vonk-core](crates/vonk-core/src/lib.rs) | Engine entry point for simulation, persistence, input and presentation. |
 | [vonk-sandbox](crates/vonk-sandbox/src/main.rs) | Minimal executable that depends only on `vonk-core`. |
+
+## Reuse the game systems
+
+Both games depend on `vonk-core`. Import the modules you need, for example
+`use vonk_core::{board, runtime, session, storage};`. For a standalone tool,
+depend on the individual packages in the table.
+
+1. Implement `session::Simulation` with a seed, stable IDs and a reversible
+   byte code per action. [Emberfall's adapter](games/emberfall/src/session.rs)
+   separates those decisions from gameplay. Each successful `Session::tick`
+   records one batch, including ticks with no input.
+2. Implement `runtime::Application` and pass ordered events to `runtime::advance`.
+   Enable `vonk-core/desktop` to use `runtime::run` with a window and a `View`.
+   The game chooses whether elapsed time or a player action triggers a tick.
+3. Use `Session::save` for runs and `score::record` for personal bests.
+   Give each game its own directory, command schema and four-byte score tag.
+   [Lantern](games/lantern/src/main.rs) shows how to minimize turns and
+   reconstruct a saved game without disturbing the live run.
 
 ## Play Emberfall
 

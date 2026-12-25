@@ -1,6 +1,6 @@
 //! Standalone v1 checkpoints for exact restoration, branching and import.
 
-use super::Snapshot;
+use super::{HEADER_FIELDS, SNAPSHOT_FIELDS, Snapshot};
 use crate::{
     store::RecordingStore,
     stream::{
@@ -52,7 +52,8 @@ pub fn load_snapshot_from(
         return Err(StoreError::Capacity);
     }
     let mut archive = Archive::reader(input, limits.archive, MAGIC)?;
-    let bytes = archive.bytes(snapshot_limit(&limits))?;
+    let mut bytes = Vec::new();
+    archive.read_section(snapshot_limit(&limits), &mut bytes)?;
     archive.verify()?;
     let image = Snapshot::decode(&bytes, &limits)?;
     if image.revision.0.saturating_sub(1) > image.last_tick {
@@ -65,9 +66,12 @@ pub fn load_snapshot_from(
 }
 
 pub(crate) fn snapshot_limit(limits: &Limits) -> usize {
-    limits
-        .bytes
-        .min(limits.payload.saturating_mul(2).saturating_add(76))
+    limits.bytes.min(
+        limits
+            .payload
+            .saturating_mul(2)
+            .saturating_add(HEADER_FIELDS + SNAPSHOT_FIELDS),
+    )
 }
 
 /// Replaces a standalone checkpoint via a synced sibling in a trusted directory.

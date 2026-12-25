@@ -1,0 +1,21 @@
+[package]
+name = "lantern"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+description = "A turn-based escape through a flooded mine"
+
+[lints]
+workspace = true
+
+[dependencies]
+vonk-core.workspace = true
+
+[dev-dependencies]
+tempfile = "3"
+
+[[test]]
+name = "main"
+path = "src/main.test.rs"

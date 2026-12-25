@@ -111,3 +111,23 @@ impl Menu {
             .position(|(&enabled, (xs, ys))| enabled && xs.contains(&x) && ys.contains(&y))
     }
 }
+
+/// Returns half-open item bounds in menu order for a vertical stack.
+///
+/// `stride` measures the distance between successive top edges. Coordinates
+/// outside the signed range are clipped. Pass the result to [`Menu::hit_test`].
+pub fn vertical<const N: usize>(
+    x: i32,
+    y: i32,
+    width: u32,
+    height: u32,
+    stride: i32,
+) -> [(Range<i32>, Range<i32>); N] {
+    std::array::from_fn(|i| {
+        let top = y.saturating_add(stride.saturating_mul(i32::try_from(i).unwrap_or(i32::MAX)));
+        (
+            x..x.saturating_add_unsigned(width),
+            top..top.saturating_add_unsigned(height),
+        )
+    })
+}

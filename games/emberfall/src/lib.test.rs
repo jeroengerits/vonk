@@ -233,3 +233,26 @@ fn replay_preserves_hidden_timers_and_supply_across_refills() {
     }
     assert!(!live.is_over());
 }
+#[test]
+fn colors_follow_each_cluster_from_preview_to_lock() {
+    for seed in 0..64 {
+        let mut game = Game::new(seed);
+        let preview = game.preview_cells().collect::<Vec<_>>();
+        let projected = game.landing_cells().collect::<Vec<_>>();
+        assert_eq!(projected, game.landing());
+        let (_, _, kind) = game.active_cells().next().unwrap();
+        game.tick(&[Command::Drop]);
+        for (x, y) in projected {
+            assert_eq!(
+                game.board()[y.cast_unsigned() as usize][x.cast_unsigned() as usize],
+                kind
+            );
+        }
+        let left = game.active_cells().map(|(x, _, _)| x).min().unwrap();
+        assert!(
+            game.active_cells()
+                .map(|(x, y, k)| (x - left, y, k))
+                .eq(preview)
+        );
+    }
+}

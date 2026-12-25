@@ -8,11 +8,51 @@ mod view;
 use host::{Host, Result, STEP};
 use session::Session;
 use std::{
-    env, fs,
+    env,
     path::{Path, PathBuf},
 };
 use view::View;
 use vonk_core::input::{Button, Key};
+use vonk_core::runtime::{self, Application, Event};
+
+impl Application for Host {
+    fn event(&mut self, event: Event) {
+        match event {
+            Event::Button(button, down) => self.button(button, down),
+            Event::Pointer(x, y) => self.pointer(x, y),
+            Event::Focus(focused) => self.focus(focused),
+            Event::Quit | Event::Resized(..) => {}
+        }
+    }
+    fn quitting(&self) -> bool {
+        self.screen() == host::Screen::Quit
+    }
+    fn shutdown(&mut self) {
+        self.record_best();
+    }
+    fn update(&mut self, ns: u64) -> Result<()> {
+        self.frame(ns)
+    }
+    fn audio_context(&self) -> u64 {
+        self.screen() as u64
+    }
+    fn muted(&self) -> bool {
+        Host::muted(self)
+    }
+    fn mix(&mut self, output: &mut [f32]) {
+        Host::mix(self, output);
+    }
+}
+
+#[cfg(feature = "desktop")]
+impl runtime::View<Host> for View {
+    fn update(&mut self, host: &Host) -> bool {
+        View::update(self, host)
+    }
+    fn pixels(&self) -> &[u8] {
+        View::pixels(self)
+    }
+}
 
 fn main() -> Result<()> {
     let mut args = env::args().skip(1);
@@ -30,16 +70,10 @@ fn main() -> Result<()> {
 }
 
 fn home() -> Result<PathBuf> {
-    let path = env::var_os("EMBERFALL_HOME")
-        .map(PathBuf::from)
-        .or_else(|| {
-            env::var_os("HOME")
-                .or_else(|| env::var_os("USERPROFILE"))
-                .map(|s| PathBuf::from(s).join(".emberfall"))
-        })
-        .ok_or("set EMBERFALL_HOME to a writable directory")?;
-    fs::create_dir_all(&path)?;
-    Ok(path)
+    Ok(vonk_core::storage::directory(
+        "EMBERFALL_HOME",
+        ".emberfall",
+    )?)
 }
 
 fn tap(host: &mut Host, key: Key) {
@@ -48,8 +82,10 @@ fn tap(host: &mut Host, key: Key) {
 }
 
 fn start(host: &mut Host) -> Result<()> {
-    tap(host, Key::Enter);
-    host.frame(0)?;
+    host.pointer(320, host.screen().menu_top() + 16);
+    host.button(Button::Mouse(1), true);
+    host.button(Button::Mouse(1), false);
+    runtime::advance(host, [], 0)?;
     for key in [
         Key::Left,
         Key::Left,
@@ -59,7 +95,7 @@ fn start(host: &mut Host) -> Result<()> {
         Key::Space,
     ] {
         tap(host, key);
-        host.frame(STEP)?;
+        runtime::advance(host, [], STEP)?;
     }
     Ok(())
 }
@@ -107,9 +143,8 @@ fn desktop(_: bool) -> Result<()> {
 
 #[cfg(feature = "desktop")]
 fn desktop(smoke: bool) -> Result<()> {
-    use host::Screen;
-    use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
-    use vonk_core::window::{Event, Window};
+    use std::time::{Duration, SystemTime, UNIX_EPOCH};
+    use vonk_core::window::Window;
     let mut window = Window::new("Emberfall", view::WIDTH, view::HEIGHT)?;
     let seed = if smoke {
         7
@@ -122,46 +157,19 @@ fn desktop(smoke: bool) -> Result<()> {
     if smoke {
         start(&mut host)?;
     }
-    let mut last = Instant::now();
-    let mut samples = [0.; 800];
-    loop {
-        let now = Instant::now();
-        let delta = now.duration_since(last).as_nanos();
-        last = now;
-        let previous = host.screen();
-        for event in window.poll() {
-            match event {
-                Event::Quit => {
-                    host.record_best();
-                    return Ok(());
-                }
-                Event::Button(button, down) => host.button(button, down),
-                Event::Focus(focused) => host.focus(focused),
-                _ => {}
-            }
-        }
-        if host.screen() == Screen::Quit {
-            host.record_best();
-            break;
-        }
-        host.frame(u64::try_from(delta).unwrap_or(u64::MAX))?;
-        if previous != host.screen() || host.muted() {
-            window.clear_audio();
-        }
-        if !host.muted() && window.queued_samples() < 1600 {
-            host.mix(&mut samples);
-            window.queue_audio(&samples);
-        }
-        window.present(view.draw(&host))?;
-        if smoke {
-            println!(
-                "Emberfall: presented title and gameplay at {}x{}",
-                view::WIDTH,
-                view::HEIGHT
-            );
-            break;
-        }
-        std::thread::sleep(Duration::from_nanos(STEP).saturating_sub(now.elapsed()));
+    runtime::run(
+        &mut window,
+        &mut host,
+        &mut view,
+        Duration::from_nanos(STEP),
+        smoke.then_some(1),
+    )?;
+    if smoke {
+        println!(
+            "Emberfall: presented title and gameplay at {}x{}",
+            view::WIDTH,
+            view::HEIGHT
+        );
     }
     Ok(())
 }

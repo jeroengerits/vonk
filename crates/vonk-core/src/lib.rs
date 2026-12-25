@@ -14,6 +14,15 @@
 //! ```
 #![forbid(unsafe_code)]
 
+pub use vonk_animation as animation;
+pub use vonk_board as board;
+pub use vonk_particle as particle;
+pub use vonk_pathfinding as pathfinding;
+pub use vonk_runtime as runtime;
+pub use vonk_score as score;
+pub use vonk_session as session;
+pub use vonk_storage as storage;
+
 pub use vonk_app as app;
 pub use vonk_asset as asset;
 pub use vonk_audio as audio;

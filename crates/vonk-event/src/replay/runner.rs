@@ -168,14 +168,8 @@ impl ReplayRunner {
         let mut prefix = image.map_or_else(|| header.prefix(), |i| i.prefix);
         let mut offset = from;
         while offset < target {
-            let page = s.read_range(id, offset, target)?;
-            if page.batches.is_empty() || page.batches.len() > limits.page {
-                return Err(StoreError::CorruptBatch(id, offset).into());
-            }
+            let page = Page::read_checked(s, id, offset, target)?;
             for b in page.batches {
-                if offset >= target {
-                    return Err(StoreError::CorruptBatch(id, offset).into());
-                }
                 let next = offset
                     .advance(last, &b)
                     .map_err(|_| StoreError::CorruptBatch(id, offset))?;
@@ -185,9 +179,6 @@ impl ReplayRunner {
                     .map_err(|reason| ReplayError::Driver { id, offset, reason })?;
                 last = Some(b.tick);
                 offset = next;
-            }
-            if page.next != (offset < target).then_some(offset) {
-                return Err(StoreError::CorruptBatch(id, offset).into());
             }
         }
         if s.prefix(id, target)? != prefix {

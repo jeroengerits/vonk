@@ -8,17 +8,26 @@ scope() {
 }
 all=$(bash .github/ci/scope.sh)
 [[ $(scope games/emberfall/src/main.rs) == '["emberfall"]' ]]
-[[ $(scope crates/vonk-checksum/src/lib.rs) == '["emberfall","vonk-checksum","vonk-core","vonk-event","vonk-sandbox","vonk-serialization"]' ]]
-[[ $(scope crates/vonk-math/src/vectors.rs) == '["emberfall","vonk-collision","vonk-core","vonk-geometry","vonk-math","vonk-sandbox","vonk-spatial"]' ]]
-[[ $(scope crates/vonk-spatial/src/bvh.rs) == '["emberfall","vonk-core","vonk-sandbox","vonk-spatial"]' ]]
-[[ $(scope crates/vonk-core/src/lib.rs) == '["emberfall","vonk-core","vonk-sandbox"]' ]]
-[[ $(scope crates/vonk-string/src/words.rs crates/vonk-collection/src/lib.rs) == '["emberfall","vonk-collection","vonk-core","vonk-sandbox","vonk-string"]' ]]
-[[ $(scope crates/vonk-time/src/fixed.rs) == '["emberfall","vonk-app","vonk-core","vonk-sandbox","vonk-time"]' ]]
-[[ $(scope crates/vonk-render/src/lib.rs) == '["emberfall","vonk-core","vonk-render","vonk-sandbox","vonk-text"]' ]]
-[[ $(scope crates/vonk-input/src/lib.rs) == '["emberfall","vonk-core","vonk-input","vonk-sandbox","vonk-window"]' ]]
-for crate in config event id serialization app asset audio random state text ui window; do
-    expected=$(jq -cn --arg crate "vonk-$crate" '[$crate, "emberfall", "vonk-core", "vonk-sandbox"] | sort')
-    [[ $(scope "crates/vonk-$crate/src/lib.rs") == "$expected" ]]
+[[ $(scope games/lantern/src/main.rs) == '["lantern"]' ]]
+engine() {
+    jq -cn --args '["emberfall", "lantern", "vonk-core", "vonk-sandbox", ($ARGS.positional[] | "vonk-" + .)] | sort' "$@"
+}
+[[ $(scope crates/vonk-checksum/src/lib.rs) == "$(engine checksum event score serialization session)" ]]
+[[ $(scope crates/vonk-math/src/vectors.rs) == "$(engine collision geometry math spatial)" ]]
+[[ $(scope crates/vonk-spatial/src/bvh.rs) == "$(engine spatial)" ]]
+[[ $(scope crates/vonk-core/src/lib.rs) == "$(engine)" ]]
+[[ $(scope crates/vonk-string/src/words.rs crates/vonk-collection/src/lib.rs) == "$(engine collection string)" ]]
+[[ $(scope crates/vonk-time/src/fixed.rs) == "$(engine app time)" ]]
+[[ $(scope crates/vonk-render/src/lib.rs) == "$(engine render text)" ]]
+[[ $(scope crates/vonk-input/src/lib.rs) == "$(engine input runtime window)" ]]
+[[ $(scope crates/vonk-window/src/lib.rs) == "$(engine window runtime)" ]]
+[[ $(scope crates/vonk-board/src/lib.rs) == "$(engine board pathfinding)" ]]
+[[ $(scope crates/vonk-event/src/lib.rs) == "$(engine event session)" ]]
+for crate in storage serialization; do
+    [[ $(scope "crates/vonk-$crate/src/lib.rs") == "$(engine "$crate" score)" ]]
+done
+for crate in config id app asset audio random state text ui animation particle pathfinding runtime score session; do
+    [[ $(scope "crates/vonk-$crate/src/lib.rs") == "$(engine "$crate")" ]]
 done
 [[ $(scope crates/removed/src/lib.rs) == "$all" ]]
 [[ $(scope crates/vonk-string/src/lib.rs Cargo.lock) == "$all" ]]

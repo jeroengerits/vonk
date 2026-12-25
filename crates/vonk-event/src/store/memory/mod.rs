@@ -105,11 +105,13 @@ impl StreamAppender for InMemoryEventStore {
         expected: Revision,
         batch: TickBatch,
     ) -> Result<Revision, AppendError> {
+        let Some(t) = self.streams.get_mut(&id) else {
+            return Err(AppendError {
+                batch,
+                reason: StoreError::StreamNotFound(id),
+            });
+        };
         let plan = (|| {
-            let t = self
-                .streams
-                .get_mut(&id)
-                .ok_or(StoreError::StreamNotFound(id))?;
             let actual = t.head();
             if actual != expected {
                 return Err(StoreError::Conflict {
@@ -131,11 +133,7 @@ impl StreamAppender for InMemoryEventStore {
             Ok(plan) => plan,
             Err(reason) => return Err(AppendError { batch, reason }),
         };
-        self.streams
-            .get_mut(&id)
-            .expect("preflighted stream")
-            .batches
-            .push((batch, prefix));
+        t.batches.push((batch, prefix));
         self.bytes = bytes;
         self.batches = batches;
         self.events = events;
@@ -225,7 +223,7 @@ impl SnapshotStore for InMemoryEventStore {
         let images = &mut self
             .streams
             .get_mut(&snapshot.stream_id)
-            .expect("validated stream")
+            .ok_or(StoreError::StreamNotFound(snapshot.stream_id))?
             .snapshots;
         if images
             .last_key_value()
@@ -238,7 +236,8 @@ impl SnapshotStore for InMemoryEventStore {
         }
         let retire = images.len() == self.limits.snapshots;
         let credit = if retire {
-            images.first_key_value().expect("nonempty").1.encode().len()
+            let (_, oldest) = images.first_key_value().ok_or(StoreError::Corrupt)?;
+            oldest.size(&self.limits)?
         } else {
             0
         };

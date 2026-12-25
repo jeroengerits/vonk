@@ -9,6 +9,9 @@ fn menu() -> Menu {
 }
 
 fn bench(c: &mut Criterion) {
+    c.bench_function("Menu/vertical", |b| {
+        b.iter(|| vonk_ui::vertical::<6>(10, black_box(50), 100, 24, 32))
+    });
     c.bench_function("Menu/new", |b| b.iter(|| Menu::new(black_box(4))));
     let items = menu();
     c.bench_function("Menu/selected", |b| b.iter(|| black_box(&items).selected()));

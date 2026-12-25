@@ -1,0 +1,69 @@
+[package]
+name = "vonk-spatial"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+description = "Grids and spatial indexes for vonk"
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+vonk-geometry.workspace = true
+vonk-math.workspace = true
+
+[dev-dependencies]
+criterion.workspace = true
+
+[[test]]
+name = "lib"
+path = "src/lib.test.rs"
+
+[[test]]
+name = "region_trees"
+path = "src/region_trees.test.rs"
+
+[[test]]
+name = "dynamic_aabb_tree"
+path = "src/dynamic_aabb_tree.test.rs"
+
+[[test]]
+name = "r_tree"
+path = "src/r_tree.test.rs"
+
+[[test]]
+name = "bvh"
+path = "src/bvh.test.rs"
+
+[[test]]
+name = "bsp_tree"
+path = "src/bsp_tree.test.rs"
+
+[[test]]
+name = "kd_tree"
+path = "src/kd_tree.test.rs"
+
+[[test]]
+name = "grids"
+path = "src/grids.test.rs"
+
+[[test]]
+name = "spatial_hash"
+path = "src/spatial_hash.test.rs"
+
+[[test]]
+name = "voxels"
+path = "src/voxels.test.rs"
+
+[[test]]
+name = "spatial"
+path = "src/spatial.test.rs"
+
+[[bench]]
+name = "vonk-spatial"
+harness = false
+
+[[test]]
+name = "sweep_and_prune"
+path = "src/sweep_and_prune.test.rs"

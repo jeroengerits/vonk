@@ -10,9 +10,14 @@ rust-version.workspace = true
 workspace = true
 
 [features]
+gpu = ["desktop","vonk-runtime/gpu","vonk-window/gpu"]
+ecs = ["dep:vonk-ecs"]
+debug-tools = ["dep:vonk-debug"]
 desktop = ["vonk-window/desktop", "vonk-runtime/desktop"]
 
 [dependencies]
+vonk-ecs = { workspace = true, optional = true }
+vonk-debug = { workspace = true, optional = true }
 vonk-animation.workspace = true
 vonk-board.workspace = true
 vonk-particle.workspace = true

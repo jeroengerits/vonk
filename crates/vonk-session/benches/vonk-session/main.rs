@@ -31,6 +31,23 @@ fn measure(c: &mut Criterion) {
     }
     run.save(&path).unwrap();
     let playback = run.replay().unwrap();
+    c.bench_function("Playback/recording", |b| {
+        b.iter(|| black_box(&playback).recording())
+    });
+    c.bench_function("Playback/pending", |b| {
+        b.iter(|| black_box(&playback).pending())
+    });
+    c.bench_function("Playback/rewind", |b| {
+        b.iter_batched_ref(
+            || {
+                let mut p = run.replay().unwrap();
+                let _ = p.step();
+                p
+            },
+            |p| p.rewind(),
+            BatchSize::SmallInput,
+        )
+    });
     c.bench_function("Session/new", |b| {
         b.iter(|| Run::new(black_box(1)).unwrap())
     });

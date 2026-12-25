@@ -1,4 +1,35 @@
 use vonk_runtime::*;
+#[cfg(feature = "gpu")]
+#[test]
+fn scene_falls_back_after_reset() -> Result<()> {
+    use vonk_render::{Canvas, Color, Paint, Rect, Scene};
+    if std::env::var_os("VONK_RUNTIME_SMOKE").is_none() {
+        let status = std::process::Command::new(std::env::current_exe()?)
+            .args(["--exact", "scene_falls_back_after_reset"])
+            .env("VONK_RUNTIME_SMOKE", "1")
+            .env("SDL_VIDEODRIVER", "dummy")
+            .env("SDL_AUDIODRIVER", "dummy")
+            .status()?;
+        assert!(status.success());
+        return Ok(());
+    }
+    let mut window = vonk_window::Window::new("Fallback", 2, 1)?;
+    let mut scratch = Canvas::new(2, 1)?;
+    let mut scene = Scene::default();
+    scene.push(0, Rect::new(1, 0, 1, 1), Paint::Solid(Color::rgb(4, 5, 6)));
+    let clear = Color::rgb(1, 2, 3);
+    assert!(present_scene(&mut window, &mut scene, &mut scratch, clear)?);
+    assert_eq!(scratch.pixels(), [0; 6]);
+    window.invalidate_renderer();
+    assert!(!present_scene(
+        &mut window,
+        &mut scene,
+        &mut scratch,
+        clear
+    )?);
+    assert_eq!(scratch.pixels(), [1, 2, 3, 4, 5, 6]);
+    Ok(())
+}
 #[derive(Default)]
 struct Game {
     elapsed: u64,

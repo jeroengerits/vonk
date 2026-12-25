@@ -17,6 +17,8 @@ members = [
     "crates/vonk-collision",
     "crates/vonk-config",
     "crates/vonk-core",
+    "crates/vonk-ecs",
+    "crates/vonk-debug",
     "crates/vonk-event",
     "crates/vonk-geometry",
     "crates/vonk-id",
@@ -34,6 +36,8 @@ members = [
     "crates/vonk-ui",
     "crates/vonk-window",
     "games/emberfall",
+    "games/ricochet",
+    "games/starbounder",
 ]
 resolver = "3"
 
@@ -72,6 +76,8 @@ vonk-serialization = { path = "crates/vonk-serialization", version = "0.0.1" }
 vonk-string = { path = "crates/vonk-string", version = "0.0.1" }
 vonk-time = { path = "crates/vonk-time", version = "0.0.1" }
 vonk-core = { path = "crates/vonk-core", version = "0.0.1" }
+vonk-ecs = { path = "crates/vonk-ecs", version = "0.0.1" }
+vonk-debug = { path = "crates/vonk-debug", version = "0.0.1" }
 vonk-math = { path = "crates/vonk-math", version = "0.0.1" }
 vonk-geometry = { path = "crates/vonk-geometry", version = "0.0.1" }
 vonk-spatial = { path = "crates/vonk-spatial", version = "0.0.1" }

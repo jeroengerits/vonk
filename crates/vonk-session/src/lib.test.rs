@@ -41,4 +41,9 @@ fn playback_retains_order_and_empty_ticks() {
     assert!(!playback.step());
     assert_eq!(*resumed.game(), 30012);
     assert_eq!(playback.game(), resumed.game());
+    playback.rewind();
+    assert_eq!(playback.pending(), Some([].as_slice()));
+    assert!(playback.step());
+    assert_eq!(playback.pending(), Some([1, 2].as_slice()));
+    assert_eq!(playback.recording().0, 3);
 }

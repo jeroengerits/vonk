@@ -14,6 +14,20 @@ pub fn measure(c: &mut Criterion) {
 
     let mut window = open();
     let _ = window.poll();
+    #[cfg(feature = "gpu")]
+    {
+        let mut scene = vonk_render::Scene::default();
+        c.bench_function("Window/present_scene", |b| {
+            b.iter(|| {
+                window
+                    .present_scene(&mut scene, vonk_render::Color::rgb(0, 0, 0), None)
+                    .unwrap()
+            })
+        });
+        c.bench_function("Window/invalidate_renderer", |b| {
+            b.iter_batched_ref(open, |w| w.invalidate_renderer(), BatchSize::PerIteration)
+        });
+    }
     let rgb = vec![128; 320 * 180 * 3];
     let samples = [0.0; 800];
     c.bench_function("Window/poll", |b| b.iter(|| window.poll()));

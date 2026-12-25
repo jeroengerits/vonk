@@ -15,6 +15,10 @@ pub(super) struct Viewport {
 }
 
 impl Frame {
+    #[cfg(feature = "gpu")]
+    pub(super) fn size(&self) -> (u32, u32) {
+        (self.width, self.height)
+    }
     pub fn new(width: u32, height: u32) -> Result<Self, Error> {
         // The native upload API takes a signed byte pitch and signed dimensions.
         if width == 0 || height == 0 || width > i32::MAX as u32 / 3 || height > i32::MAX as u32 {

@@ -11,6 +11,23 @@ workspace = true
 
 [dev-dependencies]
 criterion.workspace = true
+vonk-animation.workspace = true
+
+[[test]]
+name = "texture"
+path = "src/texture.test.rs"
+[[test]]
+name = "sprite"
+path = "src/sprite.test.rs"
+[[test]]
+name = "atlas"
+path = "src/atlas.test.rs"
+[[test]]
+name = "camera"
+path = "src/camera.test.rs"
+[[test]]
+name = "scene"
+path = "src/scene.test.rs"
 
 [[test]]
 name = "lib"

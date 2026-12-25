@@ -7,6 +7,8 @@
 [vonk](https://github.com/jeroengerits/vonk) is a modular game engine written in Rust.
 Its libraries work independently of the engine. Start with the [mesh ray query](#quick-start),
 [play Emberfall](#play-emberfall), [escape the mine in Lantern](games/lantern/README.md),
+[break bricks in Ricochet](games/ricochet/README.md),
+[pilot Starbounder](games/starbounder/README.md),
 [find an operation](#find-an-operation), or choose a package below.
 
 Cargo package names use hyphens (`vonk-collection`). Rust imports use underscores
@@ -46,6 +48,73 @@ Cargo package names use hyphens (`vonk-collection`). Rust imports use underscore
 | [vonk-pathfinding](crates/vonk-pathfinding/src/lib.rs) | Shortest next step across a four-connected board with obstacles. |
 | [vonk-core](crates/vonk-core/src/lib.rs) | Engine entry point for simulation, persistence, input and presentation. |
 | [vonk-sandbox](crates/vonk-sandbox/src/main.rs) | Minimal executable that depends only on `vonk-core`. |
+
+## Sprites, developer tools and entities
+
+```sh
+cargo run --locked -p vonk-render --example sprites
+cargo run --locked -p ricochet --features sprites,debug-tools,ecs
+cargo run --locked -p vonk-ecs --example arena
+```
+
+The [sprite example](crates/vonk-render/examples/sprites.rs) compares complete RGB frames
+without opening a window. Supply decoded straight-alpha RGBA8 to `Texture::new`.
+`Atlas` validates regions and borrows the texture. Select frames by simulation tick,
+then push images and solid rectangles into `Scene`. Lower layers draw first and ties
+preserve submission order. `clear()` reuses queue capacity. The RGB result per channel
+is `(src * alpha + dst * (255 - alpha) + 127) / 255` using integer division.
+
+`Camera` maps its world center to the viewport center. Coordinates increase right
+and down. Positive angles rotate the world clockwise in radians; zoom is pixels per
+world unit. Drawing inverse-projects pixel centers `(x + 0.5, y + 0.5)` and floors
+source coordinates for nearest sampling. Use `world` for picking, `screen` for
+projection, and draw the HUD directly on `Canvas` after the world pass.
+
+### Optional native presentation
+
+Enable `vonk-core/gpu` on SDL2 desktop targets to try `runtime::present_scene`.
+It requests acceleration and retries with SDL's software renderer if initialization
+fails. The prototype submits an identity-camera scene at logical resolution with
+opaque rectangles and unscaled images from one RGBA atlas. It uploads at most
+1024 × 1024 × 4 bytes per frame and reuses the native texture. The normal call
+avoids readback. The desktop parity test permits one level of error per RGB channel
+for blending and checks layer order and clipping.
+
+Pass a scratch canvas matching the logical window size. A `true` result means SDL
+accepted the scene, including on an SDL software driver. Scaling, multiple atlases,
+drawable size changes, reset renderers and native submission failures use the RGB
+fallback and return `false` on success. Reopen the window to retry after a device reset.
+If SDL cannot present either path, the error reaches the caller. The existing
+`View::pixels` loop and headless rendering remain available.
+
+### Debugging and replay
+
+`vonk-core/debug-tools` exports `debug`. In [Ricochet](games/ricochet/README.md),
+launch the ball, press Up for timings, L for collision shapes and S for brick
+candidates. Press R to pause, Down to advance one tick and R to resume.
+For a reproducible saved-game inspection, see [Lantern](games/lantern/README.md).
+
+### Optional ECS
+
+`vonk-core/ecs` exports `ecs`. The [arena example](crates/vonk-ecs/examples/arena.rs)
+moves entities with seeded randomness. In each Simulation phase it publishes
+damage in slot order, commits the tick's batch, then reads that batch and updates
+health. Cleanup queues defeated entities for removal. The example checks replay
+and restoration against every subsequent tick.
+
+Each `World` owns its handles. A reused slot has a new generation. Keep `Entity`
+values with their originating world; use `resolve` on validated slot/generation
+pairs after loading. Typed sparse sets keep dense component arrays. Queries scan
+live slots in ascending order, independent of swap removals. `each_mut` rejects
+overlapping read/write types. Systems run in registration order within Input,
+Simulation and Cleanup. Queue structural changes through `Commands` for visibility
+at the next phase; direct world edits take effect immediately. A flush reports
+stale targets and continues in submission order.
+
+`World::snapshot` covers the allocator only. Save at a completed tick after draining
+events and flushing changes. Store the tick, RNG state and versioned component
+records in stable order. The example validates a temporary world before replacement
+and compares the next allocated handle after restoration.
 
 ## Reuse the game systems
 
@@ -231,3 +300,25 @@ Simulation benchmarks cover [time](crates/vonk-time/BENCHMARKS.md),
 [identity](crates/vonk-id/BENCHMARKS.md), [configuration](crates/vonk-config/BENCHMARKS.md),
 [checksums](crates/vonk-checksum/BENCHMARKS.md),
 [records](crates/vonk-serialization/BENCHMARKS.md) and [event delivery](crates/vonk-event/BENCHMARKS.md).
+
+## Benchmark engine functions
+
+Run `python3 scripts/benchmark.py` to measure every registered workspace benchmark
+target serially with all features, including Emberfall and SQLite event history.
+The desktop and GPU cases open windows and require a working display. Allow time
+for optimized builds and sampling across the full workspace.
+
+```sh
+python3 scripts/benchmark.py --plan            # Preview targets without measuring
+python3 scripts/benchmark.py --headless        # Omit desktop and GPU cases
+python3 scripts/benchmark.py --quick           # Shorter Criterion sampling
+python3 scripts/benchmark.py --status          # Read the last summary without measuring
+```
+
+The script prints progress and saves `report.md`, `report.json` and individual logs
+under `target/vonk-perf/<UTC run ID>/` in Cargo's target directory. Open `report.md`
+for function medians, confidence intervals, event timing and allocation tables,
+and package exclusions. Failed targets produce a partial report and a nonzero exit.
+`--quick` also works with `--headless`; it leaves the custom event suite unchanged.
+These measurements cover registered function benchmarks. They do not measure
+complete game sessions or frame pacing.

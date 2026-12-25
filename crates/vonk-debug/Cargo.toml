@@ -1,0 +1,44 @@
+[package]
+name = "vonk-debug"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "Frame metrics, simulation controls and replay inspection"
+
+[lints]
+workspace = true
+
+[dependencies]
+vonk-render.workspace = true
+vonk-text.workspace = true
+vonk-session.workspace = true
+vonk-checksum.workspace = true
+
+[dev-dependencies]
+vonk-spatial.workspace = true
+vonk-math.workspace = true
+criterion.workspace = true
+
+[[test]]
+name = "lib"
+path = "src/lib.test.rs"
+[[test]]
+name = "metrics"
+path = "src/metrics.test.rs"
+[[test]]
+name = "controls"
+path = "src/controls.test.rs"
+[[test]]
+name = "draw"
+path = "src/draw.test.rs"
+[[test]]
+name = "overlay"
+path = "src/overlay.test.rs"
+[[test]]
+name = "replay"
+path = "src/replay.test.rs"
+
+[[bench]]
+name = "vonk-debug"
+harness = false

@@ -118,14 +118,63 @@ impl Simulation for Rules {
 }
 
 struct Run {
+    #[cfg(feature = "debug-tools")]
+    digests: Vec<u64>,
     session: Session<Rules>,
     action: u8,
 }
 impl Application for Run {
     fn update(&mut self, _: u64) -> Result<()> {
         self.session.tick(&[self.action])?;
+        #[cfg(feature = "debug-tools")]
+        self.digests.push(digest(self.session.game()));
         Ok(())
     }
+}
+
+#[cfg(feature = "debug-tools")]
+fn digest(m: &Mine) -> u64 {
+    u64::from_le_bytes([
+        m.player.0 as u8,
+        m.player.1 as u8,
+        m.guard.0 as u8,
+        m.guard.1 as u8,
+        u8::from(m.key),
+        m.turns as u8,
+        (m.turns >> 8) as u8,
+        0,
+    ])
+}
+
+#[cfg(feature = "debug-tools")]
+fn inspect(path: &Path, keys: &str) -> Result<()> {
+    let session = Session::<Rules>::load(path)?;
+    let bytes = storage::read(&path.with_extension("vdg"), 56 + 8 * Rules::TICKS as u64)
+        .ok()
+        .flatten();
+    let mut view = vonk_core::debug::Inspector::new(session.replay()?, bytes.as_deref(), digest);
+    if !view.comparing() {
+        println!("Comparison unavailable");
+    }
+    for key in keys.bytes() {
+        let (tick, total) = view.progress();
+        match key {
+            b'>' => view.seek(tick + 1),
+            b'<' => view.seek(tick.saturating_sub(1)),
+            b'e' => view.seek(total),
+            b'c' => view.cancel(),
+            b'.' => {}
+            _ => continue,
+        }
+        view.advance(32);
+        println!("Tick {}/{}", view.progress().0, total);
+        view.game().draw();
+        if let Some(diff) = view.mismatch() {
+            println!("Replay diverged: {diff:?}");
+            break;
+        }
+    }
+    Ok(())
 }
 
 fn replay(path: &Path) -> Result<()> {
@@ -144,8 +193,17 @@ fn replay(path: &Path) -> Result<()> {
 fn main() -> Result<()> {
     let dir = storage::directory("LANTERN_HOME", ".lantern")?;
     let save = dir.join("mine.vonkreplay");
+    #[cfg(feature = "debug-tools")]
+    if let Some(keys) = std::env::args()
+        .nth(1)
+        .and_then(|s| s.strip_prefix("--inspect=").map(String::from))
+    {
+        return inspect(&save, &keys);
+    }
     let best = dir.join("best.bin");
     let mut run = Run {
+        #[cfg(feature = "debug-tools")]
+        digests: vec![],
         session: Session::new(0)?,
         action: b'.',
     };
@@ -161,11 +219,29 @@ fn main() -> Result<()> {
                 b'q' => return Ok(()),
                 b'p' => {
                     run.session.save(&save)?;
+                    #[cfg(feature = "debug-tools")]
+                    if let Some(bytes) =
+                        vonk_core::debug::diagnostics(&run.session.replay()?, &run.digests)
+                        && let Err(e) =
+                            storage::update(&save.with_extension("vdg"), || Ok(Some(bytes)))
+                    {
+                        eprintln!("Diagnostics unavailable: {e}");
+                    }
                     println!("Saved");
                     continue;
                 }
                 b'l' => match Session::load(&save) {
-                    Ok(loaded) => run.session = loaded,
+                    Ok(loaded) => {
+                        run.session = loaded;
+                        #[cfg(feature = "debug-tools")]
+                        {
+                            let mut p = run.session.replay()?;
+                            run.digests.clear();
+                            while p.step() {
+                                run.digests.push(digest(p.game()));
+                            }
+                        }
+                    }
                     Err(e) => {
                         println!("Cannot load: {e}");
                         continue;

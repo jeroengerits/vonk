@@ -97,6 +97,36 @@ pub fn advance(
     Ok(frame)
 }
 
+/// Presents a full-frame scene, falling back to software on resize or native failure.
+///
+/// The scratch canvas must match the logical window dimensions. Returns true when
+/// SDL drew the scene directly. SDL can select a software driver on headless hosts.
+/// # Errors
+/// Returns the fallback presentation error if both paths fail.
+#[cfg(feature = "gpu")]
+pub fn present_scene(
+    window: &mut vonk_window::Window,
+    scene: &mut vonk_render::Scene<'_>,
+    scratch: &mut vonk_render::Canvas,
+    clear: vonk_render::Color,
+) -> Result<bool> {
+    if matches!(window.present_scene(scene, clear, None), Ok(true)) {
+        return Ok(true);
+    }
+    let (w, h) = scratch.size();
+    let camera = vonk_render::Camera::new(
+        vonk_render::Rect::new(0, 0, w, h),
+        [f64::from(w) / 2., f64::from(h) / 2.],
+        1.,
+        0.,
+    )
+    .ok_or("invalid fallback size")?;
+    scratch.clear(clear);
+    scene.draw(scratch, camera);
+    window.present(scratch.pixels())?;
+    Ok(false)
+}
+
 /// RGB presentation for a desktop application.
 #[cfg(feature = "desktop")]
 pub trait View<A> {

@@ -10,9 +10,11 @@ description = "Desktop and headless frame execution"
 workspace = true
 
 [dependencies]
+vonk-render = {workspace=true,optional=true}
 vonk-window.workspace = true
 
 [features]
+gpu = ["desktop","vonk-window/gpu","dep:vonk-render"]
 desktop = ["vonk-window/desktop"]
 
 [dev-dependencies]

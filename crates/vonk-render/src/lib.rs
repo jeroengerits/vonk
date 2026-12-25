@@ -16,12 +16,26 @@
 #![forbid(unsafe_code)]
 
 use std::{fmt, ops::Range};
+mod atlas;
+mod camera;
+mod scene;
+mod sprite;
+mod texture;
+pub use atlas::Atlas;
+pub use camera::Camera;
+pub use scene::{Paint, Scene};
+pub use sprite::Sprite;
+pub use texture::Texture;
 
 /// An opaque color with eight bits per channel.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Color([u8; 3]);
 
 impl Color {
+    /// Channels in RGB24 upload order.
+    pub const fn channels(self) -> [u8; 3] {
+        self.0
+    }
     /// Sets the red, green and blue intensities in upload order.
     #[must_use]
     pub const fn rgb(red: u8, green: u8, blue: u8) -> Self {
@@ -39,6 +53,10 @@ pub struct Rect {
 }
 
 impl Rect {
+    /// Top-left coordinates followed by unsigned extents.
+    pub const fn parts(self) -> (i32, i32, u32, u32) {
+        (self.x, self.y, self.width, self.height)
+    }
     /// Places the top left at `(x, y)`. Either extent may be zero.
     #[must_use]
     pub const fn new(x: i32, y: i32, width: u32, height: u32) -> Self {
@@ -80,6 +98,10 @@ pub struct Canvas {
 }
 
 impl Canvas {
+    /// Logical width and height in pixels.
+    pub fn size(&self) -> (u32, u32) {
+        (self.width as u32, self.height as u32)
+    }
     /// Fills a clipped diamond including all pixels within Manhattan distance `radius`.
     pub fn diamond(&mut self, x: i32, y: i32, radius: u32, color: Color) {
         let (x, y, r) = (i64::from(x), i64::from(y), i64::from(radius));

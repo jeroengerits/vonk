@@ -35,6 +35,10 @@ pub struct Window {
     // Keep this texture private to its creating canvas. The renderer releases
     // its textures before dropping its reference to the native window.
     texture: Texture,
+    #[cfg(feature = "gpu")]
+    atlas: Option<Texture>,
+    #[cfg(feature = "gpu")]
+    lost: bool,
     canvas: WindowCanvas,
     frame: Frame,
     pump: sdl2::EventPump,
@@ -57,20 +61,27 @@ impl Window {
         let sdl = sdl2::init().map_err(Error::Video)?;
         let video = sdl.video().map_err(Error::Video)?;
         let pump = sdl.event_pump().map_err(Error::Video)?;
-        let window = video
-            .window(title, width, height)
-            .position_centered()
-            .resizable()
-            .allow_highdpi()
-            .build()
-            .map_err(|e| Error::Video(e.to_string()))?;
-        let canvas = window
-            .into_canvas()
-            .build()
-            .map_err(|e| Error::Video(e.to_string()))?;
-        let texture = canvas
-            .create_texture_streaming(PixelFormatEnum::RGB24, width, height)
-            .map_err(|e| Error::Video(e.to_string()))?;
+        let open = || {
+            video
+                .window(title, width, height)
+                .position_centered()
+                .resizable()
+                .allow_highdpi()
+                .build()
+                .map_err(|e| Error::Video(e.to_string()))
+        };
+        let initialize = |builder: sdl2::render::CanvasBuilder| {
+            let canvas = builder.build().map_err(|e| Error::Video(e.to_string()))?;
+            let texture = canvas
+                .create_texture_streaming(PixelFormatEnum::RGB24, width, height)
+                .map_err(|e| Error::Video(e.to_string()))?;
+            Ok::<_, Error>((canvas, texture))
+        };
+        #[cfg(feature = "gpu")]
+        let (canvas, texture) = initialize(open()?.into_canvas().accelerated())
+            .or_else(|_| initialize(open()?.into_canvas().software()))?;
+        #[cfg(not(feature = "gpu"))]
+        let (canvas, texture) = initialize(open()?.into_canvas())?;
         let audio = sdl.audio().ok().and_then(|audio| {
             let spec = AudioSpecDesired {
                 freq: Some(SAMPLE_RATE),
@@ -82,6 +93,10 @@ impl Window {
             Some(queue)
         });
         Ok(Self {
+            #[cfg(feature = "gpu")]
+            atlas: None,
+            #[cfg(feature = "gpu")]
+            lost: false,
             texture,
             canvas,
             frame,
@@ -103,6 +118,13 @@ impl Window {
         let mut events = Vec::new();
         while let Some(event) = self.pump.poll_event() {
             match event {
+                #[cfg(feature = "gpu")]
+                Native::RenderDeviceReset { .. } | Native::RenderTargetsReset { .. } => {
+                    self.invalidate_renderer();
+                    if let Ok((w, h)) = self.drawable() {
+                        events.push(Event::Resized(w, h));
+                    }
+                }
                 Native::Quit { .. } => events.push(Event::Quit),
                 Native::Window { win_event, .. } => self.window_event(win_event, &mut events),
                 Native::ControllerDeviceAdded { which, .. } => {
@@ -213,6 +235,115 @@ impl Window {
         let (x, y) = point.unwrap_or((-1, -1));
         events.push(Event::Pointer(x, y));
         point.is_some()
+    }
+
+    /// Switches to RGB presentation for the remaining lifetime of a reset renderer.
+    #[cfg(feature = "gpu")]
+    pub fn invalidate_renderer(&mut self) {
+        self.lost = true;
+    }
+
+    /// Submits an unscaled logical scene to SDL, using the active native renderer.
+    ///
+    /// Returns false for a resized drawable, a device reset or an unsupported scene.
+    /// The caller must then present the same scene through the RGB path.
+    /// Optional RGB readback is for parity checks only.
+    ///
+    /// # Errors
+    /// Reports video or upload failures. A failed submission is never presented.
+    #[cfg(feature = "gpu")]
+    pub fn present_scene(
+        &mut self,
+        scene: &mut vonk_render::Scene<'_>,
+        clear: vonk_render::Color,
+        readback: Option<&mut Vec<u8>>,
+    ) -> Result<bool, Error> {
+        use sdl2::pixels::Color;
+        use vonk_render::Paint;
+        let drawable = self.drawable()?;
+        if self.lost || drawable != self.frame.size() {
+            return Ok(false);
+        }
+        let rgb = |c: vonk_render::Color| {
+            let [r, g, b] = c.channels();
+            Color::RGB(r, g, b)
+        };
+        let mut source: Option<&vonk_render::Texture> = None;
+        for (rect, paint) in scene.ordered() {
+            let (x, y, w, h) = rect.parts();
+            if x.unsigned_abs() > 1 << 28
+                || y.unsigned_abs() > 1 << 28
+                || w > 1 << 28
+                || h > 1 << 28
+            {
+                return Ok(false);
+            }
+            if let Paint::Image(sprite) = paint {
+                let (texture, region) = sprite.source();
+                let (_, _, sw, sh) = region.parts();
+                let (tw, th, _) = texture.rgba();
+                if tw > 1024
+                    || th > 1024
+                    || sw != w
+                    || sh != h
+                    || source.is_some_and(|s| !std::ptr::eq(s, texture))
+                {
+                    return Ok(false);
+                }
+                source = Some(texture);
+            }
+        }
+        if let Some(texture) = source {
+            let (w, h, bytes) = texture.rgba();
+            if self.atlas.is_none() {
+                let mut atlas = self
+                    .canvas
+                    .create_texture_streaming(PixelFormatEnum::RGBA32, 1024, 1024)
+                    .map_err(|e| Error::Video(e.to_string()))?;
+                atlas.set_blend_mode(sdl2::render::BlendMode::Blend);
+                self.atlas = Some(atlas);
+            }
+            if let Some(atlas) = &mut self.atlas {
+                atlas
+                    .update(Rect::new(0, 0, w, h), bytes, w as usize * 4)
+                    .map_err(|e| Error::Video(e.to_string()))?;
+            }
+        }
+        self.canvas.set_draw_color(rgb(clear));
+        self.canvas.clear();
+        self.canvas.set_draw_color(Color::BLACK);
+        for (r, paint) in scene.ordered() {
+            let (x, y, w, h) = r.parts();
+            if w == 0 || h == 0 {
+                continue;
+            }
+            let dest = Rect::new(x, y, w, h);
+            match paint {
+                Paint::Solid(color) => {
+                    self.canvas.set_draw_color(rgb(color));
+                    let result = self.canvas.fill_rect(dest);
+                    self.canvas.set_draw_color(Color::BLACK);
+                    result.map_err(Error::Video)?;
+                }
+                Paint::Image(sprite) => {
+                    let (x, y, w, h) = sprite.source().1.parts();
+                    let Some(atlas) = &self.atlas else {
+                        return Ok(false);
+                    };
+                    self.canvas
+                        .copy(atlas, Rect::new(x, y, w, h), dest)
+                        .map_err(Error::Video)?;
+                }
+            }
+        }
+        if let Some(bytes) = readback {
+            *bytes = self
+                .canvas
+                .read_pixels(None, PixelFormatEnum::RGB24)
+                .map_err(Error::Video)?;
+        }
+        self.canvas.present();
+        Ok(true)
     }
 
     /// Presents tightly packed, row-major RGB bytes with centered black letterboxing.

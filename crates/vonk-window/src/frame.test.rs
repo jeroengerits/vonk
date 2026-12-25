@@ -12,6 +12,8 @@ fn rejects_empty_or_unrepresentable_dimensions() {
 
 #[test]
 fn requires_exactly_three_bytes_per_pixel() {
+    #[cfg(feature = "gpu")]
+    assert_eq!(Frame::new(8, 6).unwrap().size(), (8, 6));
     let frame = Frame::new(3, 2).unwrap();
     assert_eq!(frame.pitch(), 9);
     assert!(frame.check(&[0; 18]).is_ok());

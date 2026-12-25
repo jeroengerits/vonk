@@ -250,6 +250,7 @@ impl<S: Simulation> Session<S> {
             Ok(())
         })?;
         Ok(Playback {
+            seed: replay.header.seed,
             game: S::start(replay.header.seed),
             lengths,
             inputs,
@@ -261,6 +262,7 @@ impl<S: Simulation> Session<S> {
 
 /// An owned recording cursor with its own simulation state.
 pub struct Playback<S: Simulation> {
+    seed: u64,
     game: S::Game,
     lengths: Vec<u8>,
     inputs: Vec<S::Command>,
@@ -268,6 +270,29 @@ pub struct Playback<S: Simulation> {
     offset: usize,
 }
 impl<S: Simulation> Playback<S> {
+    /// Original seed and ordered batches, including empty ticks, independent of cursor position.
+    pub fn recording(&self) -> (u64, impl Iterator<Item = &[S::Command]>) {
+        let mut offset = 0;
+        (
+            self.seed,
+            self.lengths.iter().map(move |&n| {
+                let start = offset;
+                offset += usize::from(n);
+                &self.inputs[start..offset]
+            }),
+        )
+    }
+    /// Restarts from the recorded seed without rereading the journal.
+    pub fn rewind(&mut self) {
+        self.game = S::start(self.seed);
+        self.offset = 0;
+        self.tick = 0;
+    }
+    /// The next batch, including an empty slice for an idle tick.
+    pub fn pending(&self) -> Option<&[S::Command]> {
+        let n = usize::from(*self.lengths.get(self.tick)?);
+        Some(&self.inputs[self.offset..self.offset + n])
+    }
     /// Borrows the reproduced state.
     pub fn game(&self) -> &S::Game {
         &self.game

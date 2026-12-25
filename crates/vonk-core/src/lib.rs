@@ -16,6 +16,10 @@
 
 pub use vonk_animation as animation;
 pub use vonk_board as board;
+#[cfg(feature = "debug-tools")]
+pub use vonk_debug as debug;
+#[cfg(feature = "ecs")]
+pub use vonk_ecs as ecs;
 pub use vonk_particle as particle;
 pub use vonk_pathfinding as pathfinding;
 pub use vonk_runtime as runtime;

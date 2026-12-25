@@ -417,6 +417,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
+name = "ricochet"
+version = "0.0.1"
+dependencies = [
+ "vonk-checksum",
+ "vonk-collision",
+ "vonk-core",
+ "vonk-geometry",
+ "vonk-math",
+]
+
+[[package]]
 name = "rsqlite-vfs"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -549,6 +560,16 @@ checksum = "96a699020b511fe064f00451f05c8730f19da4d06a1c979e601737569e8ab468"
 dependencies = [
  "cc",
  "rsqlite-vfs",
+]
+
+[[package]]
+name = "starbounder"
+version = "0.0.1"
+dependencies = [
+ "vonk-collision",
+ "vonk-core",
+ "vonk-geometry",
+ "vonk-math",
 ]
 
 [[package]]
@@ -719,6 +740,8 @@ dependencies = [
  "vonk-collection",
  "vonk-collision",
  "vonk-config",
+ "vonk-debug",
+ "vonk-ecs",
  "vonk-event",
  "vonk-geometry",
  "vonk-id",
@@ -740,6 +763,31 @@ dependencies = [
  "vonk-time",
  "vonk-ui",
  "vonk-window",
+]
+
+[[package]]
+name = "vonk-debug"
+version = "0.0.1"
+dependencies = [
+ "criterion",
+ "vonk-checksum",
+ "vonk-math",
+ "vonk-render",
+ "vonk-session",
+ "vonk-spatial",
+ "vonk-text",
+]
+
+[[package]]
+name = "vonk-ecs"
+version = "0.0.1"
+dependencies = [
+ "criterion",
+ "vonk-debug",
+ "vonk-event",
+ "vonk-id",
+ "vonk-random",
+ "vonk-session",
 ]
 
 [[package]]
@@ -808,6 +856,7 @@ name = "vonk-render"
 version = "0.0.1"
 dependencies = [
  "criterion",
+ "vonk-animation",
 ]
 
 [[package]]
@@ -815,6 +864,7 @@ name = "vonk-runtime"
 version = "0.0.1"
 dependencies = [
  "criterion",
+ "vonk-render",
  "vonk-window",
 ]
 
@@ -912,6 +962,7 @@ dependencies = [
  "criterion",
  "sdl2",
  "vonk-input",
+ "vonk-render",
 ]
 
 [[package]]

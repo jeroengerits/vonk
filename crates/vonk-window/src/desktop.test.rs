@@ -41,6 +41,44 @@ fn dummy_desktop() -> Result<(), Box<dyn std::error::Error>> {
     ));
     window.present(&rgb)?;
     window.present(&rgb)?;
+    #[cfg(feature = "gpu")]
+    {
+        use vonk_render::{Camera, Canvas, Color, Paint, Rect, Scene, Sprite, Texture};
+        let texture = Texture::new(2, 1, vec![255, 0, 0, 255, 255, 255, 255, 128]).unwrap();
+        let mut scene = Scene::default();
+        let clear = Color::rgb(0, 0, 0);
+        let bounds = Rect::new(0, 0, 2, 1);
+        scene.push(
+            2,
+            bounds,
+            Paint::Image(Sprite::new(&texture, bounds).unwrap()),
+        );
+        scene.push(
+            1,
+            Rect::new(-1, 0, 2, 2),
+            Paint::Solid(Color::rgb(0, 255, 0)),
+        );
+        let mut bytes = vec![];
+        assert!(window.present_scene(&mut scene, clear, Some(&mut bytes))?);
+        let mut expected = Canvas::new(8, 6)?;
+        scene.draw(
+            &mut expected,
+            Camera::new(Rect::new(0, 0, 8, 6), [4., 3.], 1., 0.).unwrap(),
+        );
+        assert_eq!(bytes.len(), expected.pixels().len());
+        assert!(
+            bytes
+                .iter()
+                .zip(expected.pixels())
+                .all(|(a, b)| a.abs_diff(*b) <= 1)
+        );
+        scene.push(
+            3,
+            Rect::new(0, 0, 3, 1),
+            Paint::Image(Sprite::new(&texture, bounds).unwrap()),
+        );
+        assert!(!window.present_scene(&mut scene, clear, None)?);
+    }
     window.queue_audio(&[0.0; 48_000]);
     let queued = window.queued_samples();
     assert!(queued <= 4_800);
@@ -55,6 +93,15 @@ fn dummy_desktop() -> Result<(), Box<dyn std::error::Error>> {
     let _ = window.poll();
     let sdl = sdl2::init()?;
     let events = sdl.event()?;
+    #[cfg(feature = "gpu")]
+    {
+        assert!(window.present_scene(
+            &mut vonk_render::Scene::default(),
+            vonk_render::Color::rgb(0, 0, 0),
+            None
+        )?);
+        window.present(&rgb)?;
+    }
     let win = |win_event| Native::Window {
         timestamp: 0,
         window_id: 1,
@@ -133,8 +180,28 @@ fn dummy_desktop() -> Result<(), Box<dyn std::error::Error>> {
         ]
     );
     window.present(&rgb)?;
+    #[cfg(feature = "gpu")]
+    assert!(!window.present_scene(
+        &mut vonk_render::Scene::default(),
+        vonk_render::Color::rgb(0, 0, 0),
+        None
+    )?);
     events.push_event(win(WindowEvent::Restored))?;
     assert_eq!(window.poll(), [Event::Resized(8, 6)]);
+    #[cfg(feature = "gpu")]
+    {
+        assert!(window.present_scene(
+            &mut vonk_render::Scene::default(),
+            vonk_render::Color::rgb(0, 0, 0),
+            None
+        )?);
+        window.invalidate_renderer();
+        assert!(!window.present_scene(
+            &mut vonk_render::Scene::default(),
+            vonk_render::Color::rgb(0, 0, 0),
+            None
+        )?);
+    }
     window.present(&rgb)?;
     events.push_event(key(Scancode::F11, false))?;
     events.push_event(key(Scancode::F11, true))?;

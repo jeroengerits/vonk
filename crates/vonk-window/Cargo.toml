@@ -10,9 +10,11 @@ description = "Desktop presentation and platform events"
 workspace = true
 
 [features]
+gpu = ["desktop","dep:vonk-render"]
 desktop = ["dep:sdl2", "sdl2/unsafe_textures"]
 
 [dependencies]
+vonk-render = {workspace=true,optional=true}
 vonk-input.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]

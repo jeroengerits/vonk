@@ -1,0 +1,75 @@
+# Rust build output
+target/
+*.rs.bk
+
+# Local Cargo state (keep .cargo/config.toml)
+/.cargo/registry/
+/.cargo/git/
+/.cargo/.package-cache*
+/.cargo/.global-cache*
+/.cargo/bin/
+/.cargo/.crates.toml
+/.cargo/.crates2.json
+.cargo/credentials
+.cargo/credentials.toml
+
+# AI assistants and local instructions
+AGENTS.md
+AGENTS.local.md
+CLAUDE.md
+CLAUDE.local.md
+GEMINI.md
+.agents/
+.claude/
+.codex/
+.cursor/
+.cursorrules
+.gemini/
+.opencode/
+opencode.json
+opencode.jsonc
+.aider*
+.windsurf/
+.windsurfrules
+/.github/copilot-instructions.md
+/.github/instructions/
+/.github/agents/
+/.github/prompts/
+
+# Local environment settings
+.env
+.env.*
+!.env.example
+!.env.sample
+!.env.template
+
+# Coverage and profiling output generated outside target/
+*.profraw
+*.profdata
+*.profraw.gz
+*.dSYM/
+/criterion/
+/coverage/
+/lcov.info
+/flamegraph.svg
+/perf.data
+/perf.data.old
+/*.trace/
+
+# Local command output
+*.log
+*.tmp
+*~
+
+# Editor and operating system files
+.idea/
+.vscode/
+*.code-workspace
+*.orig
+*.rej
+*.iml
+*.swp
+*.swo
+.DS_Store
+._*
+Thumbs.db

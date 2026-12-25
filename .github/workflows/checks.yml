@@ -1,0 +1,40 @@
+name: CI checks
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+  merge_group:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Validate workflows and shell scripts
+        run: |
+          curl -fsSL --retry 3 https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz -o "$RUNNER_TEMP/actionlint.tgz"
+          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  $RUNNER_TEMP/actionlint.tgz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/actionlint.tgz" -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint"
+          shellcheck .github/ci/*.sh .github/check-test-targets.sh
+      - name: Test Windows command handling
+        run: bash .github/ci/windows-test.sh
+      - name: Exercise the Rust driver on a temporary library
+        run: |
+          cargo new --lib --edition 2024 --vcs none "$RUNNER_TEMP/smoke"
+          cp -R .github "$RUNNER_TEMP/smoke/"
+          cd "$RUNNER_TEMP/smoke"
+          printf '[package]\nname = "smoke"\nversion = "0.1.0"\nedition = "2024"\nrust-version = "1.101"\n' > Cargo.toml
+          mkdir examples
+          echo 'fn main() {}' > examples/smoke.rs
+          cargo generate-lockfile
+          bash .github/ci/matrix.sh
+          bash .github/ci/rust.sh default

@@ -27,7 +27,11 @@ jobs:
           shellcheck .github/ci/*.sh .github/check-test-targets.sh
       - name: Test Windows command handling
         run: bash .github/ci/windows-test.sh
+      - name: Install the minimum supported Rust toolchain
+        run: rustup toolchain install 1.101.0 --profile minimal --no-self-update
       - name: Exercise the Rust driver on a temporary library
+        env:
+          RUSTUP_TOOLCHAIN: 1.101.0
         run: |
           cargo new --lib --edition 2024 --vcs none "$RUNNER_TEMP/smoke"
           cp -R .github "$RUNNER_TEMP/smoke/"

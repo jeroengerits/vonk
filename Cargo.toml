@@ -7,6 +7,7 @@ members = [
     "crates/vonk-math",
     "crates/vonk-sandbox",
     "crates/vonk-spatial",
+    "crates/vonk-string",
 ]
 resolver = "3"
 

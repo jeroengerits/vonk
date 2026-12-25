@@ -422,6 +422,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "vonk-string"
+version = "0.0.1"
+dependencies = [
+ "criterion",
+]
+
+[[package]]
 name = "walkdir"
 version = "2.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"

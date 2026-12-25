@@ -1,0 +1,37 @@
+[package]
+name = "vonk-string"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+description = "UTF-8 text, asset names and label formatting for vonk"
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+criterion.workspace = true
+
+[[test]]
+name = "lib"
+path = "src/lib.test.rs"
+
+[[test]]
+name = "assets"
+path = "src/assets.test.rs"
+
+[[test]]
+name = "labels"
+path = "src/labels.test.rs"
+
+[[test]]
+name = "characters"
+path = "src/characters.test.rs"
+
+[[test]]
+name = "words"
+path = "src/words.test.rs"
+
+[[bench]]
+name = "vonk-string"
+harness = false

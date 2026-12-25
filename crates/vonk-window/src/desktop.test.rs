@@ -163,6 +163,14 @@ fn dummy_desktop() -> Result<(), Box<dyn std::error::Error>> {
     ] {
         events.push_event(event)?;
     }
+    let queued: Vec<Native> = events.peek_events(64);
+    let controller = queued
+        .iter()
+        .find_map(|event| match event {
+            Native::ControllerButtonDown { which, .. } => Some(*which),
+            _ => None,
+        })
+        .expect("SDL queued a controller press");
     assert_eq!(
         window.poll(),
         [
@@ -175,8 +183,8 @@ fn dummy_desktop() -> Result<(), Box<dyn std::error::Error>> {
             Event::Button(Button::Mouse(1), true),
             Event::Pointer(-1, -1),
             Event::Button(Button::Mouse(1), false),
-            Event::Button(Button::Controller(7, 0), true),
-            Event::Button(Button::Controller(7, 0), false),
+            Event::Button(Button::Controller(controller, 0), true),
+            Event::Button(Button::Controller(controller, 0), false),
             Event::Resized(8, 6),
             Event::Resized(0, 0),
         ]

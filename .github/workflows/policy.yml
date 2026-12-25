@@ -48,6 +48,7 @@ jobs:
       - run: rustup toolchain install stable --profile minimal --no-self-update
       - name: Check public API and version changes
         env:
+          CMAKE_POLICY_VERSION_MINIMUM: '3.5'
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
         shell: bash
         run: |

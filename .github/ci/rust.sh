@@ -11,13 +11,18 @@ esac
 
 metadata=$(cargo metadata --locked --format-version 1 --no-deps)
 selected=${PACKAGES:-$(bash .github/ci/scope.sh)}
-names=$(jq -er 'if length == 0 then error("empty selection") else .[] end' <<<"$selected" | tr -d '\r')
+names=$(jq -er --argjson selected "$selected" '
+    .packages | INDEX(.name) as $packages |
+    if ($selected | length) == 0 then error("empty selection") else
+        $selected[] as $name |
+        ($packages[$name] // error("unknown package: \($name)")) |
+        [$name, any(.targets[]; .kind | index("lib"))] | @tsv
+    end' <<<"$metadata" | tr -d '\r')
 targets=()
 libs=()
-while IFS= read -r name; do
+while IFS=$'\t' read -r name library; do
     targets+=(-p "$name")
-    if jq -e --arg name "$name" '.packages[] | select(.name == $name) |
-        any(.targets[]; .kind | index("lib"))' <<<"$metadata" >/dev/null; then
+    if [[ $library == true ]]; then
         libs+=(-p "$name")
     fi
 done <<<"$names"
@@ -28,7 +33,6 @@ cargo test "${args[@]}" --bins --tests
 if ((${#libs[@]})); then
     cargo test --locked "${libs[@]}" --doc ${features[@]+"${features[@]}"}
 fi
-cargo check "${args[@]}" --examples
 examples=$(jq -r --argjson selected "$selected" '
     .packages[] | .name as $pkg | select($selected | index($pkg)) |
     .targets[] | select(.kind | index("example")) |

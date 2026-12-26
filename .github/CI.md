@@ -18,13 +18,19 @@ edge fixtures. Update both files when introducing a new dependency direction.
 
 | Event | Checks |
 |---|---|
-| Pull request | Stable with all features and MSRV with default features on Ubuntu for affected packages. Workspace formatting, lint, docs, coverage, dependency policy and API compatibility run in parallel. |
-| Dev, main, merge queue, manual CI, weekly Tuesday | Full workspace, plus stable without default features on Ubuntu, default features on macOS and Windows, optimized Linux build and dependency freshness. |
+| Pull request | Test affected packages and their dependents on all three systems. Run workspace quality, coverage and policy checks in parallel. |
+| Dev, main, merge queue, manual CI, weekly Tuesday | Test the full workspace. Also test stable without defaults, build the release profile on Linux and check dependency freshness. |
 
-When the selected packages include entries from `ci/release-packages.txt`,
-separate stable jobs run optimized tests and doctests on Ubuntu, macOS and
-Windows in parallel with the regular tests. The full workspace release build
-stays in the Ubuntu all-features job on non-PR runs.
+The stable matrix has one job per OS. Ubuntu enables all features and tests
+`vonk-recording` separately with memory and SQLite. macOS and Windows use
+default features. A separate Ubuntu job tests defaults on the minimum Rust
+version from Cargo metadata and runs the stable no-defaults check when due.
+
+Each OS also runs optimized tests and doctests for selected packages in
+[`release-packages.txt`](ci/release-packages.txt). Push, PR and merge queue
+runs set `CARGO_PROFILE_RELEASE_LTO=off` for that step to reduce link time.
+Scheduled and manual tests use ThinLTO. The Linux release build always uses
+the workspace release profile.
 
 Use the `required` job from [CI](workflows/ci.yml) for branch protection.
 It requires success from every upstream job, including the reusable
@@ -97,6 +103,8 @@ Unknown, deleted or shared paths and empty diffs select all packages. Omit
   version when bumping `0.0.x`.
 - **API:** PRs compare against the base SHA, pushes against the previous tip,
   and scheduled runs against the nearest earlier `v` release tag or parent.
+  Changes confined to `.github/` still run version and library checks but
+  skip the Rust API comparison.
   The initial commit establishes a baseline. Unchanged versions are allowed.
   Changed versions must increase SemVer precedence; build metadata alone does
   not count. Major and minor bumps must reset lower components. Separately,

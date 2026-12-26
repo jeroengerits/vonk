@@ -38,7 +38,6 @@ diff -u - "$CALLS" <<'EOF'
 build --locked -p app -p demo
 test --locked -p app -p demo --bins --tests
 test --locked -p demo --doc
-check --locked -p app -p demo --examples
 run --locked -p demo --example first
 run --locked -p demo --example second --features ecs,debug
 EOF

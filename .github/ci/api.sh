@@ -28,4 +28,8 @@ while IFS= read -r name; do
     fi
 done <<<"$before"
 comm -13 <(echo "$before") <(echo "$after") | sed 's/^/New library: /'
+if git diff --quiet "$base" -- . ':(exclude).github/**'; then
+    echo "No changes outside .github; skipping Rust API comparison."
+    exit 0
+fi
 cargo semver-checks --baseline-root "$dir" --release-type patch --all-features "${args[@]}"

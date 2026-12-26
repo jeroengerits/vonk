@@ -22,32 +22,12 @@ env:
   RUST_BACKTRACE: short
 
 jobs:
-  recording-memory:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - run: rustup toolchain install stable --profile minimal --no-self-update
-      - run: cargo +stable test --locked -p vonk-recording --no-default-features
-
-  recording-sqlite:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - run: rustup toolchain install stable --profile minimal --no-self-update
-      - run: cargo +stable test --locked -p vonk-recording --features sqlite
-
   plan:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       packages: ${{ steps.scope.outputs.packages }}
-      matrix: ${{ steps.scope.outputs.matrix }}
+      msrv: ${{ steps.scope.outputs.msrv }}
       release: ${{ steps.scope.outputs.release }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -61,16 +41,20 @@ jobs:
           packages=$(bash .github/ci/scope.sh "$BASE")
           echo "packages=$packages" >> "$GITHUB_OUTPUT"
           echo "Packages: $packages" >> "$GITHUB_STEP_SUMMARY"
-          bash .github/ci/matrix.sh "$packages" >> "$GITHUB_OUTPUT"
+          bash .github/ci/plan.sh "$packages" >> "$GITHUB_OUTPUT"
 
   test:
     needs: plan
     strategy:
       fail-fast: false
-      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
-    name: ${{ matrix.os }} / ${{ matrix.rust }} / ${{ matrix.features }}
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    name: Test / ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
+    env:
+      PACKAGES: ${{ needs.plan.outputs.packages }}
+      RUSTUP_TOOLCHAIN: stable
     defaults:
       run:
         shell: bash
@@ -79,34 +63,61 @@ jobs:
         with:
           persist-credentials: false
       - name: Install desktop dependencies
-        if: runner.os == 'macOS' && matrix.features != 'release'
+        if: runner.os == 'macOS'
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
         run: brew install sdl2 pkgconf
-      - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --no-self-update
-        env:
-          RUSTUP_TOOLCHAIN: ${{ matrix.rust }}
+      - run: rustup toolchain install stable --profile minimal --no-self-update
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        env:
-          RUSTUP_TOOLCHAIN: ${{ matrix.rust }}
         with:
           save-if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
-          key: ${{ matrix.features }}
+          key: ${{ matrix.os }}
       - name: Build, test, run doctests and examples
-        if: matrix.features != 'release'
         env:
-          PACKAGES: ${{ needs.plan.outputs.packages }}
-          RUSTUP_TOOLCHAIN: ${{ matrix.rust }}
-          MODE: ${{ matrix.features }}
+          MODE: ${{ runner.os == 'Linux' && 'all' || 'default' }}
         run: bash .github/ci/rust.sh "$MODE"
+      - name: Test recording backends independently
+        if: runner.os == 'Linux'
+        run: |
+          cargo test --locked -p vonk-recording --no-default-features
+          cargo test --locked -p vonk-recording --features sqlite
       - name: Test optimized crates and doctests
-        if: matrix.features == 'release'
+        if: needs.plan.outputs.release != ''
         env:
           RELEASE: ${{ needs.plan.outputs.release }}
+          CARGO_PROFILE_RELEASE_LTO: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'thin' || 'off' }}
         run: |
           read -ra packages <<< "$RELEASE"
           cargo +stable test --locked --release "${packages[@]/#/-p}"
       - name: Release build
-        if: matrix.os == 'ubuntu-latest' && matrix.features == 'all' && github.event_name != 'pull_request'
+        if: runner.os == 'Linux' && github.event_name != 'pull_request'
         run: cargo +stable build --release --locked --workspace --all-features
+
+  compatibility:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PACKAGES: ${{ needs.plan.outputs.packages }}
+      MSRV: ${{ needs.plan.outputs.msrv }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install "$MSRV" --profile minimal --no-self-update
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+        env:
+          RUSTUP_TOOLCHAIN: ${{ needs.plan.outputs.msrv }}
+        with:
+          save-if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+          key: compatibility
+      - name: Test default features on minimum Rust
+        run: RUSTUP_TOOLCHAIN="$MSRV" bash .github/ci/rust.sh default
+      - name: Test without default features on stable
+        if: github.event_name != 'pull_request'
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update
+          RUSTUP_TOOLCHAIN=stable bash .github/ci/rust.sh minimal
 
   quality:
     runs-on: ubuntu-latest
@@ -166,7 +177,7 @@ jobs:
 
   required:
     if: always()
-    needs: [plan, test, quality, coverage, policy]
+    needs: [plan, test, compatibility, quality, coverage, policy]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:

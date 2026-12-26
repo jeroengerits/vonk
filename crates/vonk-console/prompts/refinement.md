@@ -1,0 +1,1 @@
+Read the current source at the supplied path. Apply the requested change to the working game. Preserve unrelated mechanics, tests, controls and visual identity, including earlier edits. Return the complete revised source.

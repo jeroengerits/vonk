@@ -8,6 +8,10 @@ Keep `vonk_math` free of runtime dependencies. `vonk_geometry` depends on `vonk_
 
 Use private implementation modules and explicit root exports. Preserve `vonk_math::prelude`, `vonk_geometry::prelude` and `vonk_collection::prelude`. Import shapes, algorithms and query traits (including `Distance` on math types) from `vonk_geometry`, and grids and indexes from `vonk_spatial`. See the [import table](README.md#imports).
 
+## Game creation
+
+For original game design, prototypes, complete games, substantial expansions, polish or whole-game reviews, use [vonk-game-development](.opencode/skills/vonk-game-development/SKILL.md). Follow the requested stopping point. Design and review alone leave files unchanged. Use the [workflow guide](docs/game-development/README.md) to distinguish maintained games from isolated console drafts. Route focused fixes directly to maintenance.
+
 ## Maintenance skills
 
 Choose by behavior. Load the matching project skill before diagnosing, changing or reviewing behavior, including test assertions. Start with the observed failure and add another skill only when the task crosses that boundary.

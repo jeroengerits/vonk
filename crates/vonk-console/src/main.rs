@@ -3,12 +3,63 @@
 
 use std::{
     env, fs,
-    io::{self, Write},
+    io::{self, Read, Write},
     path::{Path, PathBuf},
     process::{Child, Command, ExitCode, Stdio},
 };
 
-const USAGE: &str = "Usage: vonk create \"describe your game\" (from the Vonk workspace root)";
+const USAGE: &str = "Usage: vonk create [--profile prototype|standard|polished] (\"describe your game\" | --brief FILE) from the Vonk workspace root";
+const HELP: &str = "/help: commands; /test: local checks; /quit: exit. Codex receives project context: /review and /balance give advice; /polish and plain edits rebuild and restart. Only run trusted code; local tests and games have your permissions.";
+const MAX_BRIEF: usize = 65536;
+
+fn brief(args: &[String]) -> io::Result<String> {
+    let invalid = || io::Error::other(USAGE);
+    let mut profile = None;
+    let mut text = None;
+    let mut args = args.iter().map(String::as_str);
+    while let Some(arg) = args.next() {
+        match arg {
+            "--profile" if profile.is_none() => {
+                profile = Some(match args.next() {
+                    Some("prototype") => "prototype. Demonstrate one mechanic and retry.",
+                    Some("standard") => {
+                        "standard. Complete a small game with instructions, pause, progression and restart."
+                    }
+                    Some("polished") => {
+                        "polished. Complete a small game with pause, progression and restart. Refine animation, feedback, sound and difficulty. Check readability in busy scenes."
+                    }
+                    _ => return Err(invalid()),
+                });
+            }
+            "--brief" if text.is_none() => {
+                let path = args
+                    .next()
+                    .filter(|p| !p.starts_with('-'))
+                    .ok_or_else(invalid)?;
+                if !Path::new(path).is_file() {
+                    return Err(io::Error::other("expected a local brief file"));
+                }
+                let mut bytes = Vec::new();
+                fs::File::open(path)?
+                    .take(MAX_BRIEF as u64 + 1)
+                    .read_to_end(&mut bytes)?;
+                text = Some(
+                    String::from_utf8(bytes)
+                        .map_err(|_| io::Error::other("brief must be UTF-8"))?,
+                );
+            }
+            s if text.is_none() && !s.starts_with('-') => text = Some(s.to_owned()),
+            _ => return Err(invalid()),
+        }
+    }
+    let text = text
+        .filter(|s| !s.trim().is_empty() && s.len() <= MAX_BRIEF)
+        .ok_or_else(invalid)?;
+    let profile = profile.unwrap_or(
+        "standard. Complete a small game with instructions, pause, progression and restart.",
+    );
+    Ok(format!("Profile: {profile}\nOriginal brief:\n{text}"))
+}
 const MANIFEST: &str = r#"[workspace]
 
 [package]
@@ -28,7 +79,7 @@ fn main() -> ExitCode {
             println!("{USAGE}");
             Ok(())
         }
-        [action, prompt] if action == "create" && !prompt.trim().is_empty() => create(prompt),
+        [action, rest @ ..] if action == "create" => brief(rest).and_then(|prompt| create(&prompt)),
         _ => Err(io::Error::other(USAGE)),
     };
     match result {
@@ -53,7 +104,9 @@ fn create(prompt: &str) -> io::Result<()> {
             "run vonk create from the Vonk workspace root",
         ));
     }
-    eprintln!("Codex can read this checkout. Generated tests and games run unsandboxed as you.");
+    eprintln!(
+        "Codex receives the brief and edits and may send checkout context to its provider. Generated tests and games run unsandboxed as you."
+    );
     if !matches!(
         ask("Trust generated code for this session? [y/N]")?.as_deref(),
         Some("yes" | "y")
@@ -65,17 +118,49 @@ fn create(prompt: &str) -> io::Result<()> {
     let draft = tempfile::tempdir_in("generated")?;
     fs::create_dir(draft.path().join("src"))?;
     fs::write(draft.path().join("Cargo.toml"), MANIFEST)?;
-    let mut game = Game(None);
-    game.update(&project, draft.path(), prompt)?;
-    while let Some(edit) = ask("What should change? (/quit to stop)")? {
-        match edit.as_str() {
+    let mut game = Game::default();
+    game.update(
+        &project,
+        draft.path(),
+        prompt,
+        "Create a new playable game.",
+    )?;
+    eprintln!("{HELP}");
+    while let Some(edit) = ask("What should change? (/help)")? {
+        let result = match edit.as_str() {
             "/quit" => break,
             "" => continue,
-            _ => {
-                if let Err(error) = game.update(&project, draft.path(), &edit) {
-                    eprintln!("Update failed: {error}");
-                }
+            "/help" => {
+                eprintln!("{HELP}");
+                continue;
             }
+            "/test" => {
+                check(&project, &project.join("target")).map(|()| eprintln!("Checks passed"))
+            }
+            "/review" | "/balance" => {
+                let scope = if edit == "/balance" {
+                    "Focus on tuning, resource budgets and fairness."
+                } else {
+                    "Review the full game."
+                };
+                let request = format!(
+                    "{}\n{scope}\nSource: {}\n{prompt}",
+                    include_str!("../prompts/quality.md"),
+                    project.join("src/main.rs").display()
+                );
+                generate(draft.path(), &request).map(|advice| println!("{}", advice.trim()))
+            }
+            "/polish" => game.update(
+                &project,
+                draft.path(),
+                prompt,
+                "Polish presentation and feedback. Preserve gameplay rules.",
+            ),
+            s if s.starts_with('/') => Err(io::Error::other("unknown command; try /help")),
+            _ => game.update(&project, draft.path(), prompt, &edit),
+        };
+        if let Err(error) = result {
+            eprintln!("Update failed: {error}");
         }
     }
     game.stop()
@@ -96,32 +181,48 @@ fn new_project() -> io::Result<PathBuf> {
     Err(io::Error::other("no available game directory"))
 }
 
-struct Game(Option<Child>);
+#[derive(Default)]
+struct Game {
+    child: Option<Child>,
+    slot: bool,
+}
 
 impl Game {
-    fn update(&mut self, project: &Path, draft: &Path, instruction: &str) -> io::Result<()> {
+    fn update(
+        &mut self,
+        project: &Path,
+        draft: &Path,
+        brief: &str,
+        instruction: &str,
+    ) -> io::Result<()> {
         let source = project.join("src/main.rs");
         let task = if source.is_file() {
             format!(
-                "Read {} and revise it, preserving unrelated behavior.",
+                "{}\nCurrent source: {}",
+                include_str!("../prompts/refinement.md"),
                 source.display()
             )
         } else {
-            "Create a new playable game.".to_owned()
+            String::new()
         };
-        let request = format!("{task} User request: {instruction}");
+        let request = format!(
+            "{}\n{task}\n{brief}\nUser request: {instruction}",
+            include_str!("../prompts/generation.md")
+        );
         let target = project.join("target");
         let mut feedback = String::new();
         for attempt in 1..=2 {
             eprintln!("Generating game (attempt {attempt})…");
-            let code = generate(draft, &request, &feedback)?;
+            let output = generate(draft, &format!("{request}\n{feedback}"))?;
+            let code = source_code(&output)?;
             fs::write(draft.join("src/main.rs"), code)?;
             match check(draft, &target) {
                 Ok(()) => break,
                 Err(error) if attempt == 1 => {
                     eprintln!("{error}\nAsking Codex to fix the draft…");
                     feedback = format!(
-                        "Repair the draft at {}/src/main.rs:\n{error}",
+                        "{}\n{}/src/main.rs:\n{error}",
+                        include_str!("../prompts/repair.md"),
                         draft.display()
                     );
                 }
@@ -130,24 +231,27 @@ impl Game {
         }
 
         let binary = format!("vonk-game{}", env::consts::EXE_SUFFIX);
-        let executable = draft.join(format!("play{}", env::consts::EXE_SUFFIX));
-        let next = draft.join("next");
-        fs::copy(target.join("debug").join(binary), &next)?;
-        fs::copy(draft.join("Cargo.lock"), project.join("Cargo.lock"))?;
-        self.stop()?;
-        fs::rename(next, &executable)?;
-        fs::rename(draft.join("src/main.rs"), source)?;
+        let executable = draft.join(format!("play-{}{}", self.slot, env::consts::EXE_SUFFIX));
+        fs::copy(target.join("debug").join(binary), &executable)?;
         let child = Command::new(executable.canonicalize()?)
             .current_dir(project)
             .stdin(Stdio::null())
             .spawn()?;
-        eprintln!("Started game (PID {})", child.id());
-        self.0 = Some(child);
+        let mut next = Game {
+            child: Some(child),
+            slot: !self.slot,
+        };
+        fs::copy(draft.join("Cargo.lock"), project.join("Cargo.lock"))?;
+        fs::rename(draft.join("src/main.rs"), source)?;
+        if let Some(child) = &next.child {
+            eprintln!("Started game (PID {})", child.id());
+        }
+        std::mem::swap(self, &mut next);
         Ok(())
     }
 
     fn stop(&mut self) -> io::Result<()> {
-        if let Some(child) = &mut self.0 {
+        if let Some(child) = &mut self.child {
             if let Some(status) = child.try_wait()? {
                 eprintln!("Game exited with {status}");
             } else {
@@ -155,7 +259,7 @@ impl Game {
                 child.wait()?;
             }
         }
-        self.0 = None;
+        self.child = None;
         Ok(())
     }
 }
@@ -168,7 +272,7 @@ impl Drop for Game {
     }
 }
 
-fn generate(draft: &Path, request: &str, feedback: &str) -> io::Result<String> {
+fn generate(draft: &Path, request: &str) -> io::Result<String> {
     let response = tempfile::NamedTempFile::new_in(draft)?;
     let mut command = Command::new("codex");
     command.arg("exec");
@@ -191,12 +295,7 @@ fn generate(draft: &Path, request: &str, feedback: &str) -> io::Result<String> {
         .stdin
         .take()
         .ok_or_else(|| io::Error::other("missing Codex input"))?;
-    let sent = writeln!(input, "Return ONLY complete Rust 2024 src/main.rs, no markdown. Do not edit files or run builds.
-Use only std and vonk_core with desktop enabled. Inspect games/ricochet/src/main.rs and crates/vonk-runtime/src for actual APIs.
-Make an original, self-contained graphical game using vonk_core::runtime::run, keyboard controls, visible instructions and procedural graphics.
-Include meaningful headless #[test] gameplay tests. No external assets, unsafe code, filesystem, network, subprocesses or stdin.
-{request}
-{feedback}");
+    let sent = writeln!(input, "{request}");
     drop(input);
     let status = child.wait()?;
     if !status.success() {
@@ -205,7 +304,10 @@ Include meaningful headless #[test] gameplay tests. No external assets, unsafe c
         )));
     }
     sent?;
-    let output = fs::read_to_string(response.path())?;
+    fs::read_to_string(response.path())
+}
+
+fn source_code(output: &str) -> io::Result<&str> {
     let code = output.trim();
     let code = code
         .strip_prefix("```rust")
@@ -218,7 +320,7 @@ Include meaningful headless #[test] gameplay tests. No external assets, unsafe c
             "expected Vonk game source with gameplay tests from Codex",
         ));
     }
-    Ok(code.to_owned())
+    Ok(code)
 }
 
 fn check(draft: &Path, target: &Path) -> io::Result<()> {

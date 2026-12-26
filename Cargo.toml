@@ -53,6 +53,7 @@ members = [
     "crates/vonk-sandbox",
 
     # Games
+    "games/abyss",
     "games/emberfall",
     "games/lantern",
     "games/ricochet",

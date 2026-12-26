@@ -111,6 +111,12 @@ pub struct Host {
 }
 
 impl Host {
+    /// Opens the title screen with a seeded session and local save information.
+    ///
+    /// A missing best score starts at zero. An unreadable score also shows a warning.
+    ///
+    /// # Errors
+    /// Fails if the fixed-step clock or the initial game session cannot be created.
     pub fn new(directory: &Path, seed: u64) -> Result<Self> {
         let mut input = Input::new(32);
         for (key, command) in [
@@ -371,6 +377,10 @@ impl Host {
         }
     }
 
+    /// Writes the live session's replay to `path`, even during playback.
+    ///
+    /// # Errors
+    /// Propagates failures to encode or write the session.
     pub fn export(&self, path: &Path) -> Result<()> {
         self.live.save(path)?;
         Ok(())
@@ -438,6 +448,10 @@ impl Host {
         }
     }
 
+    /// Advances the host by one frame, processing any fixed updates that are due.
+    ///
+    /// # Errors
+    /// Propagates failures from the simulation clock or a live game tick.
     pub fn frame(&mut self, delta: u64) -> Result<()> {
         #[cfg(feature = "debug-tools")]
         let start = std::time::Instant::now();

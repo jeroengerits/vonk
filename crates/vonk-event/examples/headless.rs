@@ -11,6 +11,13 @@ pub struct Trace {
     pub reloaded_hp: u16,
 }
 
+/// Collects audio and presentation observations across ticks and a world reload.
+///
+/// # Errors
+/// Propagates failures to initialize, simulate or present either world.
+///
+/// # Panics
+/// Panics if the replacement accepts an old subscription or damages a reused entity.
 pub fn run() -> Result<Trace> {
     let mut game = Game::new(TARGET)?;
     let mut audio = Vec::new();
@@ -50,6 +57,14 @@ pub fn run() -> Result<Trace> {
     })
 }
 
+/// Checks the headless trace and prints the observations for each frame.
+///
+/// # Errors
+/// Propagates errors from [`run`].
+///
+/// # Panics
+/// Panics if world isolation, audio delivery, presentation or restored health
+/// differs from the expected trace.
 pub fn main() -> Result<()> {
     let trace = run()?;
     assert_eq!(trace.audio, [(120, 1, 18), (121, 1, 0), (122, 0, 0)]);

@@ -55,7 +55,31 @@ impl<S> SceneStack<S> {
     /// Applies a transition synchronously, calling `notify` for each lifecycle event.
     ///
     /// Popping an empty stack does nothing. Replacing an empty stack loads the
-    /// first scene. Apply `Clear` before shutdown if explicit unload hooks are needed.
+    /// first scene. Apply [`Transition::Clear`] before shutdown if explicit
+    /// unload hooks are needed.
+    ///
+    /// # Examples
+    ///
+    /// Replacing an overlay keeps the underlying scene paused until the new
+    /// overlay closes.
+    ///
+    /// ```
+    /// use vonk_scene::{Event, SceneStack, Transition};
+    ///
+    /// let mut stack = SceneStack::default();
+    /// stack.apply(Transition::Push("game"), |_, _| {});
+    /// stack.apply(Transition::Push("menu"), |_, _| {});
+    /// let mut events = Vec::new();
+    /// stack.apply(Transition::Replace("settings"), |s, e| events.push((*s, e)));
+    /// stack.apply(Transition::Pop, |s, e| events.push((*s, e)));
+    /// assert_eq!(events, [
+    ///     ("menu", Event::Unload), ("settings", Event::Load),
+    ///     ("settings", Event::Unload), ("game", Event::Resume),
+    /// ]);
+    /// ```
+    ///
+    /// # Panics
+    /// If `notify` panics, earlier lifecycle events and stack changes are not undone.
     pub fn apply(&mut self, action: Transition<S>, mut notify: impl FnMut(&mut S, Event)) {
         let mut incoming = match action {
             Transition::Push(scene) => {

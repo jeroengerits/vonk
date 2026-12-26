@@ -1,4 +1,4 @@
-//! Reproducible SplitMix64 draws and shuffles for simulation.
+//! Reproducible `SplitMix64` draws and shuffles for simulation.
 //!
 //! Keep presentation draws on a separate stream so visual effects cannot
 //! change replay results. This generator is unsuitable for security purposes.
@@ -14,7 +14,7 @@
 
 #![forbid(unsafe_code)]
 
-/// A SplitMix64 stream whose entire position fits in one `u64`.
+/// A `SplitMix64` stream whose entire position fits in one `u64`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Random {
     state: u64,
@@ -33,7 +33,7 @@ impl Random {
         self.state
     }
 
-    /// Advances once and returns a full-width SplitMix64 draw.
+    /// Advances once and returns a full-width `SplitMix64` draw.
     pub fn next_u64(&mut self) -> u64 {
         self.state = self.state.wrapping_add(0x9e37_79b9_7f4a_7c15);
         let mut word = self.state;
@@ -59,6 +59,10 @@ impl Random {
     /// Applies a descending Fisher–Yates shuffle in place.
     ///
     /// Slices shorter than two consume no draws.
+    ///
+    /// # Panics
+    /// The internal draw requires a nonzero bound. Every prefix visited has
+    /// at least two elements, so no slice length can violate this requirement.
     pub fn shuffle<T>(&mut self, values: &mut [T]) {
         for end in (1..values.len()).rev() {
             let index = self.below((end + 1) as u64).expect("nonempty prefix");

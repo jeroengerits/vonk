@@ -10,7 +10,14 @@ pub enum AppendStatus {
 }
 
 /// Compares an uncertain input with the exact stored batch at its original offset.
-/// A different input or regressed journal is a conflict. Read errors leave the outcome unknown.
+///
+/// Retry only if the head still equals `expected`. A matching batch confirms
+/// the append even if the journal has advanced further.
+///
+/// # Errors
+/// Returns [`StoreError::Conflict`] for a different batch or a regressed head
+/// and [`StoreError::CorruptBatch`] for a malformed single-batch page.
+/// Read failures propagate and leave the append outcome unknown.
 pub fn reconcile_append(
     store: &(impl StreamReader + ?Sized),
     id: StreamId,

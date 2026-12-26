@@ -33,7 +33,14 @@ pub struct Snapshot {
     checksum: u32,
 }
 impl Snapshot {
-    /// Captures an already drained, confirmed image. The game must finish all phases first.
+    /// Associates the supplied state with a confirmed revision after all tick phases finish.
+    ///
+    /// The caller must drain pending work and serialize the world at `at`.
+    /// The store supplies the timeline metadata but cannot inspect game state.
+    ///
+    /// # Errors
+    /// Fails for revision zero, an unreadable or unconfirmed prefix, an invalid
+    /// state version or an image exceeding the store's limits.
     pub fn capture<S: StreamReader + ?Sized>(
         s: &S,
         id: StreamId,
@@ -120,7 +127,13 @@ impl Snapshot {
         data.extend(self.checksum.to_le_bytes());
         data
     }
-    /// Validates a bounded standalone image before returning it.
+    /// Decodes a standalone image and verifies its checksum and size limits.
+    ///
+    /// Use [`Self::validate`] before restoring it against a specific timeline.
+    ///
+    /// # Errors
+    /// Rejects truncated or malformed data, checksum mismatches, revision zero,
+    /// invalid header fields and images exceeding `l`.
     pub fn decode(data: &[u8], l: &Limits) -> Result<Self, StoreError> {
         if data.len() > l.bytes {
             return Err(StoreError::Capacity);
@@ -156,6 +169,11 @@ impl Snapshot {
         Ok(value)
     }
     /// Verifies image integrity and exact timeline linkage, returning the logical byte charge.
+    ///
+    /// # Errors
+    /// Returns [`StoreError::Incompatible`] for mismatched game settings and
+    /// [`StoreError::Corrupt`] for a checksum, prefix or last-tick mismatch.
+    /// Size, revision and source read errors propagate.
     pub fn validate<S: StreamReader + ?Sized>(&self, s: &S) -> Result<usize, StoreError> {
         let size = self.size(&s.limits())?;
         if self.body_checksum() != self.checksum {
@@ -198,9 +216,16 @@ fn last_tick<S: StreamReader + ?Sized>(
 }
 /// Checkpoint lookup independent of mutation.
 pub trait SnapshotReader {
-    /// Exact match only. Missing and evicted images return `SnapshotNotFound`.
+    /// Loads the retained checkpoint at exactly `at`.
+    ///
+    /// # Errors
+    /// Returns [`StoreError::SnapshotNotFound`] for a missing or evicted image.
+    /// Stream lookup and backend read failures propagate.
     fn load_snapshot(&self, id: StreamId, at: Revision) -> Result<Snapshot, StoreError>;
-    /// Latest image at or before `target` on this stream, or none.
+    /// Finds the newest retained image at or before `target`, or `None` if none qualify.
+    ///
+    /// # Errors
+    /// Fails if the stream cannot be found or the backend cannot read the image.
     fn latest_at_or_before(
         &self,
         id: StreamId,
@@ -209,6 +234,10 @@ pub trait SnapshotReader {
 }
 /// Increasing checkpoint writes with per-stream retention.
 pub trait SnapshotStore: SnapshotReader {
-    /// Validates the new image before atomically retiring any old image.
+    /// Saves a newer checkpoint, retiring the oldest if retention is full.
+    ///
+    /// # Errors
+    /// Rejects invalid timeline links, non-increasing revisions, disabled
+    /// retention and quota overruns. Backend write errors propagate.
     fn save_snapshot(&mut self, snapshot: Snapshot) -> Result<(), StoreError>;
 }

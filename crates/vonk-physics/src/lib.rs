@@ -70,6 +70,10 @@ impl Body {
     }
 
     /// Applies an immediate momentum change to a movable body.
+    ///
+    /// Adds `impulse / mass` to velocity without scaling by the time step.
+    /// Fixed bodies ignore impulses. For an acceleration that acts over a
+    /// simulation interval, accumulate [`Self::force`] before calling [`step`].
     pub fn impulse(&mut self, impulse: Vector2) {
         if self.mass > 0. {
             self.velocity += impulse / self.mass;
@@ -159,9 +163,30 @@ fn resolve(a: &mut Body, b: &mut Body, query: &Query) -> Result<bool, CollisionE
 
 /// Integrates velocity before position and resolves contacts in slice order.
 ///
-/// Returns the number of touching or overlapping pairs excluding fixed pairs.
+/// Returns the number of touching or overlapping pairs with at least one
+/// movable body. Each pair sees the corrections from earlier pairs, so keep
+/// slice order stable when replaying a simulation.
+///
 /// One discrete all-pairs pass suits small scenes. Fast bodies can tunnel and
 /// stacked bodies can retain overlap. Use smaller steps for fast motion.
+///
+/// # Examples
+///
+/// A successful step clears accumulated forces. Velocity persists into the
+/// next step even when no further force is applied.
+///
+/// ```
+/// use vonk_math::{Point2, Vector2};
+/// use vonk_physics::{Body, Collider, step};
+///
+/// let mut bodies = [Body::new(Point2::ORIGIN, Collider::Circle(1.0), 2.0)];
+/// bodies[0].force = Vector2::new(8.0, 0.0);
+/// step(&mut bodies, Vector2::ZERO, 0.5)?;
+/// assert_eq!(bodies[0].force, Vector2::ZERO);
+/// step(&mut bodies, Vector2::ZERO, 0.5)?;
+/// assert_eq!(bodies[0].position, Point2::new(2.0, 0.0));
+/// # Ok::<(), vonk_collision::CollisionError>(())
+/// ```
 ///
 /// # Errors
 /// Rejects nonfinite state, nonpositive time or dimensions, negative mass,

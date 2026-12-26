@@ -6,12 +6,30 @@ pub trait StreamReader {
     /// Configured logical quotas.
     fn limits(&self) -> Limits;
     /// Retrieves the immutable initial image.
+    ///
+    /// # Errors
+    /// Returns [`StoreError::StreamNotFound`] for an unknown timeline or a
+    /// store error if its header cannot be read.
     fn header(&self, id: StreamId) -> Result<StreamHeader, StoreError>;
-    /// Current exclusive batch count.
+    /// Returns the exclusive end of the confirmed batches.
+    ///
+    /// # Errors
+    /// Returns [`StoreError::StreamNotFound`] for an unknown timeline or a
+    /// store error if its head cannot be read.
     fn head(&self, id: StreamId) -> Result<Revision, StoreError>;
-    /// Returns one page of `[from,to)`; reject reversed or unconfirmed bounds.
+    /// Returns one page of `[from, to)` in admission order.
+    ///
+    /// Continue at [`Page::next`] with the same `to` to keep the endpoint
+    /// stable across concurrent appends.
+    ///
+    /// # Errors
+    /// Rejects reversed or unconfirmed ranges and a zero page size. Missing
+    /// streams, corrupt batches and backend failures also prevent a read.
     fn read_range(&self, id: StreamId, from: Revision, to: Revision) -> Result<Page, StoreError>;
-    /// Stored running checksum at an exact confirmed revision.
+    /// Returns the running checksum through `at`, including the stream header.
+    ///
+    /// # Errors
+    /// Fails for an unknown stream, an unconfirmed revision or an unreadable checksum.
     fn prefix(&self, id: StreamId, at: Revision) -> Result<u32, StoreError>;
 }
 
@@ -62,8 +80,17 @@ impl std::error::Error for AppendError {}
 /// Write access to confirmed, append-only timelines.
 pub trait StreamAppender {
     /// Creates a unique timeline at revision zero after validating the header and quotas.
+    ///
+    /// # Errors
+    /// Rejects duplicate IDs, invalid headers and quota overruns. Backend
+    /// failures propagate without switching stores.
     fn create_stream(&mut self, id: StreamId, header: StreamHeader) -> Result<(), StoreError>;
-    /// Appends exactly one tick if the head matches. On failure inspect the returned reason.
+    /// Appends one tick if the head matches `expected` and returns the new head.
+    ///
+    /// # Errors
+    /// [`AppendError`] retains the batch on conflicts, invalid input, quota
+    /// overruns and storage failures. For [`StoreError::CommitUnknown`], reopen
+    /// the original store and call [`crate::replay::reconcile_append`] before retrying.
     fn append(
         &mut self,
         id: StreamId,

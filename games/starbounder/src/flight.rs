@@ -68,6 +68,10 @@ pub struct Flight {
 }
 
 impl Flight {
+    /// Generates the first sector from `seed` and readies the ship for launch.
+    ///
+    /// # Errors
+    /// Propagates failure to initialize the fixed-step clock.
     pub fn new(seed: u64) -> Result<Self> {
         let mut game = Self {
             seed,

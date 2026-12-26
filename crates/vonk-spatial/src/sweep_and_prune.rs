@@ -40,6 +40,10 @@ impl SweepAndPrune<2> {
     ///
     /// # Errors
     /// Returns [`SpatialError::MissingId`] for an unknown ID.
+    ///
+    /// # Panics
+    /// Panics if stored coordinates no longer form a valid box. Both insertion
+    /// and replacement require a validated [`Aabb2`], preserving this invariant.
     pub fn remove(&mut self, id: u64) -> Result<Aabb2, SpatialError> {
         let [lo, hi] = self.bounds.remove(&id).ok_or(SpatialError::MissingId)?;
         Ok(
@@ -49,6 +53,10 @@ impl SweepAndPrune<2> {
     }
 
     /// Returns touching and overlapping pairs in ascending ID order, smaller ID first.
+    ///
+    /// # Panics
+    /// Panics if an endpoint cannot be ordered. The [`Aabb2`] inputs guarantee
+    /// finite coordinates, including for boxes with zero width or height.
     #[must_use]
     pub fn overlapping_pairs(&self) -> Vec<(u64, u64)> {
         let mut events = Vec::with_capacity(self.bounds.len() * 2);

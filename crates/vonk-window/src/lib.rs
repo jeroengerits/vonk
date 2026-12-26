@@ -2,7 +2,7 @@
 //!
 //! Enable `desktop` to open a window on the main thread. macOS needs SDL2
 //! discoverable through `pkg-config` (Homebrew: `brew install sdl2 pkg-config`).
-//! Other platforms build bundled SDL2 with CMake and a C compiler. Linux also
+//! Other platforms build bundled SDL2 with `CMake` and a C compiler. Linux also
 //! needs development headers for the desired display and audio drivers.
 //!
 //! `cargo test --locked -p vonk-window --all-features` runs a finite smoke

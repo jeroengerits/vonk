@@ -16,8 +16,31 @@ impl World {
             .filter_map(move |(e, a)| Some((e, a, b?.get(e)?)))
     }
     /// Mutates `A` while reading `B` in ascending slot order.
+    ///
+    /// Only entities with both components reach `visit`. A missing component
+    /// store is an empty match. Changes are visible to the next query.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use vonk_ecs::World;
+    /// struct Position(i32);
+    /// struct Speed(i32);
+    ///
+    /// let mut world = World::default();
+    /// let ship = world.spawn()?;
+    /// world.insert(ship, Position(10))?;
+    /// world.insert(ship, Speed(-3))?;
+    /// world.each_mut::<Position, Speed>(|_, pos, speed| pos.0 += speed.0)?;
+    /// assert_eq!(world.get::<Position>(ship).map(|pos| pos.0), Some(7));
+    /// # Ok::<(), vonk_ecs::Error>(())
+    /// ```
+    ///
     /// # Errors
     /// Returns [`Error::Aliased`] before iteration if the types coincide.
+    ///
+    /// # Panics
+    /// If `visit` panics, mutations already made by the callback remain in the world.
     pub fn each_mut<A: 'static, B: 'static>(
         &mut self,
         mut visit: impl FnMut(Entity, &mut A, &B),

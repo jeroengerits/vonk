@@ -17,10 +17,18 @@ pub trait RecordingStore:
     EventStore + crate::snapshot::SnapshotStore + crate::replay::ReplayStore
 {
     /// Attaches one image to a matching confirmed prefix.
+    ///
+    /// # Errors
+    /// Fails if the image does not validate against the destination stream,
+    /// violates revision or retention limits, or cannot be persisted.
     fn import_snapshot(&mut self, snapshot: crate::snapshot::Snapshot) -> Result<(), StoreError> {
         self.save_snapshot(snapshot)
     }
     /// Atomically installs a new timeline, prefix, optional checkpoint and name.
+    ///
+    /// # Errors
+    /// Rejects conflicting IDs, inconsistent source data, a checkpoint outside
+    /// the replay or insufficient capacity. Source and destination errors propagate.
     fn import_replay(
         &mut self,
         source: &dyn StreamReader,
@@ -53,7 +61,12 @@ pub enum StoreConfig {
         mode: OpenMode,
     },
 }
-/// Opens exactly the selected adapter, propagating errors without fallback.
+/// Opens the requested recording backend without falling back to memory.
+///
+/// # Errors
+/// Selecting SQLite without the `sqlite` feature returns [`StoreError::BackendUnavailable`].
+/// With the feature enabled, database access, open-mode and compatibility
+/// failures propagate to the caller.
 pub fn open_store(
     config: StoreConfig,
     limits: Limits,

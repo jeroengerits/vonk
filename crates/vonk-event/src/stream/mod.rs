@@ -15,7 +15,13 @@ pub struct StreamId(pub u64);
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Revision(pub u64);
 impl Revision {
-    /// Validates continuity and returns the next head, rejecting gaps and overflow.
+    /// Checks the next batch against the last tick and returns the next revision.
+    ///
+    /// Pass `None` only at revision zero. The first tick may have any number.
+    ///
+    /// # Errors
+    /// Returns [`StoreError::Invalid`] if `last` disagrees with the revision or
+    /// the next tick is discontinuous, and [`StoreError::Capacity`] on revision overflow.
     pub fn advance(self, last: Option<u64>, batch: &TickBatch) -> Result<Self, StoreError> {
         if (self.0 == 0) != last.is_none()
             || last.is_some_and(|t| t.checked_add(1) != Some(batch.tick))
@@ -24,7 +30,10 @@ impl Revision {
         }
         self.0.checked_add(1).map(Self).ok_or(StoreError::Capacity)
     }
-    /// Caps a half-open range at one page. Reversed, out-of-bounds or zero-sized pages fail.
+    /// Returns the exclusive end of the first page within `[from, to)`.
+    ///
+    /// # Errors
+    /// Returns [`StoreError::Invalid`] unless `from <= to <= self` and `size > 0`.
     pub fn page(self, from: Self, to: Self, size: usize) -> Result<Self, StoreError> {
         if from > to || to > self || size == 0 {
             return Err(StoreError::Invalid("revision range or page size"));

@@ -392,7 +392,11 @@ impl StreamHeader {
         }
     }
 
-    /// Checks nonzero versions, tick rate and sizes, returning the logical byte charge.
+    /// Checks the stream header and returns its logical byte charge.
+    ///
+    /// # Errors
+    /// Returns [`StoreError::Invalid`] for zero rules version, state version or
+    /// tick rate. [`StoreError::Capacity`] indicates a payload or total size overrun.
     pub fn validate(&self, l: &Limits) -> Result<usize, StoreError> {
         self.fields().validate(l)
     }
@@ -402,7 +406,11 @@ impl StreamHeader {
         self.fields().write_to(|bytes| out.extend_from_slice(bytes));
         out
     }
-    /// Decodes exactly one bounded header, rejecting trailing bytes.
+    /// Decodes exactly one bounded stream header.
+    ///
+    /// # Errors
+    /// Rejects truncation, trailing bytes and lengths exceeding the configured
+    /// limits. Propagates header errors from [`Self::validate`].
     pub fn decode(data: &[u8], l: &Limits) -> Result<Self, StoreError> {
         if data.len() > l.bytes {
             return Err(StoreError::Capacity);
@@ -430,7 +438,12 @@ impl StreamHeader {
 }
 
 impl TickBatch {
-    /// Validates sizes and phase order, returning the byte charge including the length word.
+    /// Returns the validated batch size including the outer length word.
+    ///
+    /// # Errors
+    /// Returns [`StoreError::Invalid`] for a zero event version or decreasing
+    /// phase. [`StoreError::Capacity`] indicates too many events, oversized
+    /// payloads or an excessive total charge.
     pub fn validate(&self, l: &Limits) -> Result<usize, StoreError> {
         if self.events.len() > l.events {
             return Err(StoreError::Capacity);
@@ -481,7 +494,12 @@ impl TickBatch {
         self.write_to(|bytes| out.extend_from_slice(bytes));
         out
     }
-    /// Rejects invalid counts, payloads, ordering and trailing bytes.
+    /// Decodes one batch without its outer length word.
+    ///
+    /// # Errors
+    /// Rejects impossible counts, truncated payloads, trailing bytes and
+    /// allocation failures. Propagates phase, version and size errors from
+    /// [`Self::validate`].
     pub fn decode(data: &[u8], l: &Limits) -> Result<Self, StoreError> {
         if data.len() > l.bytes {
             return Err(StoreError::Capacity);

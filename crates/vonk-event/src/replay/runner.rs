@@ -40,9 +40,16 @@ impl std::error::Error for DriverError {}
 pub trait GameDriver: Sized {
     /// Whether this image version can be restored. Only unsupported versions allow fallback.
     fn supports(version: u32) -> bool;
-    /// Create a private world with fresh readers. Validate rules, image and logical clock.
+    /// Creates a private world with fresh readers from the header or a checkpoint.
+    ///
+    /// # Errors
+    /// Reject incompatible rules or codecs and any invalid state or logical clock.
     fn restore(header: &StreamHeader, at: Option<&Snapshot>) -> Result<Self, DriverError>;
-    /// Execute a whole tick, including empty input, with explicit effect policy.
+    /// Executes one tick, including an empty batch, under the supplied effect policy.
+    ///
+    /// # Errors
+    /// Report invalid input with its position in the batch, or a simulation
+    /// failure if the driver cannot finish the tick. Discard a failed reconstruction.
     fn tick(&mut self, batch: &TickBatch, mode: ExecutionMode) -> Result<(), DriverError>;
 }
 /// Stage-specific reconstruction error.
@@ -86,7 +93,13 @@ impl<T: StreamReader + SnapshotReader + ?Sized> ReplaySource for T {}
 /// Reconstructs one page at a time in linear suffix time.
 pub struct ReplayRunner;
 impl ReplayRunner {
-    /// Simulates the entire saved prefix with no checkpoint lookups. Useful for trace comparison.
+    /// Reconstructs from revision zero without consulting checkpoints.
+    ///
+    /// Use this as a reference trace when verifying checkpoint restoration.
+    ///
+    /// # Errors
+    /// Returns [`ReplayError::Store`] for invalid replay metadata, read failures
+    /// or corrupt batches. [`ReplayError::Driver`] identifies the failing restore or tick.
     pub fn from_start<G: GameDriver>(
         s: &(impl StreamReader + ?Sized),
         r: &Replay,
@@ -104,6 +117,10 @@ impl ReplayRunner {
         Ok(())
     }
     /// Uses the saved endpoint unless an earlier position is requested.
+    ///
+    /// # Errors
+    /// Rejects targets beyond the saved endpoint and mismatched replay headers
+    /// or prefixes. Propagates read and reconstruction errors from [`Self::seek`].
     pub fn play<G: GameDriver>(
         s: &(impl ReplaySource + ?Sized),
         r: &Replay,
@@ -114,7 +131,15 @@ impl ReplayRunner {
         Self::verify(s, r)?;
         Self::seek(s, r.stream_id, target)
     }
-    /// Seeks within the confirmed journal. Rejects broken links, malformed pages and driver failures.
+    /// Restores the newest supported checkpoint through `target` and simulates the remaining ticks.
+    ///
+    /// Unsupported checkpoint versions are skipped after validation. If none
+    /// qualify, reconstruction starts from the stream header.
+    ///
+    /// # Errors
+    /// Returns [`ReplayError::Store`] for unconfirmed targets, broken checkpoint
+    /// links, invalid pages or read failures. Corruption stops the search.
+    /// [`ReplayError::Driver`] identifies a failed restore or simulation tick.
     pub fn seek<G: GameDriver>(
         s: &(impl ReplaySource + ?Sized),
         id: StreamId,

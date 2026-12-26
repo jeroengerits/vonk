@@ -98,6 +98,10 @@ pub struct View {
 }
 
 impl View {
+    /// Prepares the canvas, bitmap font and optional sprite sheet for rendering.
+    ///
+    /// # Errors
+    /// Fails if canvas creation, font decoding or sprite sheet setup fails.
     pub fn new() -> Result<Self> {
         Ok(Self {
             #[cfg(feature = "debug-tools")]

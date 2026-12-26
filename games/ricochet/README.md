@@ -36,7 +36,7 @@ cargo run --locked -p ricochet
 ```
 
 On macOS, install SDL2 and pkg-config with `brew install sdl2 pkgconf`.
-Other desktop builds use bundled SDL2 and need CMake and a C compiler.
+Other desktop builds use bundled SDL2 and need `CMake` and a C compiler.
 See the [SDL licenses](../../crates/vonk-window/NOTICES.md).
 
 | Control | Action |

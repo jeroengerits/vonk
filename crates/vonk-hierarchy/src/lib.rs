@@ -46,10 +46,33 @@ pub fn reparent(world: &mut World, child: Entity, new_parent: Option<Entity>) ->
     }
 }
 
-/// Composes ancestors over local transforms, treating missing components as identity.
+/// Composes local [`Affine2`] components from the entity up to the root.
 ///
-/// Returns `None` for a stale or foreign entity anywhere along the chain.
-/// Detach surviving children with [`reparent`] after despawning their parent.
+/// Each level applies `parent * local`, preserving shear. A missing component
+/// contributes the identity; a stale or foreign handle anywhere in the chain
+/// returns `None`. Despawning a parent leaves its children alive.
+///
+/// # Examples
+///
+/// Detach a surviving child to make its local transform its world transform.
+///
+/// ```
+/// use vonk_ecs::World;
+/// use vonk_hierarchy::{reparent, world_transform};
+/// use vonk_math::{Affine2, Vector2};
+///
+/// let mut world = World::default();
+/// let ship = world.spawn()?;
+/// let light = world.spawn()?;
+/// let local = Affine2 { translation: Vector2::new(0.0, 2.0), ..Affine2::IDENTITY };
+/// world.insert(light, local)?;
+/// assert!(reparent(&mut world, light, Some(ship)));
+/// world.despawn(ship)?;
+/// assert_eq!(world_transform(&world, light), None);
+/// assert!(reparent(&mut world, light, None));
+/// assert_eq!(world_transform(&world, light), Some(local));
+/// # Ok::<(), vonk_ecs::Error>(())
+/// ```
 pub fn world_transform(world: &World, entity: Entity) -> Option<Affine2> {
     let mut cursor = Some(entity);
     let mut transform = Affine2::IDENTITY;

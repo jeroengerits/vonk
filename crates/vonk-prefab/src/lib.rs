@@ -44,9 +44,17 @@ impl Prefab {
 
     /// Instantiates the tree in depth-first order and returns its root.
     ///
+    /// Each child receives its own entity and a link to its immediate parent.
+    /// Use [`vonk_hierarchy::children`] to find direct descendants. Their query
+    /// order follows ECS slots, which may be reused across spawns.
+    ///
     /// # Errors
     /// Propagates ECS allocation or insertion errors after removing all newly
     /// created entities. Allocator generations can still advance.
+    ///
+    /// # Panics
+    /// If a component's [`Clone::clone`] panics, the world may retain a
+    /// partially instantiated tree. Cleanup applies only to returned errors.
     pub fn spawn(&self, world: &mut World) -> Result<Entity, Error> {
         let mut spawned = Vec::new();
         let result = self.instantiate(world, &mut spawned);

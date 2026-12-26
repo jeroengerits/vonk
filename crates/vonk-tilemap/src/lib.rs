@@ -24,7 +24,11 @@ pub enum Tile {
         /// Ticks spent on each frame.
         period: u64,
     },
-    /// Index by matching neighbors on the same layer: north 1, east 2, south 4, west 8.
+    /// Selects an atlas frame by matching tile IDs on the same layer.
+    ///
+    /// Add north `1`, east `2`, south `4` and west `8` for matching neighbors.
+    /// An isolated tile uses index `0`; a fully surrounded tile uses `15`.
+    /// Separate definitions with identical artwork do not connect.
     Auto([usize; 16]),
 }
 
@@ -82,6 +86,23 @@ impl TileMap {
     }
 
     /// Resolves an atlas frame at `tick`, returning `None` for absent or empty tiles.
+    ///
+    /// Autotiles reflect edits immediately. All instances of an animated tile
+    /// use the same tick, so placing another copy does not restart its animation.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use vonk_tilemap::{Tile, TileMap};
+    ///
+    /// let mut map = TileMap::new(2, 1, 1).expect("positive dimensions");
+    /// let path = map.define(Tile::Auto(std::array::from_fn(|mask| 100 + mask)));
+    /// assert!(map.set(0, 0, 0, Some(path)));
+    /// assert_eq!(map.frame(0, 0, 0, 0), Some(100));
+    /// assert!(map.set(0, 1, 0, Some(path)));
+    /// assert_eq!(map.frame(0, 0, 0, 0), Some(102));
+    /// assert_eq!(map.frame(0, 1, 0, 0), Some(108));
+    /// ```
     pub fn frame(&self, layer: u32, x: u32, y: u32, tick: u64) -> Option<usize> {
         let id = *self.cells.get(&(layer, y, x))?;
         match &self.tiles[id] {

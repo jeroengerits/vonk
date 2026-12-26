@@ -80,6 +80,6 @@ jq -L .github/ci -ner '
     ([release("1.0.0";false),release("1.1.0";true),release("2.0.0-alpha";false)] |
         check_latest("fixture";"1.0.0")),
     expect_failure([release("2.0.0";false)] | check_latest("fixture";"1.0.0");"latest stable 2.0.0"),
-    ([{name:"sdl2",vers:"0.39.0",yanked:false}] | check_latest("sdl2";"0.38.1")),
+    expect_failure([{name:"sdl2",vers:"0.39.0",yanked:false}] | check_latest("sdl2";"0.38.1");"latest stable 0.39.0"),
     expect_failure([{name:"sdl2",vers:"0.39.1",yanked:false}] | check_latest("sdl2";"0.38.1");"latest stable 0.39.1"),
     expect_failure([] | check_latest("fixture";"1.0.0");"No stable registry releases")'

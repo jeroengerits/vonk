@@ -60,10 +60,6 @@ Unknown, deleted or shared paths and empty diffs select all packages. Omit
 
 ## Reading the reports
 
-- **SDL2:** `sdl2` 0.39.0 fails with E0107 in `render.rs` when `unsafe_textures`
-  is enabled. The freshness check reports this exception only for 0.38.1
-  against 0.39.0. Retest the next release with `cargo check -p vonk-window
-  --all-features` and remove the exception when the renderer builds.
 - **Coverage:** at least 95% of instrumented workspace lines must execute,
   both overall and for each package listed in `ci/release-packages.txt`.
   Aim for 100%. The seven-day artifact contains `summary.txt` with missing

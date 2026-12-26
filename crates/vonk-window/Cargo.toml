@@ -11,17 +11,18 @@ workspace = true
 
 [features]
 gpu = ["desktop","dep:vonk-render"]
-desktop = ["dep:sdl2", "sdl2/unsafe_textures"]
+desktop = ["dep:sdl2", "dep:self_cell"]
 
 [dependencies]
+self_cell = { version = "1.3", optional = true }
 vonk-render = {workspace=true,optional=true}
 vonk-input.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
-sdl2 = { version = "0.38", features = ["use-pkgconfig"], optional = true }
+sdl2 = { version = "0.39", features = ["use-pkgconfig"], optional = true }
 
 [target.'cfg(not(target_os = "macos"))'.dependencies]
-sdl2 = { version = "0.38", features = ["bundled", "static-link"], optional = true }
+sdl2 = { version = "0.39", features = ["bundled", "static-link"], optional = true }
 
 [[test]]
 name = "lib"

@@ -132,9 +132,25 @@ refer to Git commits; their dates do not imply publication.
 
 ### Games
 
-Lantern runs in the terminal. The other games use [SDL2](crates/vonk-window/NOTICES.md).
-On macOS, run `brew install sdl2 pkgconf`. On other platforms, install CMake
-and a C compiler to build the bundled SDL2. Follow a game's link for controls.
+Download a game for **macOS 11+ (Apple Silicon)**, **Linux (x86-64, glibc 2.34+)**
+or **Windows (x86-64)**. Extract the whole archive and run the executable inside.
+Lantern runs in the terminal. The other games include [SDL2](crates/vonk-window/NOTICES.md).
+Select a game's name for controls. The [release notes](https://github.com/jeroengerits/vonk/releases/tag/games-6dd1301)
+include launch instructions and checksums.
+
+| Game | macOS | Linux | Windows |
+|---|---|---|---|
+| [Abyss](games/abyss/README.md) | [tar.gz](https://github.com/jeroengerits/vonk/releases/download/games-6dd1301/abyss-macos-arm64.tar.gz) | [tar.gz](https://github.com/jeroengerits/vonk/releases/download/games-6dd1301/abyss-linux-x64.tar.gz) | [zip](https://github.com/jeroengerits/vonk/releases/download/games-6dd1301/abyss-windows-x64.zip) |
+| [Emberfall](games/emberfall/README.md) | [tar.gz](https://github.com/jeroengerits/vonk/releases/download/games-6dd1301/emberfall-macos-arm64.tar.gz) | [tar.gz](https://github.com/jeroengerits/vonk/releases/download/games-6dd1301/emberfall-linux-x64.tar.gz) | [zip](https://github.com/jeroengerits/vonk/releases/download/games-6dd1301/emberfall-windows-x64.zip) |
+| [Lantern](games/lantern/README.md) | [tar.gz](https://github.com/jeroengerits/vonk/releases/download/games-6dd1301/lantern-macos-arm64.tar.gz) | [tar.gz](https://github.com/jeroengerits/vonk/releases/download/games-6dd1301/lantern-linux-x64.tar.gz) | [zip](https://github.com/jeroengerits/vonk/releases/download/games-6dd1301/lantern-windows-x64.zip) |
+| [Night Relay](games/relay/README.md) | [tar.gz](https://github.com/jeroengerits/vonk/releases/download/games-6dd1301/relay-macos-arm64.tar.gz) | [tar.gz](https://github.com/jeroengerits/vonk/releases/download/games-6dd1301/relay-linux-x64.tar.gz) | [zip](https://github.com/jeroengerits/vonk/releases/download/games-6dd1301/relay-windows-x64.zip) |
+| [Ricochet](games/ricochet/README.md) | [tar.gz](https://github.com/jeroengerits/vonk/releases/download/games-6dd1301/ricochet-macos-arm64.tar.gz) | [tar.gz](https://github.com/jeroengerits/vonk/releases/download/games-6dd1301/ricochet-linux-x64.tar.gz) | [zip](https://github.com/jeroengerits/vonk/releases/download/games-6dd1301/ricochet-windows-x64.zip) |
+| [Starbounder](games/starbounder/README.md) | [tar.gz](https://github.com/jeroengerits/vonk/releases/download/games-6dd1301/starbounder-macos-arm64.tar.gz) | [tar.gz](https://github.com/jeroengerits/vonk/releases/download/games-6dd1301/starbounder-linux-x64.tar.gz) | [zip](https://github.com/jeroengerits/vonk/releases/download/games-6dd1301/starbounder-windows-x64.zip) |
+
+#### Build from source
+
+For windowed games on macOS, run `brew install sdl2 pkgconf`. On other
+platforms, install CMake and a C compiler to build the bundled SDL2.
 
 | Game | Goal | Run from the workspace root |
 |---|---|---|

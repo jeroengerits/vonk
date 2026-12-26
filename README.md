@@ -1,6 +1,6 @@
 # vonk
 
-[![CI](https://github.com/jeroengerits/vonk/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/jeroengerits/vonk/actions/workflows/ci.yml)
+[![CI](https://github.com/jeroengerits/vonk/actions/workflows/ci.yml/badge.svg)](https://github.com/jeroengerits/vonk/actions/workflows/ci.yml)
 
 Vonk is a Rust game engine. Use `vonk-core` for the game loop, input and
 rendering, or depend on individual crates for collision detection, pathfinding

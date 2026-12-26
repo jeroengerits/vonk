@@ -4,6 +4,8 @@
 
 ### Added
 
+- [Session guide](README.md) with an Emberfall save and replay walkthrough.
+
 - Added `CommandTape` for one-byte commands, with rewindable playback and fallible restoration independent of playback position.
 
 ### Changed

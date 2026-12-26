@@ -31,6 +31,9 @@ GEMINI.md
 .opencode/
 !/.opencode/
 /.opencode/*
+!/.opencode/commands/
+/.opencode/commands/*
+!/.opencode/commands/vonk.md
 !/.opencode/skills/
 /.opencode/skills/*
 !/.opencode/skills/vonk-*/

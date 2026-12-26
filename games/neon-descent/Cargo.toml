@@ -1,0 +1,30 @@
+[package]
+name = "neon-descent"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+description = "A 3D arcade tunnel racer"
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+vonk-core = { path = "../../crates/vonk-core", default-features = false, features = ["desktop", "render3d", "foundation", "audio", "rules", "data"] }
+
+[[test]]
+name = "game"
+path = "src/game.test.rs"
+
+[[test]]
+name = "main"
+path = "src/main.test.rs"
+
+[[test]]
+name = "flight"
+path = "src/flight.test.rs"
+
+[[test]]
+name = "screen"
+path = "src/screen.test.rs"

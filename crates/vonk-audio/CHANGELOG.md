@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- [Mixing guide](README.md) with a bounded voice pool and sample buffer.
+
 ### Changed
 
 - **Breaking:** Replace `Cue::Lock`, `Cue::Clear` and `Cue::GameOver` with `Cue::Impact`, `Cue::Rise` and `Cue::Rumble`. The sound and sample counts are unchanged.

@@ -4,6 +4,8 @@
 
 ### Added
 
+- [Bitmap text guide](README.md) covering label sizing and custom glyphs.
+
 - Added `draw_centered` to center a measured text block horizontally while keeping its top at the supplied `y` coordinate.
 
 ## Development history

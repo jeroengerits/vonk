@@ -4,6 +4,8 @@
 
 ### Added
 
+- [Runtime guide](README.md) for headless event dispatch and desktop features.
+
 - `Controls::lifecycle` uses `vonk_app::Lifecycle` for shutdown, pause, restart and mute state. Use `Controls::toggle_mute` to discard pending voices when switching playback.
 
 - Applications can share quit, mute and mixing behavior by exposing `Controls` and its mixer through `Application::controls` and `Application::mixer`.

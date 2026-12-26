@@ -62,6 +62,7 @@ members = [
     "games/abyss",
     "games/emberfall",
     "games/lantern",
+    "games/neon-descent",
     "games/relay",
     "games/ricochet",
     "games/starbounder",

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- [Checkpoint guide](README.md) for resuming a seeded stream after shuffling.
+
 ## Development history
 
 - 2026-12-25 (`0ae1ed9`): Added `ShuffleBag` so games can preview upcoming items without consuming them.

@@ -4,6 +4,8 @@
 
 ### Added
 
+- [Frame loop guide](README.md) covering catch-up limits and pause behavior.
+
 - `Lifecycle` tracks pause, mute, deferred restart and permanent shutdown without requiring a clock, audio device or window. Restart preserves mute, and shutdown cancels outstanding restarts.
 
 ## Development history

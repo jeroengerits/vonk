@@ -35,7 +35,8 @@ camera, depth testing, texture coordinates, collision queries and 2D overlays.
 
 ## Packages
 
-Use hyphens in [Cargo.toml](Cargo.toml) (`vonk-collection`) and underscores
+Select a package name to open its README. Use hyphens in
+[Cargo.toml](Cargo.toml) (`vonk-collection`) and underscores
 in [Rust imports](#imports) (`vonk_collection::prelude::*`).
 
 Each package has a `CHANGELOG.md` beside its `Cargo.toml`, including
@@ -56,7 +57,7 @@ refer to Git commits; their dates do not imply publication.
 | [vonk-collection](crates/vonk-collection/README.md) | Iterator extensions for grouping, indexing, selection, sets and ranking. No runtime dependencies. |
 | [vonk-id](crates/vonk-id/README.md) | Typed persistent IDs and reusable generational handles. |
 | [vonk-math](crates/vonk-math/README.md) | Coordinates, transformations, interpolation and fixed-size linear algebra. No runtime dependencies. |
-| [vonk-random](crates/vonk-random/src/lib.rs) | Seeded random draws, state restoration, shuffling and `ShuffleBag` previews. |
+| [vonk-random](crates/vonk-random/README.md) | Seeded random draws, state restoration, shuffling and `ShuffleBag` previews. |
 | [vonk-string](crates/vonk-string/README.md) | UTF-8 text, label templates, wildcard matching and natural sorting. No runtime dependencies. |
 | [vonk-time](crates/vonk-time/README.md) | Scaled clocks, pause, timers and fixed simulation steps. |
 
@@ -67,7 +68,7 @@ refer to Git commits; their dates do not imply publication.
 | [vonk-geometry](crates/vonk-geometry/README.md) | Planar and solid shapes, meshes, frusta, rays and grid traversal. |
 | [vonk-spatial](crates/vonk-spatial/README.md) | Grids and indexes using `vonk_math` and `vonk_geometry`. |
 | [vonk-collision](crates/vonk-collision/README.md) | 2D and 3D convex collision queries and linear casts. |
-| [vonk-physics](crates/vonk-physics/src/lib.rs) | Fixed-step gravity, forces, impulses and contact response for circles and axis-aligned boxes. |
+| [vonk-physics](crates/vonk-physics/README.md) | Fixed-step gravity, forces, impulses and contact response for circles and axis-aligned boxes. |
 
 ### Simulation
 
@@ -75,60 +76,60 @@ refer to Git commits; their dates do not imply publication.
 |---|---|
 | [vonk-ecs](crates/vonk-ecs/README.md) | Entity handles, typed components, queries, scheduled systems and deferred commands. |
 | [vonk-event](crates/vonk-event/README.md) | Typed facts, independent readers and step-based delivery. |
-| [vonk-hierarchy](crates/vonk-hierarchy/src/lib.rs) | ECS parent links, cycle checks and inherited affine transforms. |
-| [vonk-prefab](crates/vonk-prefab/src/lib.rs) | Reusable trees of typed ECS components. |
-| [vonk-scene](crates/vonk-scene/src/lib.rs) | Scene stack with load, pause, resume and unload hooks. |
+| [vonk-hierarchy](crates/vonk-hierarchy/README.md) | ECS parent links, cycle checks and inherited affine transforms. |
+| [vonk-prefab](crates/vonk-prefab/README.md) | Reusable trees of typed ECS components. |
+| [vonk-scene](crates/vonk-scene/README.md) | Scene stack with load, pause, resume and unload hooks. |
 | [vonk-recording](crates/vonk-recording/README.md) | Confirmed streams, snapshots, replay, [file formats](crates/vonk-recording/FORMAT.md), in-memory storage and optional SQLite. |
-| [vonk-session](crates/vonk-session/src/lib.rs) | Seeded simulations, ordered command recording, portable saves and independent playback. |
-| [vonk-state](crates/vonk-state/src/lib.rs) | Guarded state transitions. |
+| [vonk-session](crates/vonk-session/README.md) | Seeded simulations, ordered command recording, portable saves and independent playback. |
+| [vonk-state](crates/vonk-state/README.md) | Guarded state transitions. |
 
 ### Game rules
 
 | Package | Purpose |
 |---|---|
-| [vonk-board](crates/vonk-board/src/lib.rs) | Cell placement, four-way neighbors and stable row compaction. |
-| [vonk-pathfinding](crates/vonk-pathfinding/src/lib.rs) | Shortest next step using `vonk-board` neighbor order to break ties. |
-| [vonk-score](crates/vonk-score/src/lib.rs) | Ranking and personal records backed by `vonk-storage` and `vonk-serialization`. |
-| [vonk-tilemap](crates/vonk-tilemap/src/lib.rs) | Sparse layers, atlas frames, tick-based animation and four-way autotiling. |
+| [vonk-board](crates/vonk-board/README.md) | Cell placement, four-way neighbors and stable row compaction. |
+| [vonk-pathfinding](crates/vonk-pathfinding/README.md) | Shortest next step using `vonk-board` neighbor order to break ties. |
+| [vonk-score](crates/vonk-score/README.md) | Ranking and personal records backed by `vonk-storage` and `vonk-serialization`. |
+| [vonk-tilemap](crates/vonk-tilemap/README.md) | Sparse layers, atlas frames, tick-based animation and four-way autotiling. |
 
 ### Data and persistence
 
 | Package | Purpose |
 |---|---|
-| [vonk-asset](crates/vonk-asset/src/lib.rs) | Named resources with bounded loading. |
+| [vonk-asset](crates/vonk-asset/README.md) | Named resources with bounded loading. |
 | [vonk-checksum](crates/vonk-checksum/README.md) | Incremental CRC-32C shared by records and event streams. No runtime dependencies. |
 | [vonk-config](crates/vonk-config/README.md) | Typed settings, defaults, validation and environment overrides. |
 | [vonk-serialization](crates/vonk-serialization/README.md) | Bounded binary records, version checks and schema migrations. |
-| [vonk-storage](crates/vonk-storage/src/lib.rs) | Game directories, bounded reads and locked file replacement. |
+| [vonk-storage](crates/vonk-storage/README.md) | Game directories, bounded reads and locked file replacement. |
 
 ### Presentation
 
 | Package | Purpose |
 |---|---|
-| [vonk-animation](crates/vonk-animation/src/lib.rs) | Frame selection, looping and scalar easing. |
-| [vonk-audio](crates/vonk-audio/src/lib.rs) | Bounded mono mixer, configurable sweeps, noise and tones. |
-| [vonk-particle](crates/vonk-particle/src/lib.rs) | Tick-based motion, expiry and recycling for pixel effects. |
-| [vonk-render](crates/vonk-render/src/lib.rs) | RGB24 canvas, RGBA textures, sprites, layered scenes and optional depth-tested 3D triangles. |
-| [vonk-text](crates/vonk-text/src/lib.rs) | Bitmap font decoding, measurement and drawing. |
-| [vonk-ui](crates/vonk-ui/src/lib.rs) | Menu selection, navigation, vertical layouts and hit testing. |
+| [vonk-animation](crates/vonk-animation/README.md) | Frame selection, looping and scalar easing. |
+| [vonk-audio](crates/vonk-audio/README.md) | Bounded mono mixer, configurable sweeps, noise and tones. |
+| [vonk-particle](crates/vonk-particle/README.md) | Tick-based motion, expiry and recycling for pixel effects. |
+| [vonk-render](crates/vonk-render/README.md) | RGB24 canvas, RGBA textures, sprites, layered scenes and optional depth-tested 3D triangles. |
+| [vonk-text](crates/vonk-text/README.md) | Bitmap font decoding, measurement and drawing. |
+| [vonk-ui](crates/vonk-ui/README.md) | Menu selection, navigation, vertical layouts and hit testing. |
 
 ### Application and platform
 
 | Package | Purpose |
 |---|---|
-| [vonk-app](crates/vonk-app/src/lib.rs) | Fixed updates, catch-up limits and clock-independent pause, mute, restart and shutdown controls. |
-| [vonk-input](crates/vonk-input/src/lib.rs) | Button bindings, ordered presses and tick-based repeats. |
-| [vonk-runtime](crates/vonk-runtime/src/lib.rs) | Event dispatch, headless updates and optional desktop presentation and audio. |
-| [vonk-window](crates/vonk-window/src/lib.rs) | Optional SDL2 desktop window, platform events, RGB presentation and audio output. |
+| [vonk-app](crates/vonk-app/README.md) | Fixed updates, catch-up limits and clock-independent pause, mute, restart and shutdown controls. |
+| [vonk-input](crates/vonk-input/README.md) | Button bindings, ordered presses and tick-based repeats. |
+| [vonk-runtime](crates/vonk-runtime/README.md) | Event dispatch, headless updates and optional desktop presentation and audio. |
+| [vonk-window](crates/vonk-window/README.md) | Optional SDL2 desktop window, platform events, RGB presentation and audio output. |
 
 ### Engine and tools
 
 | Package | Purpose |
 |---|---|
-| [vonk-core](crates/vonk-core/src/lib.rs) | Engine entry point for simulation, persistence, input and presentation. |
+| [vonk-core](crates/vonk-core/README.md) | Engine entry point for simulation, persistence, input and presentation. |
 | [vonk-console](crates/vonk-console/README.md) | Create a desktop game and restart it after successful edits. |
-| [vonk-debug](crates/vonk-debug/src/lib.rs) | Timing overlays, debug shapes, single-step controls and replay inspection. |
-| [vonk-sandbox](crates/vonk-sandbox/src/main.rs) | Minimal executable that depends only on `vonk-core`. |
+| [vonk-debug](crates/vonk-debug/README.md) | Timing overlays, debug shapes, single-step controls and replay inspection. |
+| [vonk-sandbox](crates/vonk-sandbox/README.md) | Minimal executable that depends only on `vonk-core`. |
 
 ### Games
 
@@ -157,6 +158,7 @@ platforms, install CMake and a C compiler to build the bundled SDL2.
 | [Abyss](games/abyss/README.md) | Salvage a deep-sea relic and bring it home. | `cargo run --locked -p abyss` |
 | [Emberfall](games/emberfall/README.md) | Guide falling embers into complete rows in a nine-column kiln. | `cargo run --locked -p emberfall` |
 | [Lantern](games/lantern/README.md) | Escape the mine in as few turns as possible. | `cargo run --locked -p lantern` |
+| [Neon Descent](games/neon-descent/README.md) | Race through rotating gates in a 3D tunnel. | `cargo run --locked --release -p neon-descent` |
 | [Night Relay](games/relay/README.md) | Play a paddle match against the CPU or a local opponent. | `cargo run --locked -p relay` |
 | [Ricochet](games/ricochet/README.md) | Break 125 bricks across three stages. | `cargo run --locked -p ricochet` |
 | [Starbounder](games/starbounder/README.md) | Navigate three asteroid fields before running out of fuel. | `cargo run --locked -p starbounder` |

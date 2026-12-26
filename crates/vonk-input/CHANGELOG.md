@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- [Input guide](README.md) for short taps, repeats and focus loss.
+
 ## Development history
 
 - 2026-12-26 (`55ade6a`): Added `Key::W` for keyboard bindings.

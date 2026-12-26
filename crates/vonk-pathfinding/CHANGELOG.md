@@ -4,6 +4,8 @@
 
 ### Added
 
+- [Routing guide](README.md) showing how to navigate obstacles and resolve ties.
+
 - Added `next_step_by` for finite unweighted graphs. Supply neighbors in priority order to break ties between shortest routes.
 
 ## Development history

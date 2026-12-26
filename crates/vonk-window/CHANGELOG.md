@@ -4,6 +4,8 @@
 
 ### Added
 
+- [Window guide](README.md) covering focus changes and desktop setup.
+
 - `Window::audio` provides a desktop `AudioOutput` for managing the sample queue independently of drawing.
 
 ### Changed

@@ -4,6 +4,8 @@
 
 ### Added
 
+- [Getting started guide](README.md) for fixed updates, feature selection and examples.
+
 - Select `foundation` for basic utilities, `world` for scene and entity systems with physics and tilemaps, or `full` for every engine group including desktop, GPU and debug tools.
 - `audio` works on its own for mixing and enables playback when combined with `desktop`.
 

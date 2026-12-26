@@ -1,16 +1,17 @@
 # vonk-collision
 
-For [3D contacts](../../docs/3d.md), use `SpatialQuery::default()` with
-`&dyn Shape<3>`. `SpatialQuery` also accepts 2D pairs. Its `angular` threshold
-controls the rejection of nearly parallel edge axes. `Query` keeps the
-planar settings and signatures. See [3D casts](src/toi.test.rs).
+Pass both shapes in the same world frame. Choose a query by dimension:
+
+- **2D:** `Query::default()` accepts planar shapes. Use `&dyn Shape<2>`
+  to mix shape types in one collection.
+- **2D or 3D:** `SpatialQuery::default()` accepts pairs of the same
+  dimension. For [3D contacts](../../docs/3d.md), use `&dyn Shape<3>`.
+  The `angular` threshold controls rejection of nearly parallel edge axes.
+  See [3D casts](src/toi.test.rs).
 
 Run `cargo run --locked -p vonk-collision --example contacts` to see a box contact
 patch and a swept [broad phase](../vonk-spatial/README.md). The [example](examples/contacts.rs)
 uses `vonk_spatial` for candidates. The library depends only on `vonk_geometry` and `vonk_math`.
-
-Pass two planar shapes in the same world frame to `Query::default()`.
-Use `&dyn Shape<2>` to mix shape types in one collection.
 
 Use `Query::shape_cast_vector` with a `Vector2` for the full
 displacement over the step. Use `shape_cast` for `[f64; 2]` displacements.

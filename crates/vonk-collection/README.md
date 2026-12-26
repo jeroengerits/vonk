@@ -1,7 +1,8 @@
 # vonk-collection
 
-Group, index and rank items directly on Rust iterators. Import `vonk_collection::prelude::*`
-or just `vonk_collection::CollectionExt`. The crate uses safe Rust and has no runtime dependencies.
+Import `vonk_collection::CollectionExt` or `vonk_collection::prelude::*`
+to group, index and rank iterator items. The crate uses safe Rust and has
+no runtime dependencies.
 
 ```rust
 use vonk_collection::prelude::*;

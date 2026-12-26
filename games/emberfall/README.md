@@ -1,41 +1,12 @@
 # Emberfall
 
-## Shared systems
-
-The [simulation](src/lib.rs) owns shapes, gravity, heat and points. It draws
-from `random::ShuffleBag` and uses `board` for placement and row removal.
-The [host](src/host.rs) and [view](src/view.rs) share `ui` menu bounds and
-use `audio`, `animation`, `particle` and `render` for feedback. The
-[entry point](src/main.rs) supplies the game callbacks to `runtime`.
-
-The [session adapter](src/session.rs) preserves the `EMBERFLL` rules,
-`EFINPUT1` commands and `EFBT` personal best. `session` journals up to 64
-ordered commands per tick at 60 Hz for two hours. `score` and `storage`
-protect the personal best independently of run saves. These modules are
-available through [vonk-core](../../crates/vonk-core/src/lib.rs).
-
 Arrange falling clusters in a 9 × 16 kiln. Fill a row to clear it. Clear
 neighboring rows together for a heat bonus. The run ends when the next
 cluster has no room to enter.
 
-## Optional features
-
-```sh
-cargo run --locked -p emberfall --features sprites,debug-tools
-```
-
-`sprites` draws the kiln and preview from a tile sheet built at startup.
-With `debug-tools`, middle-click to toggle frame timings. During play or
-replay, right-click to freeze or resume and left-click while frozen to
-advance one tick. Live steps use empty input; replay steps use the recorded
-commands. Resume before using the usual game controls.
-
 ## Play
 
-Use Rust 1.101 or newer. Run these commands from the workspace root.
-On macOS, install system SDL2 and pkg-config with `brew install sdl2 pkgconf`.
-Other desktop builds compile bundled SDL2 and require CMake and a C compiler.
-The desktop build uses the [SDL licenses](../../crates/vonk-window/NOTICES.md).
+Install the [desktop prerequisites](../../README.md#games), then run from the workspace root:
 
 ```sh
 cargo run --locked -p emberfall
@@ -94,6 +65,23 @@ writable directory. On Windows the default uses `USERPROFILE` if `HOME` is unset
   writers; the operating system releases the lock when a writer exits.
   A damaged score file is preserved. Move it aside to start a new score record.
 - `smoke.vonkreplay` belongs to the headless check and can be deleted.
+
+The [simulation](src/lib.rs) draws shapes from `random::ShuffleBag` and
+uses `board` for placement and row removal. The [session adapter](src/session.rs)
+records `EFINPUT1` commands at 60 Hz under the `EMBERFLL` rules. The
+personal best uses the separate `EFBT` tag.
+
+## Optional features
+
+```sh
+cargo run --locked -p emberfall --features sprites,debug-tools
+```
+
+`sprites` draws the kiln and preview from a tile sheet built at startup.
+With `debug-tools`, middle-click to toggle frame timings. During play or
+replay, right-click to freeze or resume and left-click while frozen to
+advance one tick. Live steps use empty input; replay steps use the recorded
+commands. Resume before using the usual game controls.
 
 ## Verify
 

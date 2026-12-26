@@ -1,9 +1,9 @@
 # Recording format v1
 
-The database schema, file version and game codec versions advance independently.
-Unsigned integers use little-endian byte order in canonical records and files.
-SQLite uses **big-endian** fixed-width blob keys so a bytewise comparison orders
-the whole unsigned domain. Never serialize a native `usize` or runtime type ID.
+Version the database schema, files and game codecs independently.
+Encode unsigned integers in little-endian order in canonical records and files.
+SQLite keys use fixed-width big-endian blobs so byte order matches unsigned
+numeric order. Never serialize a native `usize` or runtime type ID.
 
 `bytes` means a `u64` length followed by that many bytes. No alignment padding
 is present. CRC-32C uses the reflected Castagnoli polynomial `0x82f63b78`,

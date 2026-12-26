@@ -5,16 +5,15 @@ or `DynamicAabbTree<3>` for moving boxes. `Octree` partitions a fixed root
 region. `Grid3`, `VoxelGrid` and `SparseVoxelOctree` store cell data.
 See [ray candidates](src/bvh.test.rs) and [voxel tests](src/voxels.test.rs).
 
-Use `AabbQuery<Aabb2>` to search a BVH or any of the mutable indexes below.
-Each matching ID appears once.
-Touching boxes count, and callers should handle results in any order.
-Flat boxes and points participate in the same closed-boundary test.
-After an update, searches use the replacement bounds, even if the previous
-and current boxes share an index cell.
+`AabbQuery<Aabb2>` returns each matching ID once, in unspecified order.
+Touching bounds count as intersections, including flat boxes and points.
+Queries use the latest bounds even when an update keeps an object in the
+same cell.
+
 `MutableSpatialIndex` adds insertion, updates and removal for `RTree`,
 `SpatialHash`, `DynamicAabbTree` and `QuadTree`. Each index
 retains its own construction parameters and domain restrictions.
-See the [shared interfaces](src/spatial.rs) and [cross-index tests](src/spatial.test.rs).
+See the [shared interfaces](src/spatial.rs).
 
 Use `SweepAndPrune::<2>::default()` for
 all-pairs broad-phase detection. Insert closed AABBs by unique `u64` ID.

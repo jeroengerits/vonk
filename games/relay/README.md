@@ -1,6 +1,7 @@
 # Night Relay
 
-Run from the Vonk checkout:
+Install the [desktop prerequisites](https://github.com/jeroengerits/vonk#games),
+then run from the workspace root:
 
 ```sh
 cargo run --locked --release -p relay
@@ -29,15 +30,14 @@ recorded endpoint.
 
 ## Saves and verification
 
-One match is saved at goals, pause, return to menu and normal exit in
-`~/.vonk/night-relay/match.nr`. Set `NIGHT_RELAY_HOME` to change the directory.
+The game saves one match to `~/.vonk/night-relay/match.nr` after a goal,
+on pause, on return to the menu and on normal exit. Set `NIGHT_RELAY_HOME`
+to change the directory.
 **Continue** reconstructs the last match. **Replay** watches it from serve.
 Starting another match replaces the recording on its next save.
 
-`src/court.rs` owns fixed-point physics, CPU decisions and the NR01 recording
-format. Each 8,333,333 ns tick stores both resolved directions in one byte.
-`src/main.rs` connects Vonk input, runtime, timing, audio, particles and storage.
-`src/screen.rs` draws the court and menus using Vonk's canvas and font.
+The NR01 recording (`src/court.rs`) stores both resolved paddle directions
+in one byte per 8,333,333 ns tick.
 
 From this directory:
 

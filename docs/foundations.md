@@ -1,15 +1,16 @@
 # Replay and checkpoint compatibility
 
-## Running and restoring a game
+The [replay example](../crates/vonk-core/examples/replay/session.rs) restores
+a checkpoint and replays the remaining inputs on a fresh event bus.
 
-`cargo run --locked -p vonk-core --example replay` runs a self-contained
-[game](../crates/vonk-core/examples/replay/session.rs). Time, ID and config each have no runtime
-dependencies. Serialization and recording use [vonk-checksum](../crates/vonk-checksum/README.md).
-The example uses the `collection` and `string` exports. Add `--features collision,spatial`
-to include the collision and spatial index demonstration. The [optional 3D
-feature](3d.md) exposes rendering and math independently of these queries.
-Spatial keys remain `u64`; the game maps an
-`Id<Body>` to its numeric key at the index boundary. Sandbox stays empty.
+```sh
+cargo run --locked -p vonk-core --example replay
+```
+
+Add `--features collision,spatial` to run the collision and index queries.
+The game converts each `Id<Body>` to a `u64` when it accesses the index.
+
+## What the checkpoint covers
 
 The game owns two version-one records. Each has a 1,024-byte payload limit
 and uses the [frame layout](../crates/vonk-serialization/README.md).
@@ -24,11 +25,13 @@ and uses the [frame layout](../crates/vonk-serialization/README.md).
   zero health implies it was released. Games with dynamic allocation must
   persist generator and pool snapshots, including free-list order.
 
-The [compatibility tests](../crates/vonk-core/src/lib.test.rs) pin both
-records, put `LIFE` inside an event snapshot and compare a saved replay's
-suffix with `HITS`. The outer event archive has its own format. Checksums
-detect damage; they do not establish trust. The example verifies the bounded
-prefix against the gameplay fields, creates a fresh bus and runs only the
-remaining ticks. Rebuilding emits no external effects. At revision 1 the
-target has 18 HP. The lethal branch ends at zero with one death and an
-alarm on the empty tick 123. A corrected hit of five leaves 13 HP.
+The [compatibility tests](../crates/vonk-core/src/lib.test.rs) check both
+records byte for byte, wrap `LIFE` in a snapshot and compare the saved
+replay suffix with `HITS`. The [recording archive](../crates/vonk-recording/FORMAT.md)
+has its own version. CRC-32C detects accidental damage. Authenticate
+untrusted input separately.
+
+Before resuming, the game checks the recorded prefix against the saved
+game state. Reconstruction emits no external effects. At revision 1 the
+target has 18 HP. A lethal hit causes one death and an alarm on empty
+tick 123. Replacing that hit with five damage leaves 13 HP.

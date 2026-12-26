@@ -1,9 +1,8 @@
-//! Simulation building blocks for the Vonk game engine.
+//! Game loop, simulation, rendering and persistence for Vonk games.
 //!
-//! A game owns its clock, settings, identity domains, bus and persistence policy.
-//! Linking the engine reads no environment variables and starts no clocks.
-//! The `replay` example shows how to persist a confirmed game and restore it
-//! on a fresh bus. Applications can also depend directly on individual crates.
+//! The default `standard` feature includes the following `simulation` APIs.
+//! Supply elapsed nanoseconds from your own clock or a recording. With a
+//! 10 ns step, 25 ns produces two ticks and leaves 5 ns for the next update.
 //!
 //! ```
 //! # #[cfg(feature="simulation")]

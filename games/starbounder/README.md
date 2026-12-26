@@ -3,13 +3,12 @@
 Fly through three asteroid fields. Reach the cyan jump gate on the right
 of each sector before you lose your three hull points or run out of fuel.
 
+Install the [desktop prerequisites](https://github.com/jeroengerits/vonk#games),
+then run from the workspace root:
+
 ```sh
 cargo run --locked -p starbounder
 ```
-
-On macOS, install SDL2 and pkg-config with `brew install sdl2 pkgconf`.
-Other desktop builds use bundled SDL2 and require `CMake` and a C compiler.
-See the [SDL licenses](../../crates/vonk-window/NOTICES.md).
 
 ## Optional features
 

@@ -1,19 +1,18 @@
 # vonk-event
 
 Use `vonk_event` for live delivery and `vonk_event::trace` to compare observed events.
-For durable input streams, snapshots, replay and SQLite, use
-[vonk-recording](../vonk-recording/README.md).
+For durable input streams, snapshots, replay and SQLite, use `vonk-recording`.
 
 ```sh
 cargo run -p vonk-event --example headless
 ```
 
-`headless` checks two hits before a HUD read, one death and an empty extra
-frame.
+In `examples/headless.rs`, two hits take health from 30 to 18
+to 0. Audio reads each tick. The HUD sees both hits in one frame and none
+in the next. Only the transition to zero emits a death event.
 
-Each world owns a bus. Commit after gameplay to make damage visible together.
-Two hits take health from 30 to 18 to 0. Audio can drain every tick while the
-HUD reads both changes in one frame. Only the transition to zero emits death.
+Give each world its own bus. Commit after gameplay so readers see all
+damage from the step together.
 
 ```rust
 use vonk_event::prelude::*;
@@ -121,12 +120,15 @@ consumer a `TopicReader`. An accepted publish does no I/O or callbacks.
 Publication and lookup take amortized constant time. A successful commit
 visits each registered topic and moves pending facts in FIFO order.
 
-### Operating the bus
+### Example tick order
+
+The game chooses the phase numbers. This order makes damage visible
+after contact processing:
 
 1. Buffer input edges in order, even during frames without a tick.
 2. On the next tick, admit each edge once and commit input at phase 10.
 3. Emit contact transitions at 20. At 30 check entity generations and reserve
-   room for damage **and** death before applying a lethal hit.
+   room for both damage and death before applying a lethal hit.
 4. Finish deferred work at 40. Let presentation consume zero or more ticks.
 5. On reload create a new bus. A stale cursor returns `WrongBus` even before
    its old topic is registered. Recreate readers and initialize views again.

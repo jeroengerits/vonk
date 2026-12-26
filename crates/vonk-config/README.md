@@ -1,10 +1,8 @@
 # vonk-config
 
-Resolve game settings once at startup. The game defines the fields, defaults,
-parsers and validation rules. The library applies two layers in order: supplied
-entries first, then overrides. Only a valid candidate leaves the resolver.
-
-## Example
+`resolve` starts with the game's defaults, applies supplied entries and
+then applies overrides. The game's `Settings` implementation parses each
+value and validates the result before `resolve` returns it.
 
 ```rust
 use vonk_config::{ConfigError, SettingError, Settings, from_env};

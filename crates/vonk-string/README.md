@@ -1,7 +1,6 @@
 # vonk-string
 
-Use `vonk_string` to work with UTF-8 text, format display labels and search
-asset names. The crate has no runtime dependencies.
+Format UTF-8 labels and match asset names without runtime dependencies.
 
 ## Character ranges
 
@@ -68,29 +67,4 @@ From the workspace root:
 cargo test --locked -p vonk-string
 cargo test --locked -p vonk-string --test assets --test labels
 cargo doc --locked -p vonk-string --no-deps
-```
-
-## Animation frames
-
-Filter complete keys with `*` and `?`, then sort by frame number. Numeric
-suffixes retain their padding so you can reuse the original frame names.
-
-```rust
-use vonk_string::{matches_wildcard, natural_cmp, split_numeric_suffix};
-
-let mut frames = vec!["run10", "idle01", "run02"];
-frames.retain(|key| matches_wildcard(key, "run*"));
-frames.sort_by(|a, b| natural_cmp(a, b));
-assert_eq!(frames, ["run02", "run10"]);
-assert_eq!(split_numeric_suffix(frames[0]), ("run", "02"));
-```
-
-## HUD labels
-
-```rust
-use vonk_string::{ellipsize, format_named};
-
-let name = ellipsize("Moonwalker", 5);
-let label = format_named("{player}: {hp} HP", &[("player", &name), ("hp", "42")]);
-assert_eq!(label, "Moon…: 42 HP");
 ```

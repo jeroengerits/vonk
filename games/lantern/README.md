@@ -1,5 +1,22 @@
 # Lantern
 
+Find the key (`K`) and reach the exit (`E`) before the guardian (`G`) catches
+you (`@`). The guardian moves one square along a shortest path every second
+turn. Walking into a wall (`#`) costs a turn. Fewer turns win.
+
+## Play
+
+```sh
+cargo run --locked -p lantern
+```
+
+Type one or more actions in the terminal and press Enter. Use **WASD** to
+move, **.** to wait, **P** to save, **L** to load, **R** to replay the save,
+and **Q** to quit. Try `ddssddp` and then `rwwdddd`.
+
+`LANTERN_HOME` overrides `~/.lantern`. A save replaces `mine.vonkreplay`;
+`best.bin` stores the fewest turns. Replay leaves the live game untouched.
+
 ## Inspect a replay
 
 Use the same `LANTERN_HOME` directory for both commands. For a fresh recording,
@@ -23,26 +40,6 @@ comparison. A mismatch stops inspection and reports the first affected turn,
 encoded commands and expected and actual digests. Normal replay still works without
 the diagnostic file.
 
-## Play
-
-Find the key (`K`) and reach the exit (`E`) before the guardian (`G`) catches
-you (`@`). The guardian moves one square along a shortest path every second
-turn. Walking into a wall (`#`) costs a turn. Fewer turns win.
-
-```sh
-cargo run --locked -p lantern
-```
-
-Type one or more actions and press Enter. Use **WASD** to move, **.** to
-wait, **P** to save, **L** to load, **R** to replay the save, and **Q** to
-quit. For a complete example, enter `ddssddp` and then `rwwdddd`.
-
-`LANTERN_HOME` overrides `~/.lantern`. A save replaces `mine.vonkreplay`;
-`best.bin` stores the fewest turns. Replay leaves the live game untouched.
-
-The [game](src/main.rs) uses `runtime::advance` once per action and
-`session::Session` to record turns. `board` supplies neighbors, `pathfinding`
-routes the guardian around walls, and `animation` samples the light on each
-turn. `storage` and `score` maintain a lowest-value record. The
-[process test](src/main.test.rs) checks saving, resuming, replay, victory,
-capture and record persistence across launches.
+The [game](src/main.rs) calls `runtime::advance` once per action and records
+turns with `session::Session`. The [process test](src/main.test.rs) checks
+saving, resuming, replay, victory, capture and records across launches.

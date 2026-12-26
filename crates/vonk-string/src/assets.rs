@@ -1,6 +1,5 @@
-//! Asset names can contain several numbers, as in `set2/icon_004`.
-//! Natural ordering compares every digit run, while suffix extraction
-//! borrows just the final digits so a caller can reuse their padding.
+//! For `set2/icon_004`, [`natural_cmp`] compares both numbers.
+//! [`split_numeric_suffix`] returns `("set2/icon_", "004")`.
 
 use std::cmp::Ordering;
 

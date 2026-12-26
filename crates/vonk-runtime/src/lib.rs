@@ -5,16 +5,22 @@
 //! and, with `desktop`, playback buffering. Disable defaults for silent builds.
 //!
 //! ```
-//! use vonk_runtime::{advance,Application,Event};
+//! use vonk_runtime::{advance, Application, Event};
+//!
 //! struct Counter(u64);
+//!
 //! impl Application for Counter {
-//!     fn update(&mut self, ns:u64)->vonk_runtime::Result<()> { self.0+=ns; Ok(()) }
+//!     fn update(&mut self, ns: u64) -> vonk_runtime::Result<()> {
+//!         self.0 += ns;
+//!         Ok(())
+//!     }
 //! }
-//! let mut app=Counter(0);
+//!
+//! let mut app = Counter(0);
 //! advance(&mut app, [], 10)?;
-//! assert!(advance(&mut app,[Event::Quit],20)?.quit);
-//! assert_eq!(app.0,10);
-//! # Ok::<(),Box<dyn std::error::Error>>(())
+//! assert!(advance(&mut app, [Event::Quit], 20)?.quit);
+//! assert_eq!(app.0, 10);
+//! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 #![forbid(unsafe_code)]
 pub use vonk_window::Event;

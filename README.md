@@ -2,11 +2,9 @@
 
 [![CI](https://github.com/jeroengerits/vonk/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/jeroengerits/vonk/actions/workflows/ci.yml)
 
-**Small spark. Infinite worlds.**
-
-Vonk is a modular Rust engine for 2D and 3D games. Start with `vonk-core` for a game
-loop, input and rendering, or use individual crates for tasks such as collision
-detection, pathfinding and replay.
+Vonk is a Rust game engine. Use `vonk-core` for the game loop, input and
+rendering, or depend on individual crates for collision detection, pathfinding
+or replay.
 
 [Quick start](#quick-start) · [Games](#games) · [Packages](#packages) ·
 [Build a game](#reuse-the-game-systems) · [Imports](#imports) ·
@@ -21,9 +19,9 @@ drawing and replay checks without opening a window or installing SDL2:
 cargo run --locked -p emberfall --no-default-features -- --headless
 ```
 
-To play, choose a [desktop game](#games). To build your own, follow
-[Reuse the game systems](#reuse-the-game-systems) or use
-[Vonk Console](crates/vonk-console/README.md) to generate a project with `vonk create`.
+To play in a terminal, run `cargo run --locked -p lantern`. For windowed
+games, see [Games](#games). To start a new project, use
+[`vonk create`](crates/vonk-console/README.md).
 
 ## Render a 3D scene
 
@@ -31,15 +29,14 @@ To play, choose a [desktop game](#games). To build your own, follow
 cargo run --locked -p vonk-core --features render3d --example cube -- cube.ppm
 ```
 
-This writes a textured cube to a new RGB image without opening a window. Omit
-the output path for a headless check. The [3D guide](docs/3d.md) covers the
+This writes a textured cube to a new PPM file. Choose an unused filename
+or omit the path to render in memory. The [3D guide](docs/3d.md) covers the
 camera, depth testing, texture coordinates, collision queries and 2D overlays.
 
 ## Packages
 
-Cargo package names use hyphens (`vonk-collection`). Rust imports use underscores
-(`vonk_collection::prelude::*`). The groups below follow the workspace
-[manifest](Cargo.toml). See [Imports](#imports) for public entry points.
+Use hyphens in [Cargo.toml](Cargo.toml) (`vonk-collection`) and underscores
+in [Rust imports](#imports) (`vonk_collection::prelude::*`).
 
 Each package has a `CHANGELOG.md` beside its `Cargo.toml`, including
 [the engine](crates/vonk-core/CHANGELOG.md) and [games](games/relay/CHANGELOG.md).
@@ -81,7 +78,7 @@ refer to Git commits; their dates do not imply publication.
 | [vonk-hierarchy](crates/vonk-hierarchy/src/lib.rs) | ECS parent links, cycle checks and inherited affine transforms. |
 | [vonk-prefab](crates/vonk-prefab/src/lib.rs) | Reusable trees of typed ECS components. |
 | [vonk-scene](crates/vonk-scene/src/lib.rs) | Scene stack with load, pause, resume and unload hooks. |
-| [vonk-recording](crates/vonk-recording/README.md) | Confirmed streams, snapshots, replay, memory and optional SQLite stores. |
+| [vonk-recording](crates/vonk-recording/README.md) | Confirmed streams, snapshots, replay, [file formats](crates/vonk-recording/FORMAT.md), in-memory storage and optional SQLite. |
 | [vonk-session](crates/vonk-session/src/lib.rs) | Seeded simulations, ordered command recording, portable saves and independent playback. |
 | [vonk-state](crates/vonk-state/src/lib.rs) | Guarded state transitions. |
 
@@ -135,11 +132,11 @@ refer to Git commits; their dates do not imply publication.
 
 ### Games
 
-On macOS, install SDL2 and pkg-config with `brew install sdl2 pkgconf`.
-Other desktop builds use bundled SDL2 and require CMake and a C toolchain.
-Select a game for controls and setup details.
+Lantern runs in the terminal. The other games use [SDL2](crates/vonk-window/NOTICES.md).
+On macOS, run `brew install sdl2 pkgconf`. On other platforms, install CMake
+and a C compiler to build the bundled SDL2. Follow a game's link for controls.
 
-| Game | Goal | Desktop command |
+| Game | Goal | Run from the workspace root |
 |---|---|---|
 | [Abyss](games/abyss/README.md) | Salvage a deep-sea relic and bring it home. | `cargo run --locked -p abyss` |
 | [Emberfall](games/emberfall/README.md) | Guide falling embers into complete rows in a nine-column kiln. | `cargo run --locked -p emberfall` |
@@ -194,7 +191,8 @@ For a reproducible saved-game inspection, see [Lantern](games/lantern/README.md)
 
 ### Optional ECS
 
-`vonk-core/ecs` exports `ecs`. Enable `hierarchy` for parenting or `prefab` for all three modules. The
+Enable `ecs` for entity storage, `hierarchy` for parenting or `prefab` for
+reusable entity trees. Each feature includes the preceding ones. The
 [platform example](crates/vonk-core/examples/platform.rs) loads a scene,
 spawns a prefab, turns solid tiles into fixed bodies and follows a child
 marker as its parent lands. Run it headlessly:
@@ -209,51 +207,34 @@ between updates, and call `physics::step` once per fixed update. The solver
 uses a single discrete pass over body pairs; choose a step small enough to
 keep moving bodies from crossing obstacles between samples.
 
-The [arena example](crates/vonk-ecs/examples/arena.rs)
-moves entities with seeded randomness. In each Simulation phase it publishes
-damage in slot order, commits the tick's batch, then reads that batch and updates
-health. Cleanup queues defeated entities for removal. The example checks replay
-and restoration against every subsequent tick.
-
-Each `World` owns its handles. A reused slot has a new generation. Keep `Entity`
-values with their originating world; use `resolve` on validated slot/generation
-pairs after loading. Typed sparse sets keep dense component arrays. Queries scan
-live slots in ascending order, independent of swap removals. `each_mut` rejects
-overlapping read/write types. Systems run in registration order within Input,
-Simulation and Cleanup. Queue structural changes through `Commands` for visibility
-at the next phase; direct world edits take effect immediately. A flush reports
-stale targets and continues in submission order.
-
-`World::snapshot` covers the allocator only. Save at a completed tick after draining
-events and flushing changes. Store the tick, RNG state and versioned component
-records in stable order. The example validates a temporary world before replacement
-and compares the next allocated handle after restoration.
+The [arena example](crates/vonk-ecs/examples/arena.rs) applies damage in slot
+order and queues defeated entities for removal during Cleanup. It checks
+replay and restoration tick by tick. See [vonk-ecs](crates/vonk-ecs/README.md)
+for command visibility and the state to save alongside `World::snapshot()`.
 
 ## Reuse the game systems
 
-All six games depend on `vonk-core`. Defaults enable `standard`. For smaller builds set
-`default-features = false` and select `simulation`, `session`, `data`, `platform`,
-`presentation`, `rules`, `tilemap` or `physics` as needed. `simulation` includes
-live events. `session` adds `vonk_core::recording` and `vonk_core::session`.
-`rules` includes in-memory rankings. Enable `data` alongside `rules` to persist scores.
-`geometry` includes `math`. Both `collision` and `spatial` include `geometry`
-and can be enabled independently. For both, use `features = ["collision", "spatial"]`.
-`collection` and `string` are independent
-features included in `standard`. Import `vonk_core::collection::prelude::*`
-for iterator extensions and `vonk_core::string` for text helpers.
-`data` also exposes `vonk_core::checksum`.
-
-Import the modules you need, for example
-`use vonk_core::{board, runtime, session, storage};`. For a standalone tool,
-depend on the individual [packages](#packages) you need.
+`vonk-core` enables `standard` by default. For example, a game can import
+`use vonk_core::{board, runtime, session, storage};` without extra features.
+For a smaller build, set `default-features = false` and select features from
+the [manifest](crates/vonk-core/Cargo.toml).
 
 | `vonk-core` feature | Enables |
 |---|---|
+| `standard` | `foundation`, `simulation`, `data`, `presentation`, `audio`, `platform`, `rules`, `session`, `physics` and `tilemap`. |
 | `foundation` | Collection, ID, math, random, string and time utilities without the event bus. |
+| `collection`, `string` | Independent features for iterator extensions (`vonk_core::collection::prelude::*`) and text helpers (`vonk_core::string`). |
+| `simulation` | Live events, time, IDs, randomness, state and scenes. |
+| `session` | `simulation` plus `vonk_core::recording` and `vonk_core::session`. |
+| `platform` | Runtime, application loop, input, menus and window types. |
+| `rules` | Board operations, pathfinding and in-memory rankings. Add `data` to persist scores. |
+| `data` | Settings, serialization, storage, assets and `vonk_core::checksum`. |
+| `collision`, `spatial` | Independent features that each include `geometry` and `math`. |
+| `render3d` | `presentation`, `math` and [software 3D rendering](docs/3d.md). |
 | `world` | ECS, hierarchy, prefabs, scenes, state, physics and tilemaps without a runtime or renderer. |
 | `presentation` | Animation, particles, rendering and bitmap text. |
 | `audio` | Standalone mono mixing. With `platform` it adds mixer controls; with `desktop` it also enables device playback. |
-| `full` | `standard`, `world`, `collision`, `spatial`, `render3d`, `gpu` and `debug-tools`. Requires the [desktop prerequisites](crates/vonk-window/src/lib.rs). |
+| `full` | `standard`, `world`, `collision`, `spatial`, `render3d`, `gpu` and `debug-tools`. Requires the [desktop prerequisites](#games). |
 | `desktop` | Windowed gameplay with SDL2 and input events. `standard` includes `audio`; when disabling defaults, add `audio` explicitly for sound. |
 | `gpu` | `desktop` plus [native scene presentation](#optional-native-presentation) with an RGB fallback. |
 | `debug-tools` | [Debug overlays and replay inspection](#debugging-and-replay) through `vonk_core::debug`. |
@@ -333,13 +314,8 @@ Import `vonk_geometry::Distance` for `point.distance_to(&other)`. The inherent
 
 ## Try the examples
 
-Run `cargo run --locked -p vonk-core --features collision,spatial --example replay` to resolve game settings,
-detect a collision, play four ticks and restore the game from a checkpoint.
-The [replay guide](docs/foundations.md) describes the two records and the
-compatibility checks.
-
-Run an example from the workspace root with `cargo run --locked -p <package> --example <name>`.
-Each example checks its results with assertions, so a successful run can be silent.
+From the workspace root, substitute the package and example names in this
+command. Examples that check results with assertions may finish silently.
 
 ```sh
 cargo run --locked -p vonk-collision --example contacts
@@ -361,7 +337,7 @@ cargo run --locked -p vonk-collision --example contacts
 | `vonk-id` | [identity](crates/vonk-id/examples/identity.rs) | Restore an allocator and reject stale handles. |
 | `vonk-config` | [session](crates/vonk-config/examples/session.rs) | Validate settings from the process environment. |
 | `vonk-serialization` | [upgrade](crates/vonk-serialization/examples/upgrade.rs) | Migrate an older record and write the current schema. |
-| `vonk-core` | [replay](crates/vonk-core/examples/replay/main.rs) | Compare live and reconstructed state and trace. |
+| `vonk-core` | [replay](crates/vonk-core/examples/replay/main.rs) | Restore a [checkpoint](docs/foundations.md) and compare state and trace. Add `--features collision,spatial` for collision and index queries. |
 
 ## Find an operation
 
@@ -376,46 +352,20 @@ Generate the API reference locally with `cargo xdocs --open`. Select a crate
 in the sidebar or open `target/doc/<crate>/index.html`, for example
 `target/doc/vonk_collision/index.html` or `target/doc/vonk_geometry/index.html`.
 
-```sh
-cargo doc --locked --workspace --no-deps
-```
-
 ## Verify changes
 
 See the [CI guide](.github/CI.md) for tool requirements, coverage reports,
 dependency policy, API compatibility and how to rerun a failed job locally.
 
-```sh
-bash .github/ci/quality.sh
-bash .github/ci/rust.sh default
-```
+For one package, run `cargo test --locked -p vonk-collection` with the
+appropriate package name. For workspace checks, use the [Cargo aliases](.cargo/config.toml):
 
-The [Cargo aliases](.cargo/config.toml) run workspace checks with the lockfile:
-`cargo xtest` runs library, binary and integration tests, `cargo xdoctest` runs
-documentation examples, `cargo xcheck` checks all targets, and `cargo xlint`
-runs Clippy with warnings denied. The [registration check](.github/check-test-targets.sh)
-compares source modules and sibling tests with Cargo targets using Bash and `jq`.
-
-```sh
-cargo fmt --all -- --check
-bash .github/check-test-targets.sh
-cargo test --locked --workspace --lib --bins --tests
-cargo test --locked --workspace --doc
-cargo check --locked --workspace --examples
-cargo +stable clippy --locked --workspace --all-targets -- -D warnings
-RUSTDOCFLAGS="-D warnings -D missing_docs" cargo doc --locked --workspace --no-deps
-```
-
-The two test commands run the workspace tests and Rustdoc examples separately.
-For a single library, use its package name, for example `cargo test --locked -p vonk-collection`.
-
-### Code coverage
-
-With `cargo-llvm-cov` installed, run `bash .github/ci/coverage.sh` to measure
-library, binary and integration tests with all features enabled. The script
-excludes `*.test.rs` files and requires 95% line coverage across the workspace
-and separately for each [release crate](.github/ci/release-packages.txt).
-CI also runs the affected release crates' tests and doctests in release mode
-on Linux, macOS and Windows.
-Open `target/coverage/summary.txt` for per-file results and uncovered lines,
-or use `target/coverage/lcov.info` with an LCOV viewer.
+| Command | Checks |
+|---|---|
+| `cargo fmt --all -- --check` | Formatting |
+| `bash .github/check-test-targets.sh` | Test registration (requires Bash and `jq`) |
+| `cargo xtest` | Library, binary and integration tests |
+| `cargo xdoctest` | Rustdoc examples |
+| `cargo xcheck` | Compilation of all targets, including examples |
+| `cargo xlint` | Clippy with warnings denied |
+| `RUSTDOCFLAGS="-D warnings -D missing_docs" cargo xdocs` | Documentation, missing public docs and broken Rustdoc links |

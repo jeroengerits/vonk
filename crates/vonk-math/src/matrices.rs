@@ -282,7 +282,6 @@ macro_rules! impl_matrix_math {
             /// Returns the signed cofactor expansions for one row of the widened matrix.
             fn cofactor_row(values: &[[f64; $size]; $size], row: usize) -> [Expansion; $size] {
                 from_fn(|col| {
-                    // Skip the selected row and column when forming the minor.
                     let minor = from_fn(|i| {
                         let source = &values[if i < row { i } else { i + 1 }];
                         from_fn(|j| source[if j < col { j } else { j + 1 }])

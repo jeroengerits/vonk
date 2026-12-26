@@ -1,7 +1,15 @@
 # Abyss
 
-Bring the gold ring at 1592 m back to daylight. Launch with `cargo run --locked -p abyss`.
-Pass `-- --seed 17` for another trench, or `-- --smoke` for a short demonstration with no record writes.
+Bring the gold ring at 1,592 m back to the surface. Install the
+[desktop prerequisites](https://github.com/jeroengerits/vonk#games),
+then run from the workspace root:
+
+```sh
+cargo run --locked -p abyss
+```
+
+Add `-- --seed 17` for another trench or `-- --smoke` for a short demo
+that leaves your record untouched.
 
 Enter launches or retries. Steer with the arrows. Collect cyan diamonds, then go up through the surface to bank them.
 At dry dock use left/right to select an upgrade, Space to buy and Enter to launch.

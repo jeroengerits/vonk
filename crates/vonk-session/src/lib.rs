@@ -5,23 +5,29 @@
 //! version so saves with different semantics are rejected.
 //!
 //! ```
-//! use vonk_session::{Session,Simulation};
+//! use vonk_session::{Session, Simulation};
+//!
 //! struct Counter;
+//!
 //! impl Simulation for Counter {
 //!     type Game = u64;
 //!     type Command = u8;
 //!     type Outcome = ();
 //!     const GAME: u64 = 10;
 //!     const SCHEMA: u64 = 11;
-//!     fn start(seed:u64)->u64 {seed}
-//!     fn encode(c:&u8)->u8 {*c}
-//!     fn decode(c:u8)->Option<u8> {Some(c)}
-//!     fn tick(value:&mut u64, commands:&[u8]) { *value += commands.len() as u64; }
+//!
+//!     fn start(seed: u64) -> u64 { seed }
+//!     fn encode(command: &u8) -> u8 { *command }
+//!     fn decode(byte: u8) -> Option<u8> { Some(byte) }
+//!     fn tick(value: &mut u64, commands: &[u8]) {
+//!         *value += commands.len() as u64;
+//!     }
 //! }
+//!
 //! let mut run = Session::<Counter>::new(7)?;
-//! run.tick(&[1,2])?;
-//! assert_eq!(*run.game(),9);
-//! # Ok::<(),vonk_recording::store::StoreError>(())
+//! run.tick(&[1, 2])?;
+//! assert_eq!(*run.game(), 9);
+//! # Ok::<(), vonk_recording::store::StoreError>(())
 //! ```
 #![forbid(unsafe_code)]
 use std::path::Path;

@@ -54,10 +54,9 @@ bash .github/ci/api.sh origin/dev
 ```
 
 `rust.sh` builds the selection and runs tests, doctests and executable examples.
-It passes `memory` to the event `save_load`
-example and exercises `sqlite` as well in all-features mode.
-To restrict it to committed changes, compare
-against the merge base:
+It runs [the recording example](../crates/vonk-recording/README.md#saving-and-reopening-a-session)
+`save_load` with `memory` and, in all-features mode, `sqlite`.
+To select packages affected by committed changes, compare against the merge base:
 
 ```sh
 base=$(git merge-base origin/dev HEAD)

@@ -21,10 +21,16 @@ despawning an entity and then replacing one of its components produces
 
 ## Restoring a world
 
-At a completed tick, save `World::snapshot()` alongside component values
-keyed by `Entity::parts()`. The snapshot contains allocator state only.
+After flushing commands and draining events for the tick, save:
+
+- `World::snapshot()` for allocator state only.
+- Versioned component records in stable order, keyed by `Entity::parts()`.
+- The tick and random generator state for deterministic replay.
+
 Bound decoded lengths before calling `World::restore`. Resolve saved parts
 in the restored world and attach components to those new handles. Handles
 from the original world remain foreign even when their parts match.
 
-Run `cargo test --locked -p vonk-ecs` from the workspace root.
+The [arena example](examples/arena.rs) validates a temporary world before
+replacing the live one. It compares subsequent ticks and the next allocated
+handle against the original run.

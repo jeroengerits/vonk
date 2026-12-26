@@ -10,7 +10,6 @@ const TOLERANCE: f32 = 1e-6;
 
 macro_rules! transform_tests {
     ($transform:ident, $vector:ident, $point:ident, $direction:ident) => {
-        /// Checks that default translation, rotation and scale together preserve a point.
         #[test]
         fn default_returns_identity() {
             assert_eq!($transform::default(), $transform::IDENTITY);
@@ -18,7 +17,6 @@ macro_rules! transform_tests {
             assert_eq!($transform::IDENTITY.$direction(INPUT), INPUT);
         }
 
-        /// Compares chained transformations with application in the order written.
         #[test]
         fn then_chains_mixed_maps_in_application_order() {
             let first = sample();
@@ -45,7 +43,6 @@ macro_rules! transform_tests {
             assert_eq!(t.then_translate(INPUT), a.then_translate(INPUT));
         }
 
-        /// Checks collapse in local coordinates before applying the rest of the transform.
         #[test]
         fn zero_scale_collapses_a_local_axis() {
             let mut transform = sample();
@@ -56,7 +53,6 @@ macro_rules! transform_tests {
         }
 
         // The local origin isolates translation regardless of scale or rotation.
-        /// Applies the same offset to a point and a direction to distinguish their semantics.
         #[test]
         fn translation_moves_only_points() {
             let transform = sample();
@@ -64,13 +60,11 @@ macro_rules! transform_tests {
             assert_eq!(transform.$direction($vector::ZERO), $vector::ZERO);
         }
 
-        /// Uses a point for which changing the order of local scale and rotation changes the result.
         #[test]
         fn points_apply_scale_then_rotation_then_translation() {
             assert!(sample().$point(INPUT).abs_diff_eq(POINT, super::TOLERANCE));
         }
 
-        /// Checks local scaling and rotation without adding the positional offset.
         #[test]
         fn directions_apply_scale_then_rotation() {
             assert!(
@@ -80,7 +74,6 @@ macro_rules! transform_tests {
             );
         }
 
-        /// Compares the affine form on both translated and untranslated inputs.
         #[test]
         fn to_affine_preserves_points_and_directions() {
             let affine = sample().to_affine();
@@ -142,14 +135,12 @@ mod transform2 {
     const DIRECTION: Vector2 = Vector2::new(6.0, 2.0);
     const POINT: Vector2 = Vector2::new(3.0, 6.0);
 
-    /// Supplies a planar transform with distinguishable scale, rotation and translation.
     fn sample() -> Transform2 {
         Transform2::new(TRANSLATION, Radians::new(FRAC_PI_2), SCALE)
     }
 
     transform_tests!(Transform2, Vector2, transform_point2, transform_vector2);
 
-    /// Checks the affine result when composition cannot be represented without shear.
     #[test]
     fn scaling_after_rotation_retains_shear() {
         let turn = Transform2::new(Vector2::ZERO, Radians::from_degrees(45.), Vector2::ONE);
@@ -160,7 +151,6 @@ mod transform2 {
     }
 
     // Unit scale and zero translation isolate the sign convention for rotation.
-    /// Uses a negative planar angle to identify the clockwise direction.
     #[test]
     fn negative_rotation_turns_clockwise() {
         let transform = Transform2::new(Vector2::ZERO, Radians::new(-FRAC_PI_2), Vector2::ONE);
@@ -179,7 +169,6 @@ mod transform3 {
     const DIRECTION: Vector3 = Vector3::new(-2.0, -6.0, -2.0);
     const POINT: Vector3 = Vector3::new(-5.0, -2.0, 3.0);
 
-    /// Supplies a spatial transform with nontrivial local and world components.
     fn sample() -> Transform3 {
         let rotation = UnitQuaternion::from_rotation_y(Radians::new(FRAC_PI_2));
         Transform3::new(TRANSLATION, rotation, SCALE)
@@ -188,7 +177,6 @@ mod transform3 {
     transform_tests!(Transform3, Vector3, transform_point3, transform_vector3);
 
     // Reflecting local Z before the quarter turn changes the sign of world X.
-    /// Checks that a negative scale reflects along the intended local axis.
     #[test]
     fn negative_scale_reflects_the_local_axis() {
         let direction = sample().transform_vector3(Vector3::Z);

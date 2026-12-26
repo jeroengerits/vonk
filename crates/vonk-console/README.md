@@ -1,8 +1,15 @@
 # Vonk Console
 
-Create a desktop game and refine it while it runs. From the Vonk checkout root,
-install the [desktop prerequisites](../../README.md#games), install and sign in
-to the Codex CLI, then run:
+`vonk create` generates a desktop game from a prompt. Install the
+[desktop prerequisites](https://github.com/jeroengerits/vonk#games)
+and the Codex CLI, then sign in to Codex.
+
+Only approve a session you trust. Codex can read the checkout and send project
+context and prompts to its configured provider. Its read-only sandbox applies
+to generation only. Cargo builds, tests and games run with your permissions.
+Use an isolated environment for untrusted requests.
+
+From the workspace root:
 
 ```sh
 cargo install --locked --path crates/vonk-console
@@ -14,11 +21,6 @@ Or skip installation with `cargo run --locked -p vonk-console -- create "a lunar
 If Codex rejects your configured model, use `VONK_MODEL=<model-id> vonk create "a lunar lander"`
 with a model available to your account. This overrides the model for the session
 and its repair attempts without editing your Codex settings.
-
-Only approve a session you trust. Codex can read the checkout and send project
-context and prompts to its configured provider. Its read-only sandbox applies
-to generation only. Cargo builds, tests and games run with your permissions.
-Use an isolated environment for untrusted requests.
 
 After launch, type a change such as `add a ghost showing where the piece will land`
 and press Enter. Each request generates a complete single-file Rust game using

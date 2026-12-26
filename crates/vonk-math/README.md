@@ -38,12 +38,9 @@ fits a straight line and checks the design matrix rank.
 
 ## Running tests
 
-Each `src/<name>.rs` has a sibling `src/<name>.test.rs` and a matching
-`--test <name>` integration target in [`Cargo.toml`](Cargo.toml).
-For example, [`vectors.test.rs`](src/vectors.test.rs) tests the `Vector2` operations
-defined in [`vectors.rs`](src/vectors.rs). [`lib.test.rs`](src/lib.test.rs)
-checks the crate's public exports and prelude. Each test target imports `vonk_math`
-as a consumer would. Normal debug and release library builds skip the test files.
+Run `--test <name>` for the integration tests in `src/<name>.test.rs`.
+Each [target](Cargo.toml) imports the public API. Use `--test lib` to
+check [root exports and the prelude](src/lib.test.rs).
 
 ```sh
 cargo test --locked -p vonk-math
@@ -117,8 +114,6 @@ adjacent representations with a single zero, so the two smallest subnormals
 of opposite sign are two steps apart. Compare orientations by their action on basis vectors.
 
 ## API and coverage
-
-Links lead to implementation or public integration tests.
 
 ### Foundations
 

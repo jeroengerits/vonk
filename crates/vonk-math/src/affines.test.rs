@@ -10,7 +10,6 @@ const TOLERANCE: f32 = 1e-6;
 
 macro_rules! affine_tests {
     ($affine:ident, $matrix:ident, $vector:ident, $point:ident, $direction:ident, $to_matrix:ident) => {
-        /// Checks that a default affine map preserves geometry without initialization.
         #[test]
         fn default_returns_identity() {
             assert_eq!($affine::default(), $affine::IDENTITY);
@@ -18,7 +17,6 @@ macro_rules! affine_tests {
             assert_eq!($affine::IDENTITY.translation, $vector::ZERO);
         }
 
-        /// Exercises identity as both the inner and outer map in a composition.
         #[test]
         fn identity_preserves_operands() {
             let a = $affine::new(LINEAR, TRANSLATION);
@@ -28,7 +26,6 @@ macro_rules! affine_tests {
             assert_eq!(a * $affine::IDENTITY, a);
         }
 
-        /// Uses a shear and offset to distinguish displacement from position mapping.
         #[test]
         fn shear_distinguishes_points_and_directions() {
             let a = $affine::new(LINEAR, TRANSLATION);
@@ -36,7 +33,6 @@ macro_rules! affine_tests {
             assert_eq!(a.$direction(INPUT), DIRECTION);
         }
 
-        /// Compares direct evaluation with multiplication in homogeneous coordinates.
         #[test]
         fn homogeneous_matrix_preserves_the_affine_map() {
             let a = $affine::new(LINEAR, TRANSLATION);
@@ -55,7 +51,6 @@ macro_rules! affine_tests {
             assert_eq!(product.$direction(INPUT), COMPOSED_DIRECTION);
         }
 
-        /// Checks method chaining against sequential application to a position.
         #[test]
         fn then_applies_the_receiver_first() {
             let a = $affine::new(LINEAR, TRANSLATION);
@@ -64,7 +59,6 @@ macro_rules! affine_tests {
             assert_eq!(b.then(a).transform_vector(INPUT), COMPOSED_DIRECTION);
         }
 
-        /// Distinguishes operations in local coordinates from operations on the transformed result.
         #[test]
         fn pre_and_then_distinguish_input_and_output_axes() {
             let a = $affine::new(LINEAR, TRANSLATION);
@@ -76,7 +70,6 @@ macro_rules! affine_tests {
             assert_eq!(a.then_scale(SCALE), scale * a);
         }
 
-        /// Checks inverse translation and linear inversion with separate point and vector witnesses.
         #[test]
         fn inverse_restores_points_and_directions() {
             let a = $affine::new(LINEAR, TRANSLATION);
@@ -94,7 +87,6 @@ macro_rules! affine_tests {
             );
         }
 
-        /// Exercises a collapsed dimension for which no inverse map exists.
         #[test]
         fn inverse_rejects_singular_linear_parts() {
             let linear = $matrix::from_diagonal($vector::ONE - $vector::Y);
@@ -102,7 +94,6 @@ macro_rules! affine_tests {
             assert_eq!(a.try_inverse(), None);
         }
 
-        /// Checks rejection at both the input-validation and inverse-representation boundaries.
         #[test]
         fn inverse_rejects_non_finite_inputs_and_results() {
             let invalid = $affine::new($matrix::splat(f32::NAN), TRANSLATION);

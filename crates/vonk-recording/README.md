@@ -2,8 +2,9 @@
 
 ## Recording a confirmed run
 
-The recorder freezes input order before simulation and appends exactly one
-batch per completed tick. Here the game codec represents health with one byte.
+Fix input order before simulation. Append one batch per tick and update
+live state only after the append succeeds. If the store rejects a batch,
+the example keeps both health and the stream revision at their previous values.
 
 ```rust
 use vonk_recording::{store::*, stream::*, snapshot::Snapshot};
@@ -100,7 +101,7 @@ SQLite uses WAL, FULL synchronization, foreign keys and a 250 ms busy timeout.
 transaction covers validation, inserts, counters and retention. Schema v1
 uses application ID `VONK`; ordered migrations run in a transaction. Keep
 the database and its active sidecars together. Use portable exports for
-transfer. See [the v1 formats](FORMAT.md) for quotas, CRC-32C, replacement
+transfer. See `crates/vonk-recording/FORMAT.md` for quotas, CRC-32C, replacement
 semantics and the independent game, archive and database versions.
 
 ### Moving both saves

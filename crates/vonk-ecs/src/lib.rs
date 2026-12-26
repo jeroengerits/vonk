@@ -3,9 +3,9 @@
 //! ```
 //! use vonk_ecs::World;
 //! let mut world = World::default();
-//! let player = world.spawn()?;
-//! world.insert(player, 100u16)?;
-//! assert_eq!(world.get::<u16>(player), Some(&100));
+//! let entity = world.spawn()?;
+//! world.insert(entity, 100u16)?;
+//! assert_eq!(world.get::<u16>(entity), Some(&100));
 //! # Ok::<(), vonk_ecs::Error>(())
 //! ```
 #![forbid(unsafe_code)]

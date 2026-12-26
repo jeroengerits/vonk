@@ -241,11 +241,13 @@ impl Screen {
         }
         self.rect(56, 74, 528, 270, TEAL);
         self.rect(58, 76, 524, 266, INK);
+        static LOGO: std::sync::LazyLock<String> =
+            std::sync::LazyLock::new(|| super::TITLE.to_ascii_uppercase());
         let title = if p.paused {
             "PAUSED"
         } else {
             match g.phase {
-                Phase::Title => "ABYSS",
+                Phase::Title => LOGO.as_str(),
                 Phase::Dock => "DRY DOCK",
                 Phase::Lost => "DIVE LOST",
                 Phase::Won => "RELIC HOME",

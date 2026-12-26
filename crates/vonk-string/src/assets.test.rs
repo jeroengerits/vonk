@@ -59,12 +59,12 @@ fn natural_order_handles_large_numbers_and_unicode_prefixes() {
 /// Distinguishes whole-key matching from substring and case-insensitive matching.
 #[test]
 fn wildcard_matches_the_entire_case_sensitive_asset_key() {
-    assert!(matches_wildcard("fx/fire/猫.png", "fx/*/?.png"));
-    assert!(matches_wildcard("fx/fire/猫.png", "*.png"));
-    assert!(!matches_wildcard("fire.png.bak", "*.png"));
-    assert!(!matches_wildcard("fire.PNG", "*.png"));
+    assert!(matches_wildcard("ui/icon/猫.png", "ui/*/?.png"));
+    assert!(matches_wildcard("ui/icon/猫.png", "*.png"));
+    assert!(!matches_wildcard("icon.png.bak", "*.png"));
+    assert!(!matches_wildcard("icon.PNG", "*.png"));
     assert!(!matches_wildcard("ab", "?"));
-    assert!(!matches_wildcard("fire", "ire"));
+    assert!(!matches_wildcard("icon", "con"));
 }
 
 /// Checks backtracking after partial matches and the zero-character wildcard case.

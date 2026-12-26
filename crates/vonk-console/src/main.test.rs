@@ -74,7 +74,7 @@ fn checks_each_edit_and_restarts_only_after_success() {
         "[package]\nname='vonk-core'\nversion='0.1.0'\n[features]\ndesktop=[]\n",
     )
     .unwrap();
-    fs::write(core.join("src/lib.rs"), "pub fn score() -> u32 { 42 }").unwrap();
+    fs::write(core.join("src/lib.rs"), "pub fn value() -> u32 { 42 }").unwrap();
     let generator = root.path().join("codex");
     fs::write(
         &generator,
@@ -86,21 +86,21 @@ request=$(cat)
 echo "$request" >> requests
 case "$request" in
     *"Review only"*) echo "test advice" > "$2"; exit 0 ;;
-    *"repair me"*"Repair the draft"*) version=repaired; score=42 ;;
+    *"repair me"*"Repair the draft"*) version=repaired; expected=42 ;;
     *"repair me"*) echo 'vonk_core #[test]' > "$2"; exit 0 ;;
     *"bad output"*) echo 'not rust' > "$2"; exit 0 ;;
     *"provider error"*) exit 7 ;;
-    *"add stars"*) grep -q 'first' generated/game-1/src/main.rs; version=second; score=42 ;;
-    *"break scoring"*) version=broken; score=0 ;;
-    *"falling moons"*) version=first; score=42 ;;
+    *"valid edit"*) grep -q 'first' generated/game-1/src/main.rs; version=second; expected=42 ;;
+    *"break assertion"*) version=broken; expected=0 ;;
+    *"sample brief"*) version=first; expected=42 ;;
     *) exit 2 ;;
 esac
 cat > "$2" <<EOF
 fn main() {
-    println!("$version {}", vonk_core::score());
+    println!("$version {}", vonk_core::value());
     loop { std::thread::park(); }
 }
-#[test] fn score() { assert_eq!(vonk_core::score(), $score); }
+#[test] fn value() { assert_eq!(vonk_core::value(), $expected); }
 EOF
 "#,
     )
@@ -117,7 +117,7 @@ EOF
                 std::env::var("PATH").unwrap()
             ),
         )
-        .args(["create", "falling moons"])
+        .args(["create", "sample brief"])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -136,7 +136,7 @@ EOF
         events.recv_timeout(Duration::from_secs(30)).unwrap(),
         "first 42"
     );
-    input.write_all(b"/help\n/test\n/review\n/balance\n/unknown\nbad output\nprovider error\nbreak scoring\nadd stars\n").unwrap();
+    input.write_all(b"/help\n/test\n/review\n/balance\n/unknown\nbad output\nprovider error\nbreak assertion\nvalid edit\n").unwrap();
     for _ in 0..2 {
         assert_eq!(
             events.recv_timeout(Duration::from_secs(30)).unwrap(),
@@ -166,6 +166,8 @@ EOF
     let requests = fs::read_to_string(root.path().join("requests")).unwrap();
     assert_eq!(requests.matches("Repair the draft").count(), 2);
     assert_eq!(requests.matches("Profile: standard").count(), 10);
+    assert_eq!(requests.matches("sample brief").count(), 10);
+    assert!(!requests.contains("games/"));
     assert!(log.contains("test failed"), "{log}");
     let source = fs::read_to_string(root.path().join("generated/game-1/src/main.rs")).unwrap();
     assert!(source.contains("repaired"));

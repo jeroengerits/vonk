@@ -16,6 +16,7 @@ use vonk_core::{
     session::Session,
 };
 
+const TITLE: &str = "Abyss";
 const STEP: u64 = 16_666_667;
 const TAG: [u8; 4] = *b"ABYS";
 pub(crate) struct Pilot {
@@ -203,13 +204,26 @@ pub(crate) fn main() -> Result<()> {
         match arg.as_str() {
             "--smoke" => smoke = true,
             "--seed" => seed = args.next().ok_or("missing seed")?.parse()?,
-            _ => return Err("usage: abyss [--smoke] [--seed NUMBER]".into()),
+            _ => {
+                return Err(concat!(
+                    "usage: ",
+                    env!("CARGO_PKG_NAME"),
+                    " [--smoke] [--seed NUMBER]"
+                )
+                .into());
+            }
         }
     }
     let path = if smoke {
         None
     } else {
-        Some(vonk_core::storage::directory("ABYSS_HOME", ".abyss")?.join("best"))
+        Some(
+            vonk_core::storage::directory(
+                &concat!(env!("CARGO_PKG_NAME"), "_HOME").to_ascii_uppercase(),
+                concat!(".", env!("CARGO_PKG_NAME")),
+            )?
+            .join("best"),
+        )
     };
     let mut pilot = Pilot::new(seed, path)?;
     let mut screen = render::Screen::new()?;
@@ -223,12 +237,12 @@ pub(crate) fn main() -> Result<()> {
         if pilot.run.game().cargo != 1 {
             return Err("first salvage missed".into());
         }
-        println!("Abyss: dive {} collected salvage", pilot.run.game().dives);
+        println!("{TITLE}: dive {} collected salvage", pilot.run.game().dives);
     }
     screen.draw(&pilot);
     #[cfg(feature = "desktop")]
     vonk_core::runtime::run(
-        &mut vonk_core::window::Window::new("Abyss", 640, 420)?,
+        &mut vonk_core::window::Window::new(TITLE, 640, 420)?,
         &mut pilot,
         &mut screen,
         std::time::Duration::from_nanos(STEP),

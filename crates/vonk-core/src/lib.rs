@@ -20,12 +20,19 @@ pub use vonk_board as board;
 pub use vonk_debug as debug;
 #[cfg(feature = "ecs")]
 pub use vonk_ecs as ecs;
+#[cfg(feature = "ecs")]
+pub use vonk_hierarchy as hierarchy;
 pub use vonk_particle as particle;
 pub use vonk_pathfinding as pathfinding;
+pub use vonk_physics as physics;
+#[cfg(feature = "ecs")]
+pub use vonk_prefab as prefab;
 pub use vonk_runtime as runtime;
+pub use vonk_scene as scene;
 pub use vonk_score as score;
 pub use vonk_session as session;
 pub use vonk_storage as storage;
+pub use vonk_tilemap as tilemap;
 
 pub use vonk_app as app;
 pub use vonk_asset as asset;

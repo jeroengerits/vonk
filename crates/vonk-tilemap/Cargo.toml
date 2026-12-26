@@ -1,0 +1,24 @@
+[package]
+name = "vonk-tilemap"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "Layered tile maps with animation and neighbor selection"
+
+[lints]
+workspace = true
+
+[dependencies]
+vonk-animation.workspace = true
+
+[dev-dependencies]
+criterion = { version = "0.8", default-features = false, features = ["cargo_bench_support"] }
+
+[[bench]]
+name = "vonk-tilemap"
+harness = false
+
+[[test]]
+name = "lib"
+path = "src/lib.test.rs"

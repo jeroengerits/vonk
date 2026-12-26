@@ -18,14 +18,14 @@ const INTERVAL: u64 = 10;
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
 pub struct Rules {
-    health: u8,
+    capacity: u8,
     interval: u64,
 }
 
 impl Default for Rules {
     fn default() -> Self {
         Self {
-            health: 20,
+            capacity: 20,
             interval: INTERVAL,
         }
     }
@@ -34,14 +34,14 @@ impl Default for Rules {
 impl Settings for Rules {
     fn apply(&mut self, key: &str, value: &str) -> std::result::Result<(), SettingError> {
         match key {
-            "HP" => self.health = value.parse().map_err(|_| SettingError::InvalidValue)?,
+            "CAPACITY" => self.capacity = value.parse().map_err(|_| SettingError::InvalidValue)?,
             _ => return Err(SettingError::UnknownKey),
         }
         Ok(())
     }
 
     fn validate(&self) -> std::result::Result<(), SettingError> {
-        if self.health == 0 || self.interval != INTERVAL {
+        if self.capacity == 0 || self.interval != INTERVAL {
             Err(SettingError::InvalidValue)
         } else {
             Ok(())
@@ -55,16 +55,17 @@ struct Target;
 pub struct Recording {
     stream: Id<Stream>,
     rules: Rules,
-    pub hits: Vec<Option<u8>>,
+    pub costs: Vec<Option<u8>>,
 }
 
 impl Recording {
     pub fn demo() -> Self {
-        let rules = from_env::<Rules>(&[("HP", "25")], "GAME_", [("GAME_HP", "30")]).unwrap();
+        let rules =
+            from_env::<Rules>(&[("CAPACITY", "25")], "APP_", [("APP_CAPACITY", "30")]).unwrap();
         Self {
             stream: IdGenerator::default().issue().unwrap(),
             rules,
-            hits: vec![Some(12), Some(25), Some(0), None],
+            costs: vec![Some(12), Some(25), Some(0), None],
         }
     }
 
@@ -89,20 +90,20 @@ impl Recording {
             state_version: 1,
             seed: 0,
             config: self.rules.interval.to_le_bytes().to_vec(),
-            initial: vec![self.rules.health],
+            initial: vec![self.rules.capacity],
         }
     }
 
     pub fn batches(&self) -> impl Iterator<Item = TickBatch> {
-        self.hits.iter().enumerate().map(|(i, hit)| TickBatch {
+        self.costs.iter().enumerate().map(|(i, cost)| TickBatch {
             tick: START + i as u64,
-            events: hit
+            events: cost
                 .iter()
-                .map(|&damage| StoredEvent {
+                .map(|&amount| StoredEvent {
                     phase: 0,
                     schema: 1,
                     version: 1,
-                    payload: vec![damage],
+                    payload: vec![amount],
                 })
                 .collect(),
         })
@@ -110,28 +111,28 @@ impl Recording {
 
     fn checked_prefix(&self, state: &State) -> Result<u32> {
         let revision = state.revision;
-        if revision == 0 || revision > self.hits.len() {
+        if revision == 0 || revision > self.costs.len() {
             return Err(Error::Invalid.into());
         }
         let mut prefix = self.header().prefix();
-        let mut hp = self.rules.health;
-        let mut landed = 0u64;
-        for (batch, hit) in self.batches().zip(&self.hits).take(revision) {
+        let mut remaining = self.rules.capacity;
+        let mut applied = 0u64;
+        for (batch, cost) in self.batches().zip(&self.costs).take(revision) {
             prefix = batch.prefix(prefix);
-            if let Some(amount) = hit
-                && hp != 0
+            if let Some(amount) = cost
+                && remaining != 0
             {
-                hp = damage(hp, *amount)?;
-                landed += 1;
+                remaining = consume(remaining, *amount)?;
+                applied += 1;
             }
         }
-        let deaths = u8::from(hp == 0);
+        let depletions = u8::from(remaining == 0);
         let alarms = u8::from(START + revision as u64 > ALARM);
-        if state.hp != hp
-            || state.deaths != deaths
+        if state.remaining != remaining
+            || state.depletions != depletions
             || state.due != ALARM
             || state.alarms != alarms
-            || state.next_sequence != landed + u64::from(deaths + alarms)
+            || state.next_sequence != applied + u64::from(depletions + alarms)
         {
             return Err(Error::Invalid.into());
         }
@@ -142,7 +143,7 @@ impl Recording {
         let mut out = Encoder::new(LIMIT);
         out.u64(self.stream.get())?;
         out.bytes(&self.header().encode())?;
-        out.u8(self.hits.len().try_into()?)?;
+        out.u8(self.costs.len().try_into()?)?;
         for batch in self.batches() {
             out.bytes(&batch.encode())?;
         }
@@ -161,14 +162,14 @@ impl Recording {
         };
         let header = StreamHeader::decode(input.bytes(LIMIT)?, &limits)?;
         let rules = Rules {
-            health: *header.initial.first().ok_or(Error::Invalid)?,
+            capacity: *header.initial.first().ok_or(Error::Invalid)?,
             interval: INTERVAL,
         };
         rules.validate()?;
         let mut game = Self {
             stream,
             rules,
-            hits: Vec::new(),
+            costs: Vec::new(),
         };
         if header != game.header() {
             return Err(Error::Invalid.into());
@@ -178,7 +179,7 @@ impl Recording {
             if batch.tick != START + u64::from(offset) {
                 return Err(Error::Invalid.into());
             }
-            game.hits.push(match batch.events.as_slice() {
+            game.costs.push(match batch.events.as_slice() {
                 [] => None,
                 [e] if (e.phase, e.schema, e.version, e.payload.len()) == (0, 1, 1, 1) => {
                     Some(e.payload[0])
@@ -197,8 +198,8 @@ impl Recording {
         let prefix = self.checked_prefix(state)?;
         out.u64(START + state.revision as u64 - 1)?;
         out.u32(prefix)?;
-        out.u8(state.hp)?;
-        out.u8(state.deaths)?;
+        out.u8(state.remaining)?;
+        out.u8(state.depletions)?;
         out.u8(state.alarms)?;
         out.u64(state.next_sequence)?;
         out.u64(state.due)?;
@@ -219,8 +220,8 @@ impl Recording {
         let prefix = input.u32()?;
         let state = State {
             revision,
-            hp: input.u8()?,
-            deaths: input.u8()?,
+            remaining: input.u8()?,
+            depletions: input.u8()?,
             alarms: input.u8()?,
             next_sequence: input.u64()?,
             due: input.u64()?,
@@ -233,18 +234,18 @@ impl Recording {
     }
 }
 
-fn damage(hp: u8, amount: u8) -> Result<u8> {
+fn consume(remaining: u8, amount: u8) -> Result<u8> {
     if amount == 0 {
         return Err(Error::Invalid.into());
     }
-    Ok(hp.saturating_sub(amount))
+    Ok(remaining.saturating_sub(amount))
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct State {
     revision: usize,
-    pub hp: u8,
-    pub deaths: u8,
+    pub remaining: u8,
+    pub depletions: u8,
     pub alarms: u8,
     next_sequence: u64,
     due: u64,
@@ -254,8 +255,8 @@ impl State {
     pub fn initial(game: &Recording) -> Self {
         Self {
             revision: 0,
-            hp: game.rules.health,
-            deaths: 0,
+            remaining: game.rules.capacity,
+            depletions: 0,
             alarms: 0,
             next_sequence: 0,
             due: ALARM,
@@ -265,8 +266,8 @@ impl State {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Fact {
-    Hit(u8),
-    Death,
+    Remaining(u8),
+    Depleted,
     Alarm,
 }
 
@@ -294,7 +295,7 @@ pub fn play(
         None => State::initial(game),
     };
     let suffix = game
-        .hits
+        .costs
         .get(state.revision..target)
         .ok_or(Error::Invalid)?;
     let mut bus = EventBus::new();
@@ -304,8 +305,8 @@ pub fn play(
     })?;
     let mut reader = bus.subscribe::<Fact>(Start::Now)?;
     let mut targets = HandlePool::<Target>::default();
-    let victim = targets.allocate().ok_or(Error::Limit)?;
-    if state.hp == 0 && !targets.release(victim) {
+    let target = targets.allocate().ok_or(Error::Limit)?;
+    if state.remaining == 0 && !targets.release(target) {
         return Err(Error::Invalid.into());
     }
     let interval = game.rules.interval;
@@ -316,19 +317,19 @@ pub fn play(
     let base = state.next_sequence;
     let mut trace = Vec::new();
     let mut effects = 0;
-    for hit in suffix {
+    for cost in suffix {
         let tick = START + state.revision as u64;
-        if let Some(amount) = hit
-            && targets.contains(victim)
+        if let Some(amount) = cost
+            && targets.contains(target)
         {
-            state.hp = damage(state.hp, *amount)?;
-            bus.try_publish(Fact::Hit(state.hp))?;
-            if state.hp == 0 {
-                if !targets.release(victim) {
+            state.remaining = consume(state.remaining, *amount)?;
+            bus.try_publish(Fact::Remaining(state.remaining))?;
+            if state.remaining == 0 {
+                if !targets.release(target) {
                     return Err(Error::Invalid.into());
                 }
-                state.deaths += 1;
-                bus.try_publish(Fact::Death)?;
+                state.depletions += 1;
+                bus.try_publish(Fact::Depleted)?;
             }
         }
         if timer.advance(interval) > 0 {

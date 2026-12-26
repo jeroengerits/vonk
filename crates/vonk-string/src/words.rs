@@ -26,7 +26,7 @@ pub fn collapse_whitespace(text: &str) -> String {
 ///
 /// # Examples
 /// ```
-/// assert_eq!(vonk_string::to_snake_case("Fire Ball + 2"), "fire_ball_2");
+/// assert_eq!(vonk_string::to_snake_case("Menu Item + 2"), "menu_item_2");
 /// ```
 #[must_use]
 pub fn to_snake_case(text: &str) -> String {
@@ -37,7 +37,7 @@ pub fn to_snake_case(text: &str) -> String {
 ///
 /// # Examples
 /// ```
-/// assert_eq!(vonk_string::to_kebab_case("Fire_Ball + 2"), "fire-ball-2");
+/// assert_eq!(vonk_string::to_kebab_case("Menu_Item + 2"), "menu-item-2");
 /// ```
 #[must_use]
 pub fn to_kebab_case(text: &str) -> String {

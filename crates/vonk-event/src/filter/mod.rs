@@ -9,18 +9,18 @@
 //! ```
 //! use vonk_event::{filter, prelude::*};
 //! # fn main() -> Result<(), Box<dyn std::error::Error>> {
-//! struct Hit { target: (u32, u32), damage: u16 }
-//! let player = (7, 2);
+//! struct Update { target: (u32, u32), delta: u16 }
+//! let entity = (7, 2);
 //! # let mut bus = EventBus::new();
-//! # bus.register::<Hit>(ChannelConfig { max_pending: 1, history: 1 })?;
-//! # let mut hud = bus.subscribe::<Hit>(Start::Now)?;
-//! # bus.try_publish(Hit { target: player, damage: 4 })?;
+//! # bus.register::<Update>(ChannelConfig { max_pending: 1, history: 1 })?;
+//! # let mut reader = bus.subscribe::<Update>(Start::Now)?;
+//! # bus.try_publish(Update { target: entity, delta: 4 })?;
 //! # bus.commit(Step::new(8, 20))?;
-//! let hit = bus.read(&mut hud)?
+//! let update = bus.read(&mut reader)?
 //!     .filter(filter::steps(Step::new(8, 0)..Step::new(9, 0)))
-//!     .filter(filter::target(player, |hit: &Hit| hit.target))
-//!     .find(filter::payload(|hit: &Hit| hit.damage > 0));
-//! assert_eq!(hit.map(|r| r.event.damage), Some(4));
+//!     .filter(filter::target(entity, |u: &Update| u.target))
+//!     .find(filter::payload(|u: &Update| u.delta > 0));
+//! assert_eq!(update.map(|r| r.event.delta), Some(4));
 //! # Ok(())
 //! # }
 //! ```

@@ -11,6 +11,7 @@ use vonk_core::{
     text::{FONT, Font},
 };
 
+const TITLE: &str = "Ricochet";
 const INK: Color = Color::rgb(10, 14, 34);
 const STEEL: Color = Color::rgb(42, 54, 93);
 const WHITE: Color = Color::rgb(242, 248, 255);
@@ -67,7 +68,9 @@ impl Screen {
             }
         }
         self.canvas.fill(Rect::new(14, 52, 612, 4), STEEL);
-        self.label("RICOCHET", 96, 15, 3, MINT);
+        static LOGO: std::sync::LazyLock<String> =
+            std::sync::LazyLock::new(|| TITLE.to_ascii_uppercase());
+        self.label(&LOGO, 96, 15, 3, MINT);
         self.label("SCORE", 275, 9, 1, MUTED);
         self.label(&format!("{:06}", g.score), 275, 24, 2, WHITE);
         self.label("STAGE", 424, 9, 1, MUTED);
@@ -324,7 +327,7 @@ fn main() -> Result<()> {
         }
         screen.draw(&game);
         println!(
-            "Ricochet: score {}, {} bricks left, {} RGB bytes",
+            "{TITLE}: score {}, {} bricks left, {} RGB bytes",
             game.score,
             game.bricks.len(),
             screen.canvas.pixels().len()
@@ -332,7 +335,7 @@ fn main() -> Result<()> {
     }
     #[cfg(feature = "desktop")]
     {
-        let mut window = vonk_core::window::Window::new("Ricochet", 640, 480)?;
+        let mut window = vonk_core::window::Window::new(TITLE, 640, 480)?;
         runtime::run(
             &mut window,
             &mut game,

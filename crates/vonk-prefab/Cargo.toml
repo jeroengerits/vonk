@@ -1,0 +1,25 @@
+[package]
+name = "vonk-prefab"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "Reusable nested ECS component templates"
+
+[lints]
+workspace = true
+
+[dependencies]
+vonk-ecs.workspace = true
+vonk-hierarchy.workspace = true
+
+[dev-dependencies]
+criterion = { version = "0.8", default-features = false, features = ["cargo_bench_support"] }
+
+[[bench]]
+name = "vonk-prefab"
+harness = false
+
+[[test]]
+name = "lib"
+path = "src/lib.test.rs"

@@ -5,6 +5,8 @@ use vonk_core::{
     text::{FONT, Font},
 };
 
+pub const TITLE: &str = "Emberfall";
+static LOGO: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| TITLE.to_ascii_uppercase());
 pub const WIDTH: u32 = 640;
 pub const HEIGHT: u32 = 480;
 const COAL: Color = Color::rgb(18, 15, 29);
@@ -317,7 +319,7 @@ impl View {
     }
 
     fn logo(&mut self) {
-        let word = "EMBERFALL";
+        let word = LOGO.as_str();
         for (dx, dy, ink) in [
             (-4, 0, NIGHT),
             (4, 0, NIGHT),
@@ -490,7 +492,7 @@ impl View {
     fn hud(&mut self, game: &Game, scene: &Scene) {
         let left = 96;
         let right = 544;
-        self.centered("EMBERFALL", left, 29, 3, GOLD);
+        self.centered(&LOGO, left, 29, 3, GOLD);
         self.line(left, 68);
         self.centered("SCORE", left, 95, 2, ASH);
         self.number(scene.score, left, 121, 4, IVORY);

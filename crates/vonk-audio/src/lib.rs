@@ -5,7 +5,7 @@
 //!
 //! let mut mixer = Mixer::new(2);
 //! assert!(mixer.set_volume(0.5));
-//! assert!(mixer.play(Cue::Lock));
+//! assert!(mixer.play(Cue::Impact));
 //! let mut samples = [0.0; 480];
 //! mixer.render(&mut samples);
 //! assert!(samples.iter().any(|s| s.abs() > 0.01));
@@ -63,6 +63,19 @@ pub enum Cue {
     Clear,
     /// A 300 ms descending rumble.
     GameOver,
+}
+
+#[expect(
+    non_upper_case_globals,
+    reason = "Cue aliases follow variant spelling in patterns"
+)]
+impl Cue {
+    /// Sharp impact sound shared with [`Cue::Lock`].
+    pub const Impact: Self = Self::Lock;
+    /// Upward sweep shared with [`Cue::Clear`].
+    pub const Rise: Self = Self::Clear;
+    /// Low descending sound shared with [`Cue::GameOver`].
+    pub const Rumble: Self = Self::GameOver;
 }
 
 #[derive(Debug)]
@@ -133,9 +146,9 @@ impl Mixer {
     /// Starts a cue, returning `false` if full and leaving active voices intact.
     pub fn play(&mut self, cue: Cue) -> bool {
         match cue {
-            Cue::Lock => self.sweep(2_880, 230.0, 55.0, 0.38),
-            Cue::Clear => self.sweep(6_720, 340.0, 2_100.0, 0.08),
-            Cue::GameOver => self.sweep(14_400, 165.0, 32.0, 0.22),
+            Cue::Impact => self.sweep(2_880, 230.0, 55.0, 0.38),
+            Cue::Rise => self.sweep(6_720, 340.0, 2_100.0, 0.08),
+            Cue::Rumble => self.sweep(14_400, 165.0, 32.0, 0.22),
         }
     }
 

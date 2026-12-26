@@ -4,8 +4,11 @@ use std::process::Command;
 #[test]
 fn desktop_presents_both_screens_and_exits() {
     let dir = tempfile::tempdir().unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_emberfall"))
-        .env("EMBERFALL_HOME", dir.path())
+    let output = Command::new(env!(concat!("CARGO_BIN_EXE_", env!("CARGO_PKG_NAME"))))
+        .env(
+            concat!(env!("CARGO_PKG_NAME"), "_HOME").to_ascii_uppercase(),
+            dir.path(),
+        )
         .env("SDL_VIDEODRIVER", "dummy")
         .env("SDL_AUDIODRIVER", "dummy")
         .arg("--smoke")
@@ -21,8 +24,11 @@ fn desktop_presents_both_screens_and_exits() {
 fn another_process_can_resume_a_recording() {
     let dir = tempfile::tempdir().unwrap();
     for mode in ["--headless", "--verify-save"] {
-        let output = Command::new(env!("CARGO_BIN_EXE_emberfall"))
-            .env("EMBERFALL_HOME", dir.path())
+        let output = Command::new(env!(concat!("CARGO_BIN_EXE_", env!("CARGO_PKG_NAME"))))
+            .env(
+                concat!(env!("CARGO_PKG_NAME"), "_HOME").to_ascii_uppercase(),
+                dir.path(),
+            )
             .arg(mode)
             .output()
             .unwrap();
@@ -36,7 +42,7 @@ fn another_process_can_resume_a_recording() {
 #[test]
 fn unrecognized_arguments_do_not_start_interactive_play() {
     assert!(
-        !Command::new(env!("CARGO_BIN_EXE_emberfall"))
+        !Command::new(env!(concat!("CARGO_BIN_EXE_", env!("CARGO_PKG_NAME"))))
             .arg("--invalid")
             .output()
             .unwrap()

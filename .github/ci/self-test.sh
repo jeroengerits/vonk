@@ -31,28 +31,30 @@ done
 engine() {
     jq -cn --args '$ARGS.positional | sort' "${games[@]}" vonk-core vonk-sandbox "${@/#/vonk-}"
 }
-check_scope "$(engine checksum debug ecs event score serialization session)" crates/vonk-checksum/src/lib.rs
-check_scope "$(engine collision debug ecs geometry math spatial)" crates/vonk-math/src/vectors.rs
-check_scope "$(engine collision debug ecs spatial)" crates/vonk-spatial/src/bvh.rs
+check_scope "$(engine checksum debug ecs event hierarchy prefab score serialization session)" crates/vonk-checksum/src/lib.rs
+check_scope "$(engine collision debug ecs geometry hierarchy math physics prefab spatial)" crates/vonk-math/src/vectors.rs
+check_scope "$(engine collision debug ecs hierarchy physics prefab spatial)" crates/vonk-spatial/src/bvh.rs
 check_scope "$(engine)" crates/vonk-core/src/lib.rs
 check_scope "$(engine collection string)" crates/vonk-string/src/words.rs crates/vonk-collection/src/lib.rs
 check_scope "$(engine app time)" crates/vonk-time/src/fixed.rs
-check_scope "$(engine debug ecs render runtime text window)" crates/vonk-render/src/lib.rs
-check_scope "$(engine animation debug ecs render runtime text window)" crates/vonk-animation/src/lib.rs
+check_scope "$(engine debug ecs hierarchy prefab render runtime text window)" crates/vonk-render/src/lib.rs
+check_scope "$(engine animation debug ecs hierarchy prefab render runtime text tilemap window)" crates/vonk-animation/src/lib.rs
 check_scope "$(engine input runtime window)" crates/vonk-input/src/lib.rs
 check_scope "$(engine window runtime)" crates/vonk-window/src/lib.rs
 check_scope "$(engine board pathfinding)" crates/vonk-board/src/lib.rs
-check_scope "$(engine debug ecs event session)" crates/vonk-event/src/lib.rs
+check_scope "$(engine debug ecs event hierarchy prefab session)" crates/vonk-event/src/lib.rs
+check_scope "$(engine ecs hierarchy prefab)" crates/vonk-ecs/src/lib.rs
+check_scope "$(engine hierarchy prefab)" crates/vonk-hierarchy/src/lib.rs
 for crate in storage serialization; do
     check_scope "$(engine "$crate" score)" "crates/vonk-$crate/src/lib.rs"
 done
 for crate in text session; do
-    check_scope "$(engine "$crate" debug ecs)" "crates/vonk-$crate/src/lib.rs"
+    check_scope "$(engine "$crate" debug ecs hierarchy prefab)" "crates/vonk-$crate/src/lib.rs"
 done
 for crate in debug id random; do
-    check_scope "$(engine "$crate" ecs)" "crates/vonk-$crate/src/lib.rs"
+    check_scope "$(engine "$crate" ecs hierarchy prefab)" "crates/vonk-$crate/src/lib.rs"
 done
-for crate in config app asset audio ecs state ui particle pathfinding runtime score; do
+for crate in config app asset audio state ui particle pathfinding runtime score physics prefab scene tilemap; do
     check_scope "$(engine "$crate")" "crates/vonk-$crate/src/lib.rs"
 done
 check_scope "$all" crates/removed/src/lib.rs

@@ -138,12 +138,12 @@ impl<E: Event> Inspector<E> {
     /// # bus.register::<u16>(ChannelConfig { max_pending: 1, history: 16 })?;
     /// # bus.try_publish(7_u16)?;
     /// # bus.commit(Step::new(1, 0))?;
-    /// let mut hits = Inspector::<u16>::new(&bus, Start::Oldest, 8)?;
-    /// hits.poll_with_preview(&bus, .., None, 32, |damage, out| {
-    ///     write!(out, "damage: {damage}")
+    /// let mut updates = Inspector::<u16>::new(&bus, Start::Oldest, 8)?;
+    /// updates.poll_with_preview(&bus, .., None, 32, |delta, out| {
+    ///     write!(out, "delta: {delta}")
     /// })?;
-    /// let preview = hits.entries().next().and_then(|r| r.preview.as_ref());
-    /// assert_eq!(preview.map(|p| p.text.as_str()), Some("damage: 7"));
+    /// let preview = updates.entries().next().and_then(|r| r.preview.as_ref());
+    /// assert_eq!(preview.map(|p| p.text.as_str()), Some("delta: 7"));
     /// # Ok::<(), Box<dyn std::error::Error>>(())
     /// ```
     ///

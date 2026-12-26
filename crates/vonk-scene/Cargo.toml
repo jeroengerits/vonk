@@ -1,0 +1,21 @@
+[package]
+name = "vonk-scene"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "Scene stack and lifecycle transitions"
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+criterion = { version = "0.8", default-features = false, features = ["cargo_bench_support"] }
+
+[[bench]]
+name = "vonk-scene"
+harness = false
+
+[[test]]
+name = "lib"
+path = "src/lib.test.rs"

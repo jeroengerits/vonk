@@ -9,16 +9,16 @@ const PAD: Button = Button::Controller(0, 1);
 enum Action {
     Left,
     Right,
-    Drop,
+    Confirm,
 }
 
-use Action::{Drop, Left, Right};
+use Action::{Confirm, Left, Right};
 
 fn controls(capacity: usize) -> Input<Action> {
     let mut input = Input::new(capacity);
     input.bind(LEFT, Left);
     input.bind(RIGHT, Right);
-    input.bind(CLICK, Drop);
+    input.bind(CLICK, Confirm);
     input.bind(PAD, Left);
     input
 }
@@ -30,8 +30,8 @@ fn taps_survive_frames_without_ticks_in_activation_order() {
         input.press(button);
         input.release(button);
     }
-    assert!(!input.held(Drop));
-    assert_eq!(input.tick(), [Drop, Left, Drop]);
+    assert!(!input.held(Confirm));
+    assert_eq!(input.tick(), [Confirm, Left, Confirm]);
     assert_eq!(input.tick(), []);
 }
 
@@ -137,7 +137,7 @@ fn fresh_edges_precede_simultaneous_repeats_in_action_order() {
     input.press(LEFT);
     assert_eq!(input.tick(), [Right, Left]);
     input.press(CLICK);
-    assert_eq!(input.tick(), [Drop, Left, Right]);
+    assert_eq!(input.tick(), [Confirm, Left, Right]);
     assert_eq!(input.tick(), [Left, Right]);
 }
 
@@ -161,7 +161,7 @@ fn frame_partitions_preserve_tick_order_and_repeat_cadence() {
     assert_eq!(
         ticks,
         [
-            vec![Left, Drop],
+            vec![Left, Confirm],
             vec![],
             vec![Left],
             vec![],

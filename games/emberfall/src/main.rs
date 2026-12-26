@@ -65,14 +65,19 @@ fn main() -> Result<()> {
         Some("--verify-save") => verify(&home()?.join("smoke.vonkreplay")),
         Some("--smoke") => desktop(true),
         None => desktop(false),
-        _ => Err("usage: emberfall [--headless | --verify-save | --smoke]".into()),
+        _ => Err(concat!(
+            "usage: ",
+            env!("CARGO_PKG_NAME"),
+            " [--headless | --verify-save | --smoke]"
+        )
+        .into()),
     }
 }
 
 fn home() -> Result<PathBuf> {
     Ok(vonk_core::storage::directory(
-        "EMBERFALL_HOME",
-        ".emberfall",
+        &concat!(env!("CARGO_PKG_NAME"), "_HOME").to_ascii_uppercase(),
+        concat!(".", env!("CARGO_PKG_NAME")),
     )?)
 }
 
@@ -145,7 +150,7 @@ fn desktop(_: bool) -> Result<()> {
 fn desktop(smoke: bool) -> Result<()> {
     use std::time::{Duration, SystemTime, UNIX_EPOCH};
     use vonk_core::window::Window;
-    let mut window = Window::new("Emberfall", view::WIDTH, view::HEIGHT)?;
+    let mut window = Window::new(view::TITLE, view::WIDTH, view::HEIGHT)?;
     let seed = if smoke {
         7
     } else {
@@ -166,7 +171,8 @@ fn desktop(smoke: bool) -> Result<()> {
     )?;
     if smoke {
         println!(
-            "Emberfall: presented title and gameplay at {}x{}",
+            "{}: presented title and gameplay at {}x{}",
+            view::TITLE,
             view::WIDTH,
             view::HEIGHT
         );

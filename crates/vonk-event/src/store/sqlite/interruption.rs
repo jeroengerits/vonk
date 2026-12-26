@@ -31,11 +31,11 @@ fn append_barriers_preserve_the_revision_and_input_together() {
     let input = TickBatch {
         tick: 120,
         events: [12, 25]
-            .map(|damage| StoredEvent {
+            .map(|value| StoredEvent {
                 phase: 10,
                 schema: 1,
                 version: 1,
-                payload: vec![damage],
+                payload: vec![value],
             })
             .into(),
     };

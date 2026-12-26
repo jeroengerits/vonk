@@ -12,6 +12,7 @@ use vonk_core::{
 };
 use vonk_math::{Point2, Vector2};
 
+const TITLE: &str = "Starbounder";
 const SPACE: Color = Color::rgb(7, 11, 29);
 const NAVY: Color = Color::rgb(18, 30, 58);
 const LINE: Color = Color::rgb(49, 70, 106);
@@ -257,7 +258,9 @@ impl Display {
                     .expect("fixed field viewport"),
             );
         }
-        self.text("STARBOUNDER", 124, 18, 3, WHITE);
+        static LOGO: std::sync::LazyLock<String> =
+            std::sync::LazyLock::new(|| TITLE.to_ascii_uppercase());
+        self.text(&LOGO, 124, 18, 3, WHITE);
         self.text("SECTOR", 306, 11, 1, PALE);
         self.text(&format!("{} / 3", g.sector), 306, 28, 2, CYAN);
         self.text("HULL", 412, 11, 1, PALE);
@@ -382,7 +385,7 @@ fn smoke(g: &mut Flight) -> Result<()> {
         return Err("first jump failed".into());
     }
     println!(
-        "Starbounder: sector {}, hull {}, fuel {}, {} flight ticks",
+        "{TITLE}: sector {}, hull {}, fuel {}, {} flight ticks",
         g.sector, g.hull, g.fuel, g.ticks
     );
     Ok(())
@@ -396,7 +399,14 @@ fn main() -> Result<()> {
         match arg.as_str() {
             "--smoke" => check = true,
             "--seed" => seed = args.next().ok_or("missing route number")?.parse()?,
-            _ => return Err("usage: starbounder [--seed NUMBER] [--smoke]".into()),
+            _ => {
+                return Err(concat!(
+                    "usage: ",
+                    env!("CARGO_PKG_NAME"),
+                    " [--seed NUMBER] [--smoke]"
+                )
+                .into());
+            }
         }
     }
     let mut g = Flight::new(seed)?;
@@ -434,7 +444,7 @@ fn main() -> Result<()> {
     }
     #[cfg(feature = "desktop")]
     {
-        let mut window = vonk_core::window::Window::new("Starbounder", 800, 540)?;
+        let mut window = vonk_core::window::Window::new(TITLE, 800, 540)?;
         runtime::run(
             &mut window,
             &mut g,

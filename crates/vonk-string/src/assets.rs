@@ -1,4 +1,4 @@
-//! Asset names can contain several numbers, as in `hero2/run_004`.
+//! Asset names can contain several numbers, as in `set2/icon_004`.
 //! Natural ordering compares every digit run, while suffix extraction
 //! borrows just the final digits so a caller can reuse their padding.
 
@@ -70,7 +70,7 @@ fn leading_digits(text: &str) -> (&str, &str) {
 ///
 /// # Examples
 /// ```
-/// assert!(vonk_string::matches_wildcard("hero/run01.png", "hero/run??.png"));
+/// assert!(vonk_string::matches_wildcard("icons/tab01.png", "icons/tab??.png"));
 /// ```
 #[must_use]
 pub fn matches_wildcard(mut key: &str, mut pattern: &str) -> bool {

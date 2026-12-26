@@ -1,5 +1,5 @@
-//! Multibyte labels check how much space the ellipsis consumes. A player
-//! name containing `{hp}` catches accidental expansion of inserted text.
+//! Multibyte labels check how much space the ellipsis consumes. A label
+//! containing `{n}` catches accidental expansion of inserted text.
 
 use vonk_string::{ellipsize, format_named};
 
@@ -26,18 +26,18 @@ fn adjacent_unicode_fields_keep_unknown_and_unclosed_text() {
 
 /// Checks duplicate bindings and prevents substituted text from being expanded again.
 #[test]
-fn hud_values_are_literal_and_the_first_binding_wins() {
-    let values = [("name", "猫{hp}"), ("hp", "42"), ("hp", "0")];
+fn label_values_are_literal_and_the_first_binding_wins() {
+    let values = [("name", "猫{n}"), ("n", "42"), ("n", "0")];
     assert_eq!(
-        format_named("{name}: {hp}/{max} ({hp})", &values),
-        "猫{hp}: 42/{max} (42)"
+        format_named("{name}: {n}/{max} ({n})", &values),
+        "猫{n}: 42/{max} (42)"
     );
 }
 
 /// Exercises literal brace handling in user-supplied label templates.
 #[test]
 fn escaped_braces_and_incomplete_fields_are_safe_for_user_text() {
-    assert_eq!(format_named("{{hp}} {{{hp}}}", &[("hp", "7")]), "{hp} {7}");
+    assert_eq!(format_named("{{n}} {{{n}}}", &[("n", "7")]), "{n} {7}");
     assert_eq!(format_named("} {} {open", &[]), "} {} {open");
     assert_eq!(format_named("", &[]), "");
 }

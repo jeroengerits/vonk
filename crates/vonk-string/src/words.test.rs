@@ -13,8 +13,8 @@ fn whitespace_cleanup_preserves_case_and_punctuation() {
 /// Combines consecutive delimiters to check that empty label components are omitted.
 #[test]
 fn labels_use_one_separator_between_alphanumeric_runs() {
-    assert_eq!(to_snake_case("...Épée / Level--2!"), "épée_level_2");
-    assert_eq!(to_kebab_case("_HP_100  火"), "hp-100-火");
-    assert_eq!(to_snake_case("IceBow"), "icebow");
+    assert_eq!(to_snake_case("...Été / Page--2!"), "été_page_2");
+    assert_eq!(to_kebab_case("_ID_100  火"), "id-100-火");
+    assert_eq!(to_snake_case("TopBar"), "topbar");
     assert_eq!(to_kebab_case("---"), "");
 }

@@ -10,11 +10,11 @@
 //! use vonk_event::{diagnostics::Inspector, prelude::*};
 //! # let mut bus = EventBus::new();
 //! # bus.register::<u16>(ChannelConfig { max_pending: 1, history: 16 })?;
-//! let mut hits = Inspector::<u16>::new(&bus, Start::Now, 8)?;
+//! let mut updates = Inspector::<u16>::new(&bus, Start::Now, 8)?;
 //! # bus.try_publish(7_u16)?;
 //! # bus.commit(Step::new(1, 0))?;
-//! hits.poll(&bus, .., None)?;
-//! assert_eq!(hits.entries().next().map(|r| r.sequence), Some(Sequence(0)));
+//! updates.poll(&bus, .., None)?;
+//! assert_eq!(updates.entries().next().map(|r| r.sequence), Some(Sequence(0)));
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 mod inspector;

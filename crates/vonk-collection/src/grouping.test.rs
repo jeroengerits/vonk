@@ -9,10 +9,10 @@ fn empty_inputs_skip_selectors_and_singletons_have_one_group() {
             .is_empty()
     );
     assert!((0..0).count_by(|_| -> u8 { panic!() }).is_empty());
-    let rows = [String::from("bow")];
+    let rows = [String::from("row")];
     assert_eq!(rows.iter().group_by_key(|s| s.len())[&3], [&rows[0]]);
     assert_eq!(rows.iter().count_by(|s| s.len())[&3], 1);
-    assert_eq!(rows.into_iter().frequencies()["bow"], 1);
+    assert_eq!(rows.into_iter().frequencies()["row"], 1);
 }
 
 /// Uses borrowed keys to check ownership independently of group order.

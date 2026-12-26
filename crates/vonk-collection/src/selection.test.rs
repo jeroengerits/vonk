@@ -16,10 +16,10 @@ fn selection_errors_distinguish_missing_and_ambiguous_matches() {
 /// Exercises selection on borrowed and owned inputs without cloning the selected value.
 #[test]
 fn selection_preserves_borrows_and_moves_single_values() {
-    let value = String::from("hero");
+    let value = String::from("item");
     assert_eq!(std::iter::once(&value).sole_where(|_| true), Ok(&value));
     assert_eq!(std::iter::once(&value).first_or_error(), Ok(&value));
-    assert_eq!(std::iter::once(value).sole(), Ok(String::from("hero")));
+    assert_eq!(std::iter::once(value).sole(), Ok(String::from("item")));
 }
 
 /// Distinguishes zero matches from multiple matches using the same selection operation.

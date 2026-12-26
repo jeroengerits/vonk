@@ -191,7 +191,10 @@ fn replay(path: &Path) -> Result<()> {
 }
 
 fn main() -> Result<()> {
-    let dir = storage::directory("LANTERN_HOME", ".lantern")?;
+    let dir = storage::directory(
+        &concat!(env!("CARGO_PKG_NAME"), "_HOME").to_ascii_uppercase(),
+        concat!(".", env!("CARGO_PKG_NAME")),
+    )?;
     let save = dir.join("mine.vonkreplay");
     #[cfg(feature = "debug-tools")]
     if let Some(keys) = std::env::args()
@@ -207,7 +210,10 @@ fn main() -> Result<()> {
         session: Session::new(0)?,
         action: b'.',
     };
-    println!("LANTERN | @ Find K and reach E. Avoid G. Walls cost a turn.");
+    println!(
+        "{} | @ Find K and reach E. Avoid G. Walls cost a turn.",
+        env!("CARGO_PKG_NAME").to_ascii_uppercase()
+    );
     println!("WASD move | . wait | P save | L load | R replay save | Q quit");
     if let Some(n) = score::load(&best, BEST)? {
         println!("Best: {n}");

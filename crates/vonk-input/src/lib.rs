@@ -7,11 +7,11 @@
 //! use vonk_input::{Button, Input, Key};
 //!
 //! let mut input = Input::new(8);
-//! let jump = Button::Key(Key::Space);
-//! input.bind(jump, "jump");
-//! input.press(jump);
-//! input.release(jump);
-//! assert_eq!(input.tick(), ["jump"]);
+//! let key = Button::Key(Key::Space);
+//! input.bind(key, "confirm");
+//! input.press(key);
+//! input.release(key);
+//! assert_eq!(input.tick(), ["confirm"]);
 //! assert!(input.tick().is_empty());
 //! ```
 

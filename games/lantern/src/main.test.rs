@@ -7,8 +7,11 @@ use std::{
 fn escape_save_and_replay_across_processes() {
     let dir = tempfile::tempdir().unwrap();
     let play = |script: &str| {
-        let mut child = Command::new(env!("CARGO_BIN_EXE_lantern"))
-            .env("LANTERN_HOME", dir.path())
+        let mut child = Command::new(env!(concat!("CARGO_BIN_EXE_", env!("CARGO_PKG_NAME"))))
+            .env(
+                concat!(env!("CARGO_PKG_NAME"), "_HOME").to_ascii_uppercase(),
+                dir.path(),
+            )
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .spawn()
@@ -22,8 +25,11 @@ fn escape_save_and_replay_across_processes() {
     #[cfg(feature = "debug-tools")]
     {
         let inspect = || {
-            let result = Command::new(env!("CARGO_BIN_EXE_lantern"))
-                .env("LANTERN_HOME", dir.path())
+            let result = Command::new(env!(concat!("CARGO_BIN_EXE_", env!("CARGO_PKG_NAME"))))
+                .env(
+                    concat!(env!("CARGO_PKG_NAME"), "_HOME").to_ascii_uppercase(),
+                    dir.path(),
+                )
                 .arg("--inspect=e<")
                 .output()
                 .unwrap();

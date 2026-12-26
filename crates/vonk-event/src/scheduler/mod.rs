@@ -7,9 +7,9 @@
 //!
 //! let mut queue = TickScheduler::new(8);
 //! queue.advance_to(120)?;
-//! queue.schedule_after(3, "respawn")?;
+//! queue.schedule_after(3, "refresh")?;
 //! let mut restored = TickScheduler::restore(8, queue.checkpoint())?;
-//! assert_eq!(restored.advance_to(123)?, ["respawn"]);
+//! assert_eq!(restored.advance_to(123)?, ["refresh"]);
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 

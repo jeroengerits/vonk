@@ -25,8 +25,8 @@ use session::{Recording, State, play, restore};
 fn replay_and_snapshot_suffix_match_live_at_every_boundary() {
     let game = Recording::demo();
     let live = play(&game, None, 4, true).unwrap();
-    assert_eq!(live.state.hp, 0);
-    assert_eq!(live.state.deaths, 1);
+    assert_eq!(live.state.remaining, 0);
+    assert_eq!(live.state.depletions, 1);
     assert_eq!(live.state.alarms, 1);
     assert_eq!(live.effects, 3);
     assert_eq!(
@@ -34,7 +34,7 @@ fn replay_and_snapshot_suffix_match_live_at_every_boundary() {
         [120, 121, 121, 123]
     );
     let first = play(&game, None, 1, true).unwrap();
-    assert_eq!(first.state.hp, 18);
+    assert_eq!(first.state.remaining, 18);
     let snapshot = game.snapshot(&first.state).unwrap();
     let bytes = game.encode().unwrap();
     let saved = Recording::decode(&bytes).unwrap();
@@ -70,27 +70,27 @@ fn bad_checksums_prefixes_and_targets_preserve_the_active_world() {
         bad[i] ^= 1;
         assert!(restore(&mut active, &bytes, &bad, 4).is_err());
     }
-    game.hits[0] = Some(10);
+    game.costs[0] = Some(10);
     assert!(restore(&mut active, &game.encode().unwrap(), &snap, 4).is_err());
     assert_eq!(active, original);
     restore(&mut active, &bytes, &snap, 4).unwrap();
-    assert_eq!(active.hp, 0);
+    assert_eq!(active.remaining, 0);
 }
 
 #[test]
-fn corrected_prediction_has_no_ghost_death() {
+fn corrected_prediction_discards_speculative_depletion() {
     let mut game = Recording::demo();
     let first = play(&game, None, 1, true).unwrap();
     let snap = game.snapshot(&first.state).unwrap();
     let prediction = play(&game, Some(&snap), 2, false).unwrap();
-    assert_eq!((prediction.state.hp, prediction.effects), (0, 0));
-    game.hits[1] = Some(5);
-    game.hits.truncate(2);
+    assert_eq!((prediction.state.remaining, prediction.effects), (0, 0));
+    game.costs[1] = Some(5);
+    game.costs.truncate(2);
     let corrected = play(&game, Some(&snap), 2, true).unwrap();
     assert_eq!(
         (
-            corrected.state.hp,
-            corrected.state.deaths,
+            corrected.state.remaining,
+            corrected.state.depletions,
             corrected.effects
         ),
         (13, 0, 1)
@@ -98,7 +98,7 @@ fn corrected_prediction_has_no_ghost_death() {
     let confirmed = game.snapshot(&corrected.state).unwrap();
     assert_eq!(play(&game, Some(&confirmed), 2, true).unwrap().effects, 0);
     let saved = Recording::decode(&game.encode().unwrap()).unwrap();
-    assert_eq!(saved.hits, [Some(12), Some(5)]);
+    assert_eq!(saved.costs, [Some(12), Some(5)]);
 }
 
 #[test]
@@ -117,7 +117,7 @@ fn empty_replay_and_render_cadence_preserve_tick_order() {
         game.ticks(&[7, 33]).unwrap()
     );
     assert_eq!(game.ticks(&[7, 33]).unwrap(), [120, 121, 122, 123]);
-    game.hits.clear();
+    game.costs.clear();
     let saved = Recording::decode(&game.encode().unwrap()).unwrap();
     assert_eq!(
         play(&saved, None, 0, false).unwrap().state,
@@ -159,7 +159,7 @@ fn invalid_final_tick_and_future_rules_are_atomic() {
     let mut active = play(&game, None, 1, true).unwrap().state;
     let original = active.clone();
     let snap = game.snapshot(&active).unwrap();
-    game.hits = vec![Some(12), Some(5), None, Some(0)];
+    game.costs = vec![Some(12), Some(5), None, Some(0)];
     let bytes = game.encode().unwrap();
     assert!(restore(&mut active, &bytes, &snap, 4).is_err());
     let mut data = serialization::decode(&bytes, *b"HITS", 1024)
@@ -257,6 +257,6 @@ fn valid_crc_cannot_attach_inconsistent_game_state() {
             "accepted payload byte {index}"
         );
     }
-    state.hp = 19;
+    state.remaining = 19;
     assert!(game.snapshot(&state).is_err());
 }

@@ -170,7 +170,7 @@ impl<S: Simulation> Session<S> {
     /// Rejects oversized batches, ticks after completion and failed journal appends.
     pub fn tick(&mut self, commands: &[S::Command]) -> Result<S::Outcome, StoreError> {
         if S::finished(&self.game) {
-            return Err(StoreError::Invalid("tick after game over"));
+            return Err(StoreError::Invalid("tick after simulation finished"));
         }
         if commands.len() > usize::from(S::COMMANDS) {
             return Err(StoreError::Capacity);

@@ -34,7 +34,11 @@ fn pause_focus_and_reset_clear_input_and_sound() {
 
 #[test]
 fn record_round_trip_and_foreign_record_rejection() {
-    let path = std::env::temp_dir().join(format!("abyss-record-{}", std::process::id()));
+    let path = std::env::temp_dir().join(format!(
+        "{}-record-{}",
+        env!("CARGO_PKG_NAME"),
+        std::process::id()
+    ));
     std::fs::create_dir(&path).unwrap();
     let file = path.join("best");
     let mut p = Pilot::new(8, Some(file.clone())).unwrap();

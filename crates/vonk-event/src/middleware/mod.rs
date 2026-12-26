@@ -9,15 +9,15 @@
 //! ```
 //! use vonk_event::{middleware::PublishPipeline, prelude::*};
 //! # fn main() -> Result<(), Box<dyn std::error::Error>> {
-//! struct Hit { damage: u16 }
+//! struct Update { delta: u16 }
 //! # let mut bus = EventBus::new();
-//! # bus.register::<Hit>(ChannelConfig { max_pending: 1, history: 1 })?;
-//! let mut hits = PublishPipeline::<Hit>::new();
-//! hits.add_rule("damage", |hit| {
-//!     if hit.damage == 0 { Err("zero damage") } else { Ok(()) }
+//! # bus.register::<Update>(ChannelConfig { max_pending: 1, history: 1 })?;
+//! let mut updates = PublishPipeline::<Update>::new();
+//! updates.add_rule("delta", |update| {
+//!     if update.delta == 0 { Err("zero delta") } else { Ok(()) }
 //! });
-//! hits.try_publish(&mut bus.publisher()?, Hit { damage: 4 })?;
-//! assert_eq!(bus.stats::<Hit>()?.pending, 1);
+//! updates.try_publish(&mut bus.publisher()?, Update { delta: 4 })?;
+//! assert_eq!(bus.stats::<Update>()?.pending, 1);
 //! # Ok(())
 //! # }
 //! ```

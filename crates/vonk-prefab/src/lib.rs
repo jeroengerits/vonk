@@ -1,0 +1,82 @@
+//! Build reusable entity trees from cloneable ECS components.
+//!
+//! ```
+//! use vonk_ecs::World;
+//! use vonk_prefab::Prefab;
+//! let mut world = World::default();
+//! let template = Prefab::default().with(100_u32).child(Prefab::default().with("child"));
+//! let root = template.spawn(&mut world)?;
+//! assert_eq!(world.get::<u32>(root), Some(&100));
+//! # Ok::<(), vonk_ecs::Error>(())
+//! ```
+#![forbid(unsafe_code)]
+use std::rc::Rc;
+use vonk_ecs::{Entity, Error, World};
+use vonk_hierarchy::reparent;
+
+type Insert = Rc<dyn Fn(&mut World, Entity) -> Result<(), Error>>;
+
+/// A single root, optionally with descendants. Clones share component recipes.
+#[derive(Clone, Default)]
+pub struct Prefab {
+    components: Vec<Insert>,
+    children: Vec<Self>,
+}
+
+impl Prefab {
+    /// Clones a value onto each new root. Later values of the same type win.
+    ///
+    /// Values follow their own `Clone` semantics, including any shared references.
+    #[must_use]
+    pub fn with<T: Clone + 'static>(mut self, value: T) -> Self {
+        self.components.push(Rc::new(move |world, e| {
+            world.insert(e, value.clone()).map(|_| ())
+        }));
+        self
+    }
+
+    /// Appends a nested template in spawn order.
+    #[must_use]
+    pub fn child(mut self, template: Self) -> Self {
+        self.children.push(template);
+        self
+    }
+
+    /// Instantiates the tree in depth-first order and returns its root.
+    ///
+    /// # Errors
+    /// Propagates ECS allocation or insertion errors after removing all newly
+    /// created entities. Allocator generations can still advance.
+    pub fn spawn(&self, world: &mut World) -> Result<Entity, Error> {
+        let mut spawned = Vec::new();
+        let mut pending = vec![(self, None)];
+        while let Some((template, parent)) = pending.pop() {
+            let result = world.spawn().and_then(|entity| {
+                spawned.push(entity);
+                for insert in &template.components {
+                    insert(world, entity)?;
+                }
+                if parent.is_some() && !reparent(world, entity, parent) {
+                    return Err(Error::Stale);
+                }
+                Ok(entity)
+            });
+            match result {
+                Ok(entity) => pending.extend(
+                    template
+                        .children
+                        .iter()
+                        .rev()
+                        .map(|child| (child, Some(entity))),
+                ),
+                Err(error) => {
+                    for entity in spawned.into_iter().rev() {
+                        let _ = world.despawn(entity);
+                    }
+                    return Err(error);
+                }
+            }
+        }
+        Ok(spawned[0])
+    }
+}

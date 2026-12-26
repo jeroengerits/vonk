@@ -40,7 +40,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!(counts[&123], 1);
     println!(
         "{}",
-        format_named("Restored {hp} HP", &[("hp", &active.hp.to_string())])
+        format_named(
+            "Restored balance: {n}",
+            &[("n", &active.remaining.to_string())]
+        )
     );
     Ok(())
 }

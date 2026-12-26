@@ -55,6 +55,7 @@ Cargo package names use hyphens (`vonk-collection`). Rust imports use underscore
 | [vonk-geometry](crates/vonk-geometry/README.md) | Planar shapes, ray queries, polygon operations and grid traversal. |
 | [vonk-spatial](crates/vonk-spatial/README.md) | Grids and indexes using `vonk_math` and `vonk_geometry`. |
 | [vonk-collision](crates/vonk-collision/README.md) | 2D convex collision queries and linear casts. |
+| [vonk-physics](crates/vonk-physics/src/lib.rs) | Fixed-step gravity, forces, impulses and contact response for circles and axis-aligned boxes. |
 
 ### Simulation
 
@@ -62,6 +63,9 @@ Cargo package names use hyphens (`vonk-collection`). Rust imports use underscore
 |---|---|
 | [vonk-ecs](crates/vonk-ecs/README.md) | Entity handles, typed components, queries, scheduled systems and deferred commands. |
 | [vonk-event](crates/vonk-event/README.md) | Typed facts, independent readers and step-based delivery. |
+| [vonk-hierarchy](crates/vonk-hierarchy/src/lib.rs) | ECS parent links, cycle checks and inherited affine transforms. |
+| [vonk-prefab](crates/vonk-prefab/src/lib.rs) | Reusable trees of typed ECS components. |
+| [vonk-scene](crates/vonk-scene/src/lib.rs) | Scene stack with load, pause, resume and unload hooks. |
 | [vonk-session](crates/vonk-session/src/lib.rs) | Seeded simulations, ordered command recording, portable saves and independent playback. |
 | [vonk-state](crates/vonk-state/src/lib.rs) | Guarded state transitions. |
 
@@ -72,6 +76,7 @@ Cargo package names use hyphens (`vonk-collection`). Rust imports use underscore
 | [vonk-board](crates/vonk-board/src/lib.rs) | Cell placement, four-way neighbors and stable row compaction. |
 | [vonk-pathfinding](crates/vonk-pathfinding/src/lib.rs) | Shortest next step using `vonk-board` neighbor order to break ties. |
 | [vonk-score](crates/vonk-score/src/lib.rs) | Ranking and personal records backed by `vonk-storage` and `vonk-serialization`. |
+| [vonk-tilemap](crates/vonk-tilemap/src/lib.rs) | Sparse layers, atlas frames, tick-based animation and four-way autotiling. |
 
 ### Data and persistence
 
@@ -172,7 +177,22 @@ For a reproducible saved-game inspection, see [Lantern](games/lantern/README.md)
 
 ### Optional ECS
 
-`vonk-core/ecs` exports `ecs`. The [arena example](crates/vonk-ecs/examples/arena.rs)
+`vonk-core/ecs` exports `ecs`, `hierarchy` and `prefab`. The
+[platform example](crates/vonk-core/examples/platform.rs) loads a scene,
+spawns a prefab, turns solid tiles into fixed bodies and follows a child
+marker as its parent lands. Run it headlessly:
+
+```sh
+cargo run --locked -p vonk-core --features ecs --example platform
+```
+
+`scene`, `physics` and `tilemap` are available through `vonk-core` by default.
+Use `vonk_math::Affine2` as the local transform component. Apply scene changes
+between updates, and call `physics::step` once per fixed update. The solver
+uses a single discrete pass over body pairs; choose a step small enough to
+keep moving bodies from crossing obstacles between samples.
+
+The [arena example](crates/vonk-ecs/examples/arena.rs)
 moves entities with seeded randomness. In each Simulation phase it publishes
 damage in slot order, commits the tick's batch, then reads that batch and updates
 health. Cleanup queues defeated entities for removal. The example checks replay
@@ -203,7 +223,7 @@ depend on the individual [packages](#packages) you need.
 | `desktop` | Windowed gameplay with SDL2, input events and audio output. |
 | `gpu` | `desktop` plus [native scene presentation](#optional-native-presentation) with an RGB fallback. |
 | `debug-tools` | [Debug overlays and replay inspection](#debugging-and-replay) through `vonk_core::debug`. |
-| `ecs` | [Entities, components and scheduled systems](#optional-ecs) through `vonk_core::ecs`. |
+| `ecs` | [Entities, components, hierarchies and prefabs](#optional-ecs) through `vonk_core::{ecs, hierarchy, prefab}`. |
 
 1. Implement `session::Simulation` with a seed, stable IDs and a reversible
    byte code per action. [Emberfall's adapter](games/emberfall/src/session.rs)

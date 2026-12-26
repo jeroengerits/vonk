@@ -11,6 +11,8 @@ use std::{
 const USAGE: &str = "Usage: vonk create [--profile prototype|standard|polished] (\"describe your game\" | --brief FILE) from the Vonk workspace root";
 const HELP: &str = "/help: commands; /test: local checks; /quit: exit. Codex receives project context: /review and /balance give advice; /polish and plain edits rebuild and restart. Only run trusted code; local tests and games have your permissions.";
 const MAX_BRIEF: usize = 65536;
+const STANDARD: &str =
+    "standard. Complete a small game with instructions, pause, progression and restart.";
 
 fn brief(args: &[String]) -> io::Result<String> {
     let invalid = || io::Error::other(USAGE);
@@ -22,9 +24,7 @@ fn brief(args: &[String]) -> io::Result<String> {
             "--profile" if profile.is_none() => {
                 profile = Some(match args.next() {
                     Some("prototype") => "prototype. Demonstrate one mechanic and retry.",
-                    Some("standard") => {
-                        "standard. Complete a small game with instructions, pause, progression and restart."
-                    }
+                    Some("standard") => STANDARD,
                     Some("polished") => {
                         "polished. Complete a small game with pause, progression and restart. Refine animation, feedback, sound and difficulty. Check readability in busy scenes."
                     }
@@ -55,9 +55,7 @@ fn brief(args: &[String]) -> io::Result<String> {
     let text = text
         .filter(|s| !s.trim().is_empty() && s.len() <= MAX_BRIEF)
         .ok_or_else(invalid)?;
-    let profile = profile.unwrap_or(
-        "standard. Complete a small game with instructions, pause, progression and restart.",
-    );
+    let profile = profile.unwrap_or(STANDARD);
     Ok(format!("Profile: {profile}\nOriginal brief:\n{text}"))
 }
 const MANIFEST: &str = r#"[workspace]

@@ -734,14 +734,18 @@ dependencies = [
  "vonk-ecs",
  "vonk-event",
  "vonk-geometry",
+ "vonk-hierarchy",
  "vonk-id",
  "vonk-input",
  "vonk-math",
  "vonk-particle",
  "vonk-pathfinding",
+ "vonk-physics",
+ "vonk-prefab",
  "vonk-random",
  "vonk-render",
  "vonk-runtime",
+ "vonk-scene",
  "vonk-score",
  "vonk-serialization",
  "vonk-session",
@@ -750,6 +754,7 @@ dependencies = [
  "vonk-storage",
  "vonk-string",
  "vonk-text",
+ "vonk-tilemap",
  "vonk-time",
  "vonk-ui",
  "vonk-window",
@@ -796,6 +801,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "vonk-hierarchy"
+version = "0.1.0"
+dependencies = [
+ "criterion",
+ "vonk-ecs",
+ "vonk-math",
+]
+
+[[package]]
 name = "vonk-id"
 version = "0.1.0"
 
@@ -822,6 +836,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "vonk-physics"
+version = "0.1.0"
+dependencies = [
+ "criterion",
+ "vonk-collision",
+ "vonk-geometry",
+ "vonk-math",
+]
+
+[[package]]
+name = "vonk-prefab"
+version = "0.1.0"
+dependencies = [
+ "criterion",
+ "vonk-ecs",
+ "vonk-hierarchy",
+]
+
+[[package]]
 name = "vonk-random"
 version = "0.1.0"
 
@@ -845,6 +878,13 @@ name = "vonk-sandbox"
 version = "0.1.0"
 dependencies = [
  "vonk-core",
+]
+
+[[package]]
+name = "vonk-scene"
+version = "0.1.0"
+dependencies = [
+ "criterion",
 ]
 
 [[package]]
@@ -899,6 +939,14 @@ name = "vonk-text"
 version = "0.1.0"
 dependencies = [
  "vonk-render",
+]
+
+[[package]]
+name = "vonk-tilemap"
+version = "0.1.0"
+dependencies = [
+ "criterion",
+ "vonk-animation",
 ]
 
 [[package]]

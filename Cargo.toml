@@ -13,10 +13,14 @@ members = [
     "crates/vonk-geometry",
     "crates/vonk-spatial",
     "crates/vonk-collision",
+    "crates/vonk-physics",
 
     # Simulation
     "crates/vonk-ecs",
     "crates/vonk-event",
+    "crates/vonk-hierarchy",
+    "crates/vonk-prefab",
+    "crates/vonk-scene",
     "crates/vonk-session",
     "crates/vonk-state",
 
@@ -24,6 +28,7 @@ members = [
     "crates/vonk-board",
     "crates/vonk-pathfinding",
     "crates/vonk-score",
+    "crates/vonk-tilemap",
 
     # Data and persistence
     "crates/vonk-asset",
@@ -68,6 +73,11 @@ edition = "2024"
 rust-version = "1.101"
 
 [workspace.dependencies]
+vonk-physics = { path = "crates/vonk-physics", version = "0.1.0" }
+vonk-hierarchy = { path = "crates/vonk-hierarchy", version = "0.1.0" }
+vonk-prefab = { path = "crates/vonk-prefab", version = "0.1.0" }
+vonk-scene = { path = "crates/vonk-scene", version = "0.1.0" }
+vonk-tilemap = { path = "crates/vonk-tilemap", version = "0.1.0" }
 vonk-animation = { path = "crates/vonk-animation", version = "0.1.0" }
 vonk-board = { path = "crates/vonk-board", version = "0.1.0" }
 vonk-particle = { path = "crates/vonk-particle", version = "0.1.0" }

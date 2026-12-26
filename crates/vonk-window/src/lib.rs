@@ -14,9 +14,9 @@
 //! use vonk_window::Event;
 //!
 //! let mut input = Input::new(8);
-//! let jump = Button::Key(Key::Space);
-//! input.bind(jump, "jump");
-//! for event in [Event::Button(jump, true), Event::Focus(false)] {
+//! let key = Button::Key(Key::Space);
+//! input.bind(key, "confirm");
+//! for event in [Event::Button(key, true), Event::Focus(false)] {
 //!     match event {
 //!         Event::Button(button, true) => { input.press(button); }
 //!         Event::Button(button, false) => { input.release(button); }

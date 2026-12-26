@@ -7,7 +7,7 @@
 ///
 /// # Examples
 /// ```
-/// assert_eq!(vonk_string::ellipsize("Player One", 7), "Player…");
+/// assert_eq!(vonk_string::ellipsize("Sample One", 7), "Sample…");
 /// ```
 #[must_use]
 pub fn ellipsize(text: &str, limit: usize) -> String {
@@ -29,7 +29,7 @@ pub fn ellipsize(text: &str, limit: usize) -> String {
 ///
 /// # Examples
 /// ```
-/// assert_eq!(vonk_string::format_named("Ammo: {n}", &[("n", "12")]), "Ammo: 12");
+/// assert_eq!(vonk_string::format_named("Size: {n}", &[("n", "12")]), "Size: 12");
 /// ```
 #[must_use]
 pub fn format_named(template: &str, bindings: &[(&str, &str)]) -> String {

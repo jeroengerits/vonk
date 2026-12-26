@@ -61,6 +61,7 @@ members = [
     "games/abyss",
     "games/emberfall",
     "games/lantern",
+    "games/relay",
     "games/ricochet",
     "games/starbounder",
 ]

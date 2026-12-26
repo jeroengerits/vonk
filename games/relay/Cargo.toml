@@ -1,0 +1,30 @@
+[package]
+name = "relay"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+description = "Night Relay paddle matches with local play and replay"
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+vonk-core = { workspace = true, features = ["desktop"] }
+
+[[test]]
+name = "court"
+path = "src/court.test.rs"
+
+[[test]]
+name = "game"
+path = "src/game.test.rs"
+
+[[test]]
+name = "main"
+path = "src/main.test.rs"
+
+[[test]]
+name = "screen"
+path = "src/screen.test.rs"

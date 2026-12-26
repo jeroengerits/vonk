@@ -36,6 +36,9 @@ GEMINI.md
 !/.opencode/skills/vonk-*/
 /.opencode/skills/vonk-*/*
 !/.opencode/skills/vonk-*/SKILL.md
+!/.opencode/skills/vonk-game-development/references/
+!/.opencode/skills/vonk-game-development/assets/
+!/.opencode/skills/vonk-game-development/evals/
 opencode.json
 opencode.jsonc
 .aider*

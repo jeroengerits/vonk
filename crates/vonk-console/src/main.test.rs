@@ -1,6 +1,50 @@
 use std::process::Command;
 
 #[test]
+fn validate_before_trust() {
+    let root = tempfile::tempdir().unwrap();
+    let dir = root.path();
+    std::fs::create_dir_all(dir.join("crates/vonk-core")).unwrap();
+    std::fs::write(dir.join("crates/vonk-core/Cargo.toml"), "").unwrap();
+    std::fs::write(dir.join("brief"), "dive").unwrap();
+    std::fs::write(dir.join("empty"), " ").unwrap();
+    std::fs::write(dir.join("binary"), [255]).unwrap();
+    std::fs::write(dir.join("huge"), vec![65; 65537]).unwrap();
+    for args in [
+        &["--profile", "unknown", "game"][..],
+        &["--profile", "standard", "--profile", "prototype", "a"],
+        &["--brief", "missing"],
+        &["--brief", "empty"],
+        &["--brief", "huge"],
+        &["--brief", "binary"],
+        &["--brief", "brief", "extra"],
+        &["--brief", "brief", "--brief", "brief"],
+        &["--bad"],
+    ] {
+        let out = Command::new(env!("CARGO_BIN_EXE_vonk"))
+            .current_dir(dir)
+            .arg("create")
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(!out.status.success());
+        assert!(
+            !String::from_utf8_lossy(&out.stderr).contains("Trust generated"),
+            "{args:?}"
+        );
+    }
+    for profile in ["prototype", "standard", "polished"] {
+        let out = Command::new(env!("CARGO_BIN_EXE_vonk"))
+            .current_dir(dir)
+            .args(["create", "--brief", "brief", "--profile", profile])
+            .output()
+            .unwrap();
+        assert!(String::from_utf8_lossy(&out.stderr).contains("creation cancelled"));
+    }
+    assert!(!dir.join("generated").exists());
+}
+
+#[test]
 fn rejects_empty_requests() {
     let output = Command::new(env!("CARGO_BIN_EXE_vonk"))
         .args(["create", "  "])
@@ -39,7 +83,13 @@ set -eu
 [ "$2" = "--model" ] && [ "$3" = "test-model" ] || exit 3
 while [ "$1" != "-o" ]; do shift; done
 request=$(cat)
+echo "$request" >> requests
 case "$request" in
+    *"Review only"*) echo "test advice" > "$2"; exit 0 ;;
+    *"repair me"*"Repair the draft"*) version=repaired; score=42 ;;
+    *"repair me"*) echo 'vonk_core #[test]' > "$2"; exit 0 ;;
+    *"bad output"*) echo 'not rust' > "$2"; exit 0 ;;
+    *"provider error"*) exit 7 ;;
     *"add stars"*) grep -q 'first' generated/game-1/src/main.rs; version=second; score=42 ;;
     *"break scoring"*) version=broken; score=0 ;;
     *"falling moons"*) version=first; score=42 ;;
@@ -86,18 +136,37 @@ EOF
         events.recv_timeout(Duration::from_secs(30)).unwrap(),
         "first 42"
     );
-    input.write_all(b"break scoring\nadd stars\n").unwrap();
+    input.write_all(b"/help\n/test\n/review\n/balance\n/unknown\nbad output\nprovider error\nbreak scoring\nadd stars\n").unwrap();
+    for _ in 0..2 {
+        assert_eq!(
+            events.recv_timeout(Duration::from_secs(30)).unwrap(),
+            "test advice"
+        );
+    }
     assert_eq!(
         events.recv_timeout(Duration::from_secs(30)).unwrap(),
         "second 42"
+    );
+    input.write_all(b"repair me\n").unwrap();
+    assert_eq!(
+        events.recv_timeout(Duration::from_secs(30)).unwrap(),
+        "repaired 42"
     );
     input.write_all(b"/quit\n").unwrap();
     let output = child.wait_with_output().unwrap();
     reader.join().unwrap();
     let log = String::from_utf8_lossy(&output.stderr);
     assert!(output.status.success(), "{log}");
-    assert_eq!(log.matches("Started").count(), 2, "{log}");
+    assert_eq!(log.matches("Started").count(), 3, "{log}");
+    assert!(
+        log.contains("unknown command")
+            && log.contains("Codex failed")
+            && log.contains("expected Vonk")
+    );
+    let requests = fs::read_to_string(root.path().join("requests")).unwrap();
+    assert_eq!(requests.matches("Repair the draft").count(), 2);
+    assert_eq!(requests.matches("Profile: standard").count(), 10);
     assert!(log.contains("test failed"), "{log}");
     let source = fs::read_to_string(root.path().join("generated/game-1/src/main.rs")).unwrap();
-    assert!(source.contains("second"));
+    assert!(source.contains("repaired"));
 }

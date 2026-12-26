@@ -120,6 +120,7 @@ Select a game for controls and setup details.
 
 | Game | Goal | Desktop command |
 |---|---|---|
+| [Abyss](games/abyss/README.md) | Salvage a deep-sea relic and bring it home. | `cargo run --locked -p abyss` |
 | [Emberfall](games/emberfall/README.md) | Guide falling embers into complete rows in a nine-column kiln. | `cargo run --locked -p emberfall` |
 | [Lantern](games/lantern/README.md) | Escape the mine in as few turns as possible. | `cargo run --locked -p lantern` |
 | [Ricochet](games/ricochet/README.md) | Break 125 bricks across three stages. | `cargo run --locked -p ricochet` |
@@ -193,7 +194,7 @@ and compares the next allocated handle after restoration.
 
 ## Reuse the game systems
 
-All four games depend on `vonk-core`. Import the modules you need, for example
+All five games depend on `vonk-core`. Import the modules you need, for example
 `use vonk_core::{board, runtime, session, storage};`. For a standalone tool,
 depend on the individual [packages](#packages) you need.
 

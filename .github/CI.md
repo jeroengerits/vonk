@@ -13,6 +13,11 @@ The pinned installer in the workflows carries the tool versions and checksums.
 | Pull request | Stable with all features and MSRV with default features on Ubuntu for affected packages. Workspace formatting, lint, docs, coverage, dependency policy and API compatibility run in parallel. |
 | Dev, main, merge queue, manual CI, weekly Tuesday | Full workspace, plus stable without default features on Ubuntu, default features on macOS and Windows, optimized Linux build and dependency freshness. |
 
+When the selected packages include entries from `ci/release-packages.txt`,
+separate stable jobs run optimized tests and doctests on Ubuntu, macOS and
+Windows in parallel with the regular tests. The full workspace release build
+stays in the Ubuntu all-features job on non-PR runs.
+
 Use the `required` job from [CI](workflows/ci.yml) for branch protection.
 It requires success from every upstream job, including the reusable
 [policy workflow](workflows/policy.yml). PRs run without repository

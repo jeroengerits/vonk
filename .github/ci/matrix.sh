@@ -17,7 +17,9 @@ jq -cnr --arg msrv "$msrv" --arg event "${GITHUB_EVENT_NAME:-local}" --argjson p
             job("ubuntu-latest"; "stable"; "minimal"),
             job("macos-latest"; "stable"; "default"),
             job("windows-latest"; "stable"; "default")
-        elif $selected | length > 0 then
+        else empty end,
+        if $selected | length > 0 then
+            job("ubuntu-latest"; "stable"; "release"),
             job("macos-latest"; "stable"; "release"),
             job("windows-latest"; "stable"; "release")
         else empty end

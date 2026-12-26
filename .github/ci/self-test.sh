@@ -5,14 +5,25 @@ bash .github/ci/windows-test.sh
 
 check_release() {
     local plan
-    plan=$(GITHUB_EVENT_NAME=pull_request bash .github/ci/matrix.sh "$1")
-    [[ "${plan##*release=}" == "$2" ]]
-    jq -e --argjson jobs "$3" '[.include[] | select(.features == "release")] | length == $jobs' \
+    plan=$(GITHUB_EVENT_NAME="$1" bash .github/ci/matrix.sh "$2")
+    [[ "${plan##*release=}" == "$3" ]]
+    jq -e --arg event "$1" --arg release "$3" '
+        ([.include[] | select(.features != "release") | [.os, .features]] | sort) ==
+        ([["ubuntu-latest","all"], ["ubuntu-latest","default"]] +
+            (if $event == "pull_request" then [] else
+                [["ubuntu-latest","minimal"], ["macos-latest","default"], ["windows-latest","default"]]
+            end) | sort) and
+        ([.include[] | select(.features == "release") | [.os, .rust]] | sort) ==
+        (if $release == "" then [] else
+            [["macos-latest","stable"], ["ubuntu-latest","stable"], ["windows-latest","stable"]]
+        end)
+        ' \
         <<<"$(head -n 1 <<<"$plan" | cut -d= -f2-)" >/dev/null
 }
-check_release '["vonk-time"]' "" 0
-check_release '["vonk-ecs","vonk-time","vonk-geometry"]' "vonk-geometry vonk-ecs" 2
-check_release '["vonk-math"]' "vonk-math" 2
+check_release pull_request '["vonk-time"]' ""
+check_release pull_request '["vonk-ecs","vonk-time","vonk-geometry"]' "vonk-geometry vonk-ecs"
+check_release pull_request '["vonk-math"]' "vonk-math"
+check_release push '["vonk-math"]' "vonk-math"
 
 check_scope() {
     local expected=$1 actual

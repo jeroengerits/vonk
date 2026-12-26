@@ -98,7 +98,7 @@ jobs:
           MODE: ${{ matrix.features }}
         run: bash .github/ci/rust.sh "$MODE"
       - name: Test optimized crates and doctests
-        if: needs.plan.outputs.release != '' && matrix.features != 'minimal' && matrix.rust == 'stable'
+        if: matrix.features == 'release'
         env:
           RELEASE: ${{ needs.plan.outputs.release }}
         run: |

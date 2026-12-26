@@ -25,19 +25,15 @@ impl Screen {
             font: Font::decode(FONT)?,
         })
     }
-    fn rect(&mut self, x: i32, y: i32, w: u32, h: u32, c: Color) {
-        self.canvas.fill(Rect::new(x, y, w, h), c);
-    }
     fn label(&mut self, x: i32, y: i32, text: &str, scale: u32, c: Color) {
-        let w = self.font.measure(text, scale).0 as i32;
         self.font
-            .draw(&mut self.canvas, text, x - w / 2, y, scale, c);
+            .draw_centered(&mut self.canvas, text, x, y, scale, c);
     }
     fn menu(&mut self, g: &Game) {
         for i in 0..12 {
             let d = i * 8;
-            self.rect(68 + d, 92 - d / 2, 4, 43, ICE);
-            self.rect(728 - d, 92 - d / 2, 4, 43, HOT);
+            self.canvas.rect(68 + d, 92 - d / 2, 4, 43, ICE);
+            self.canvas.rect(728 - d, 92 - d / 2, 4, 43, HOT);
         }
         self.label(400, 29, "V O N K   /   A R C A D E", 2, GOLD);
         self.label(400, 69, "NIGHT RELAY", 7, LINE);
@@ -53,7 +49,10 @@ impl Screen {
             "PLAY".to_owned(),
             format!("<  {}  >", MODES[g.mode as usize]),
             format!("<  FIRST TO {}  >", g.goal),
-            format!("<  SOUND {}  >", if g.sound { "ON" } else { "OFF" }),
+            format!(
+                "<  SOUND {}  >",
+                if g.controls.lifecycle.muted() { "OFF" } else { "ON" }
+            ),
             "CONTINUE".into(),
             "REPLAY".into(),
             "QUIT".into(),
@@ -86,18 +85,19 @@ impl Screen {
     }
     fn arena(&mut self, g: &Game) {
         let court = &g.court;
-        self.rect(0, TOP - 4, 800, 4, LINE);
-        self.rect(0, BOTTOM, 800, 4, LINE);
+        self.canvas.rect(0, TOP - 4, 800, 4, LINE);
+        self.canvas.rect(0, BOTTOM, 800, 4, LINE);
         for y in (TOP + 6..BOTTOM).step_by(20) {
-            self.rect(398, y, 4, 9, LINE);
+            self.canvas.rect(398, y, 4, 9, LINE);
         }
         for (i, c) in [ICE, HOT].into_iter().enumerate() {
             let side = i as i32;
             let x = if i == 0 { FACE - 13 } else { 800 - FACE };
             let y = court.pads[i] / U - HALF;
-            self.rect(x - 4, y - 4, 21, (HALF * 2 + 8) as u32, LINE);
-            self.rect(x, y, 13, (HALF * 2) as u32, c);
-            self.rect(x + 5, y + 5, 3, 14, WHITE);
+            self.canvas
+                .rect(x - 4, y - 4, 21, (HALF * 2 + 8) as u32, LINE);
+            self.canvas.rect(x, y, 13, (HALF * 2) as u32, c);
+            self.canvas.rect(x + 5, y + 5, 3, 14, WHITE);
             self.label(310 + side * 180, 16, &court.score[i].to_string(), 6, c);
             self.label(
                 110 + side * 580,
@@ -125,7 +125,8 @@ impl Screen {
         }
         for (p, age) in &g.sparks {
             if let Some([x, y]) = p.position(*age) {
-                self.rect(x, y, 3, 3, if *age < 8 { WHITE } else { GOLD });
+                self.canvas
+                    .rect(x, y, 3, 3, if *age < 8 { WHITE } else { GOLD });
             }
         }
         let [x, y] = court.ball.map(|p| p / U);
@@ -143,8 +144,8 @@ impl Screen {
         );
         match g.phase {
             Phase::Paused | Phase::Over => {
-                self.rect(158, 183, 484, 150, LINE);
-                self.rect(161, 186, 478, 144, INK);
+                self.canvas.rect(158, 183, 484, 150, LINE);
+                self.canvas.rect(161, 186, 478, 144, INK);
                 let paused = g.phase == Phase::Paused;
                 let title = if paused {
                     "PAUSED"
@@ -178,10 +179,10 @@ impl View<Game> for Screen {
     fn update(&mut self, g: &Game) -> bool {
         self.canvas.clear(INK);
         for x in (0..800).step_by(40) {
-            self.rect(x, 0, 1, 480, GRID);
+            self.canvas.rect(x, 0, 1, 480, GRID);
         }
         for y in (0..480).step_by(40) {
-            self.rect(0, y, 800, 1, GRID);
+            self.canvas.rect(0, y, 800, 1, GRID);
         }
         if g.phase == Phase::Menu {
             self.menu(g);

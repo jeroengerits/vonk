@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added
+
+- Added `CommandTape` for one-byte commands, with rewindable playback and fallible restoration independent of playback position.
+
+### Changed
+
 - Switched the session journal and playback to `vonk-recording`. Callers can import the store error directly from `vonk_recording::store::StoreError`.
 
 ## Development history

@@ -79,16 +79,19 @@ fn dummy_desktop() -> Result<(), Box<dyn std::error::Error>> {
         );
         assert!(!window.present_scene(&mut scene, clear, None)?);
     }
-    window.queue_audio(&[0.0; 48_000]);
-    let queued = window.queued_samples();
-    assert!(queued <= 4_800);
-    if std::env::var("SDL_AUDIODRIVER")? == "dummy" {
-        assert!(queued > 0);
-    } else {
-        assert_eq!(queued, 0);
+    #[cfg(feature = "audio")]
+    {
+        window.audio().queue_audio(&[0.0; 48_000]);
+        let queued = window.audio().queued_samples();
+        assert!(queued <= 4_800);
+        if std::env::var("SDL_AUDIODRIVER")? == "dummy" {
+            assert!(queued > 0);
+        } else {
+            assert_eq!(queued, 0);
+        }
+        window.audio().clear_audio();
+        assert_eq!(window.audio().queued_samples(), 0);
     }
-    window.clear_audio();
-    assert_eq!(window.queued_samples(), 0);
 
     let _ = window.poll();
     let sdl = sdl2::init()?;

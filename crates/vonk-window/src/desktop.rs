@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+#[cfg(feature = "audio")]
 use sdl2::audio::{AudioQueue, AudioSpecDesired};
 use sdl2::controller::GameController;
 use sdl2::event::{Event as Native, WindowEvent};
@@ -12,7 +13,9 @@ use vonk_input::{Button, Key};
 
 use super::{Error, Event, frame::Frame};
 
+#[cfg(feature = "audio")]
 const SAMPLE_RATE: i32 = 48_000;
+#[cfg(feature = "audio")]
 const MAX_SAMPLES: usize = SAMPLE_RATE as usize / 10;
 
 struct Textures<'a> {
@@ -54,7 +57,8 @@ pub struct Window {
     canvas: WindowCanvas,
     frame: Frame,
     pump: sdl2::EventPump,
-    audio: Option<AudioQueue<f32>>,
+    #[cfg(feature = "audio")]
+    audio: AudioOutput,
     controllers: BTreeMap<u32, GameController>,
     controller_system: Option<sdl2::GameControllerSubsystem>,
     minimized: bool,
@@ -101,16 +105,8 @@ impl Window {
             .or_else(|_| initialize(open()?.into_canvas().software()))?;
         #[cfg(not(feature = "gpu"))]
         let (canvas, texture) = initialize(open()?.into_canvas())?;
-        let audio = sdl.audio().ok().and_then(|audio| {
-            let spec = AudioSpecDesired {
-                freq: Some(SAMPLE_RATE),
-                channels: Some(1),
-                samples: Some(1024),
-            };
-            let queue = audio.open_queue(None, &spec).ok()?;
-            queue.resume();
-            Some(queue)
-        });
+        #[cfg(feature = "audio")]
+        let audio = AudioOutput::open(&sdl);
         Ok(Self {
             #[cfg(feature = "gpu")]
             lost: false,
@@ -118,6 +114,7 @@ impl Window {
             canvas,
             frame,
             pump,
+            #[cfg(feature = "audio")]
             audio,
             controllers: BTreeMap::new(),
             controller_system: sdl.game_controller().ok(),
@@ -389,7 +386,36 @@ impl Window {
         self.canvas.present();
         Ok(())
     }
+}
 
+#[cfg(feature = "audio")]
+impl Window {
+    /// Borrows the playback device separately from video presentation.
+    pub fn audio(&self) -> &AudioOutput {
+        &self.audio
+    }
+}
+
+/// Best-effort desktop playback, independent of the window's renderer.
+#[cfg(feature = "audio")]
+pub struct AudioOutput {
+    audio: Option<AudioQueue<f32>>,
+}
+#[cfg(feature = "audio")]
+impl AudioOutput {
+    fn open(sdl: &sdl2::Sdl) -> Self {
+        let audio = sdl.audio().ok().and_then(|audio| {
+            let spec = AudioSpecDesired {
+                freq: Some(SAMPLE_RATE),
+                channels: Some(1),
+                samples: Some(1024),
+            };
+            let queue = audio.open_queue(None, &spec).ok()?;
+            queue.resume();
+            Some(queue)
+        });
+        Self { audio }
+    }
     /// Queues 48 kHz mono PCM, dropping samples beyond 100 ms of buffered sound.
     ///
     /// Playback is best effort. A missing or failed device allows silent play.

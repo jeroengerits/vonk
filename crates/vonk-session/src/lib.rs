@@ -21,11 +21,11 @@
 //! let mut run = Session::<Counter>::new(7)?;
 //! run.tick(&[1,2])?;
 //! assert_eq!(*run.game(),9);
-//! # Ok::<(),vonk_event::store::StoreError>(())
+//! # Ok::<(),vonk_recording::store::StoreError>(())
 //! ```
 #![forbid(unsafe_code)]
 use std::path::Path;
-use vonk_event::{
+use vonk_recording::{
     replay::{Replay, portable},
     store::{InMemoryEventStore, Limits, StoreError},
     stream::{
@@ -34,6 +34,68 @@ use vonk_event::{
 };
 const STREAM: StreamId = StreamId(1);
 const SAVE: u64 = 1;
+
+/// A compact recording with exactly one encoded command per tick.
+/// The caller owns the file header, command mapping and game rules.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct CommandTape {
+    bytes: Vec<u8>,
+    position: usize,
+}
+
+impl CommandTape {
+    /// Copies a recording with the cursor at the first command.
+    pub fn from_bytes(bytes: &[u8]) -> Self {
+        Self {
+            bytes: bytes.to_vec(),
+            position: 0,
+        }
+    }
+    /// Appends a command without moving the playback cursor.
+    pub fn push(&mut self, code: u8) {
+        self.bytes.push(code);
+    }
+    /// Returns all command bytes, including already played commands.
+    pub fn bytes(&self) -> &[u8] {
+        &self.bytes
+    }
+    /// Counts all recorded ticks, including consumed ticks.
+    pub fn len(&self) -> usize {
+        self.bytes.len()
+    }
+    /// Reports whether any command has ever been recorded.
+    pub fn is_empty(&self) -> bool {
+        self.bytes.is_empty()
+    }
+    /// Starts playback from the beginning.
+    pub fn rewind(&mut self) {
+        self.position = 0;
+    }
+    /// Consumes one command or returns `None` at the end.
+    pub fn step(&mut self) -> Option<u8> {
+        let code = *self.bytes.get(self.position)?;
+        self.position += 1;
+        Some(code)
+    }
+    /// Counts commands that playback has yet to consume.
+    pub fn remaining(&self) -> usize {
+        self.bytes.len() - self.position
+    }
+    /// Applies the complete recording independently of the playback cursor.
+    ///
+    /// # Errors
+    /// Returns the first rejection from the game's decoder or transition rules.
+    pub fn restore<G, E>(
+        &self,
+        mut game: G,
+        mut apply: impl FnMut(&mut G, u8) -> Result<(), E>,
+    ) -> Result<G, E> {
+        for &code in &self.bytes {
+            apply(&mut game, code)?;
+        }
+        Ok(game)
+    }
+}
 
 /// Game rules and a reversible one-byte command codec.
 pub trait Simulation {

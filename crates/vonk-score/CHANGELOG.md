@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+### Changed
+
 - Made `persistence` a default feature. Disable default features to use ranking without storage or serialization; `load` and `record` require `persistence`.
 
 ## Development history

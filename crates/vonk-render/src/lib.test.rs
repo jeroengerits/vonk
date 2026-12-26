@@ -5,6 +5,41 @@ const BG: [u8; 3] = [0; 3];
 const FG: [u8; 3] = [1, 2, 3];
 
 #[test]
+fn disk_and_oval_include_their_boundaries_and_clip() {
+    let mut disk = Canvas::new(3, 3).unwrap();
+    disk.disk(0, 0, 2, INK);
+    assert_eq!(
+        disk.pixels(),
+        [FG, FG, FG, FG, FG, BG, FG, BG, BG].as_flattened()
+    );
+    let mut oval = Canvas::new(3, 3).unwrap();
+    oval.oval(1, 1, 2, 1, INK);
+    assert_eq!(
+        oval.pixels(),
+        [BG, FG, BG, FG, FG, FG, BG, FG, BG].as_flattened()
+    );
+}
+
+#[test]
+fn degenerate_and_extreme_radii_are_bounded_by_visible_rows() {
+    let mut c = Canvas::new(3, 2).unwrap();
+    c.oval(1, 0, 1, 0, INK);
+    c.disk(1, 1, 0, INK);
+    c.disk(0, 0, -1, INK);
+    c.oval(i32::MIN, 0, i32::MAX, i32::MAX, INK);
+    assert_eq!(c.pixels(), [FG, FG, FG, BG, FG, BG].as_flattened());
+    c.disk(i32::MAX, 1, i32::MAX, INK);
+    assert_eq!(c.pixels(), [FG; 6].as_flattened());
+}
+
+#[test]
+fn rect_clips_negative_origin() {
+    let mut c = Canvas::new(3, 2).unwrap();
+    c.rect(-1, 1, 3, 4, INK);
+    assert_eq!(c.pixels(), [BG, BG, BG, FG, FG, BG].as_flattened());
+}
+
+#[test]
 fn clipped_diamond_and_cut_corners() {
     let mut c = Canvas::new(3, 3).unwrap();
     c.diamond(1, 1, 1, INK);

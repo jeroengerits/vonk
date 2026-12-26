@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- Flight now uses `vonk-core/collision`, shared mute and quit handling, and the engine disk renderer for gates and rocks.
+
 ## Development history
 
 - 2026-12-25 (`8ace421`): Integrated optional sprite rendering and frame timing diagnostics.

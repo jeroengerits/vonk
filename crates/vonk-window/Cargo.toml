@@ -10,6 +10,8 @@ description = "Desktop presentation and platform events"
 workspace = true
 
 [features]
+default = ["audio"]
+audio = []
 gpu = ["desktop","dep:vonk-render"]
 desktop = ["dep:sdl2", "dep:self_cell"]
 
@@ -23,6 +25,14 @@ sdl2 = { version = "0.39", features = ["use-pkgconfig"], optional = true }
 
 [target.'cfg(not(target_os = "macos"))'.dependencies]
 sdl2 = { version = "0.39", features = ["bundled", "static-link"], optional = true }
+
+[dev-dependencies]
+criterion.workspace = true
+
+[[bench]]
+name = "vonk-window"
+harness = false
+required-features = ["desktop", "audio"]
 
 [[test]]
 name = "lib"

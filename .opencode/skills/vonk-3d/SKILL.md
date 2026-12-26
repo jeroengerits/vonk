@@ -5,7 +5,7 @@ description: Diagnose Vonk 3D software rendering, camera and projection setup, h
 
 # Isolate a missing fragment
 
-Use the [3D guide](../../../docs/3d.md) for the camera example and [rasterizer](../../../crates/vonk-render/src/raster.rs) for draw semantics. Verify features in the current manifest: `render3d` exposes drawing; add `queries` for engine geometry, collision or spatial exports.
+Use the [3D guide](../../../docs/3d.md) for the camera example and [rasterizer](../../../crates/vonk-render/src/raster.rs) for draw semantics. Verify features in the current manifest: `render3d` exposes drawing; select `geometry`, `collision` and `spatial` independently as needed.
 
 1. Start with one opaque, untextured, two-sided triangle on a cleared `Canvas3`. Record a covered pixel and a background pixel. Trace `projection * view * model` on column vectors; visible points lie along camera negative Z. Send incorrect matrix products to `vonk-foundations`.
 2. Inspect homogeneous coordinates before dividing by W. Clip depth spans zero to W. Compare a near-plane crossing with a fully outside face. Degenerate and nonfinite input must leave the frame unchanged.

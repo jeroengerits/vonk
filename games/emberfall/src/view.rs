@@ -115,17 +115,13 @@ impl View {
         })
     }
 
-    fn rect(&mut self, x: i32, y: i32, w: u32, h: u32, color: Color) {
-        self.canvas.fill(Rect::new(x, y, w, h), color);
-    }
-
     fn text(&mut self, text: &str, x: i32, y: i32, scale: u32, color: Color) {
         self.font.draw(&mut self.canvas, text, x, y, scale, color);
     }
 
     fn centered(&mut self, text: &str, center: i32, y: i32, scale: u32, color: Color) {
-        let width = self.font.measure(text, scale).0;
-        self.text(text, center - (width / 2) as i32, y, scale, color);
+        self.font
+            .draw_centered(&mut self.canvas, text, center, y, scale, color);
     }
 
     fn number(&mut self, value: impl std::fmt::Display, cx: i32, y: i32, scale: u32, color: Color) {
@@ -133,15 +129,8 @@ impl View {
         self.digits.clear();
         let _ = write!(self.digits, "{value}");
         let scale = scale.min(27 / self.digits.len() as u32).max(1);
-        let width = self.font.measure(&self.digits, scale).0;
-        self.font.draw(
-            &mut self.canvas,
-            &self.digits,
-            cx - (width / 2) as i32,
-            y,
-            scale,
-            color,
-        );
+        self.font
+            .draw_centered(&mut self.canvas, &self.digits, cx, y, scale, color);
     }
 
     fn diamond(&mut self, x: i32, y: i32, r: u32, ink: Color) {
@@ -149,13 +138,13 @@ impl View {
     }
 
     fn line(&mut self, cx: i32, y: i32) {
-        self.rect(cx - 68, y, 136, 1, OXIDE);
+        self.canvas.rect(cx - 68, y, 136, 1, OXIDE);
         self.diamond(cx, y, 4, COPPER);
         self.diamond(cx, y, 2, GOLD);
     }
 
     fn pine(&mut self, x: i32, y: i32, size: i32, ink: Color) {
-        self.rect(
+        self.canvas.rect(
             x - size / 2,
             y + 4 * size,
             size.cast_unsigned(),
@@ -165,7 +154,7 @@ impl View {
         for layer in 0..4 {
             for row in 0..=layer + 3 {
                 let half = (row * size + 1) / 2;
-                self.rect(
+                self.canvas.rect(
                     x - half,
                     y + (layer * 2 + row) * size,
                     (2 * half + 1).cast_unsigned(),
@@ -189,7 +178,8 @@ impl View {
         ];
         for (i, &(y, ink)) in bands.iter().enumerate() {
             let bottom = bands.get(i + 1).map_or(268, |b| b.0);
-            self.rect(0, y, WIDTH, (bottom - y).cast_unsigned(), ink);
+            self.canvas
+                .rect(0, y, WIDTH, (bottom - y).cast_unsigned(), ink);
         }
         for i in 0..54 {
             let x = (97 * i + 21) % 640;
@@ -209,12 +199,12 @@ impl View {
             (509, 151, 44),
             (552, 132, 88),
         ] {
-            self.rect(x, y, w, 4, COPPER);
-            self.rect(x + 12, y - 4, w / 2, 4, COPPER);
+            self.canvas.rect(x, y, w, 4, COPPER);
+            self.canvas.rect(x + 12, y - 4, w / 2, 4, COPPER);
         }
         for dy in (-36_i32..=36).step_by(2) {
             let half = (36 * 36 - dy * dy).isqrt();
-            self.rect(
+            self.canvas.rect(
                 430 - half,
                 172 + dy,
                 (2 * half).cast_unsigned(),
@@ -229,14 +219,14 @@ impl View {
             let x = i * 4;
             let d = (i - 80).abs();
             let ridge = 147 + (i * 13 % 47 - 24).abs() / 4 + (i % 37 - 18).abs() * 3;
-            self.rect(x, ridge, 4, 115, Color::rgb(159, 58, 64));
+            self.canvas.rect(x, ridge, 4, 115, Color::rgb(159, 58, 64));
             let slope = 150 + (d - 4).max(0) * 2 + (i * 7 % 4) * 2;
-            self.rect(x, slope, 4, 116, Color::rgb(83, 37, 61));
+            self.canvas.rect(x, slope, 4, 116, Color::rgb(83, 37, 61));
             let peak = 154 + (d - 5).max(0) * 3 + (i * 7 % 5);
-            self.rect(x, peak, 4, 108, BRICK);
+            self.canvas.rect(x, peak, 4, 108, BRICK);
             let bank = 248 - d + ((i * 11) % 7);
-            self.rect(x, bank, 4, 190, Color::rgb(42, 25, 46));
-            self.rect(x, 244 - d / 2 + (i * 5 % 9), 4, 280, COAL);
+            self.canvas.rect(x, bank, 4, 190, Color::rgb(42, 25, 46));
+            self.canvas.rect(x, 244 - d / 2 + (i * 5 % 9), 4, 280, COAL);
         }
         let bends = [0, -1, -1, 0, 1, 1, 2, 2, 1, 0, -1, -1, -2, -2, -2, -1, 0];
         for (j, bend) in (0..).zip(bends) {
@@ -246,16 +236,17 @@ impl View {
                 (302 - j * 2 - bend, 3),
                 (333 + j * 2 + bend, 4),
             ] {
-                self.rect(x - 2, y, w + 4, 3, COPPER);
-                self.rect(x, y, w, 3, if j < 5 { GOLD } else { FIRE });
+                self.canvas.rect(x - 2, y, w + 4, 3, COPPER);
+                self.canvas
+                    .rect(x, y, w, 3, if j < 5 { GOLD } else { FIRE });
             }
         }
-        self.rect(296, 152, 52, 4, GOLD);
-        self.rect(304, 150, 34, 3, IVORY);
+        self.canvas.rect(296, 152, 52, 4, GOLD);
+        self.canvas.rect(304, 150, 34, 3, IVORY);
     }
 
     fn forest(&mut self) {
-        self.rect(0, 222, WIDTH, HEIGHT - 222, COAL);
+        self.canvas.rect(0, 222, WIDTH, HEIGHT - 222, COAL);
         for i in 0..39_i32 {
             let x = (i * 79) % 640;
             let edge = (320 - x).abs();
@@ -276,7 +267,7 @@ impl View {
         for i in 0..160_i32 {
             let x = i * 4;
             let bank = 277 - (i - 80).abs() / 2 + i * 11 % 7;
-            self.rect(x, bank, 4, HEIGHT, NIGHT);
+            self.canvas.rect(x, bank, 4, HEIGHT, NIGHT);
         }
     }
 
@@ -300,7 +291,7 @@ impl View {
             if (191..449).contains(&x) {
                 continue;
             }
-            self.rect(
+            self.canvas.rect(
                 x,
                 y,
                 2,
@@ -310,7 +301,7 @@ impl View {
         }
         for i in 0..16 {
             let rise = (i * 19 + phase) % 30;
-            self.rect(
+            self.canvas.rect(
                 297 + i * 3 + (rise / 4) * (i % 3 - 1),
                 150 - rise,
                 2,
@@ -345,7 +336,7 @@ impl View {
                     }
                     let x = 55 + i as i32 * 60 + col * 10;
                     let y = 42 + row as i32 * 10;
-                    self.rect(
+                    self.canvas.rect(
                         x,
                         y,
                         10,
@@ -361,7 +352,7 @@ impl View {
                         ][row],
                     );
                     if row == 0 || FONT[start + row - 1] & (16 >> col) == 0 {
-                        self.rect(x, y, 10, 2, Color::rgb(255, 255, 225));
+                        self.canvas.rect(x, y, 10, 2, Color::rgb(255, 255, 225));
                     }
                 }
             }
@@ -422,30 +413,32 @@ impl View {
     fn kiln(&mut self, game: &Game, effect: Option<Impact>) {
         let danger = game.board()[..4].iter().flatten().any(|&v| v != 0);
         let edge = if danger { FIRE } else { COPPER };
-        self.rect(X - 11, Y - 10, 256, 436, BRICK);
+        self.canvas.rect(X - 11, Y - 10, 256, 436, BRICK);
         for x in [X - 11, X + 236] {
             for row in 0..16 {
                 let y = Y + row * PITCH;
-                self.rect(x, y, 9, 25, OXIDE);
-                self.rect(x, y, 9, 3, edge);
-                self.rect(x + 3, y + 9, 3, 4, BRICK);
+                self.canvas.rect(x, y, 9, 25, OXIDE);
+                self.canvas.rect(x, y, 9, 3, edge);
+                self.canvas.rect(x + 3, y + 9, 3, 4, BRICK);
             }
         }
         for y in [Y - 10, Y + 418] {
-            self.rect(X - 11, y, 256, 2, edge);
+            self.canvas.rect(X - 11, y, 256, 2, edge);
             for x in [X - 7, X + 240] {
                 self.diamond(x, y + 3, 5, COPPER);
                 self.diamond(x, y + 3, 2, GOLD);
             }
         }
-        self.rect(X - 2, Y - 2, 238, 420, NIGHT);
+        self.canvas.rect(X - 2, Y - 2, 238, 420, NIGHT);
         for (row, cells) in game.board().iter().enumerate() {
             for (col, &kind) in cells.iter().enumerate() {
                 let x = X + col as i32 * PITCH;
                 let y = Y + row as i32 * PITCH;
                 if kind == 0 {
-                    self.rect(x + 1, y + 1, 24, 24, Color::rgb(32, 26, 43));
-                    self.rect(x + 12, y + 12, 2, 2, Color::rgb(61, 44, 61));
+                    self.canvas
+                        .rect(x + 1, y + 1, 24, 24, Color::rgb(32, 26, 43));
+                    self.canvas
+                        .rect(x + 12, y + 12, 2, 2, Color::rgb(61, 44, 61));
                 } else {
                     self.ember(x, y, kind, false);
                 }
@@ -455,8 +448,8 @@ impl View {
         for (x, y) in game.landing_cells() {
             projected[y.cast_unsigned() as usize] += 1;
             let (x, y) = (X + x * PITCH, Y + y * PITCH);
-            self.rect(x + 2, y + 2, 22, 22, GOLD);
-            self.rect(x + 4, y + 4, 18, 18, BRICK);
+            self.canvas.rect(x + 2, y + 2, 22, 22, GOLD);
+            self.canvas.rect(x + 4, y + 4, 18, 18, BRICK);
             self.diamond(x + 13, y + 13, 2, COPPER);
         }
         for (x, y, k) in game.active_cells() {
@@ -471,19 +464,19 @@ impl View {
                     self.diamond(x, top + 13, 6, GOLD);
                     self.diamond(x, top + 13, 3, IVORY);
                 }
-                self.rect(X, top, 234, 1, GOLD);
-                self.rect(X, top + 25, 234, 1, GOLD);
+                self.canvas.rect(X, top, 234, 1, GOLD);
+                self.canvas.rect(X, top + 25, 234, 1, GOLD);
             }
         }
         for i in 0..9 {
             let x = X + i * PITCH;
-            self.rect(x + 2, Y + 421, 22, 3, FIRE);
+            self.canvas.rect(x + 2, Y + 421, 22, 3, FIRE);
             if let Some(e) = effect.filter(|e| e.age < 6) {
                 let dy = i32::from(e.age) * (3 + i % 3);
-                self.rect(x + 3, Y + 420, 20, 4, IVORY);
+                self.canvas.rect(x + 3, Y + 420, 20, 4, IVORY);
                 if e.rows > 0 {
                     for side in [X - 16, X + 248] {
-                        self.rect(side, Y + 390 - i * 42 - dy, 3, 7, GOLD);
+                        self.canvas.rect(side, Y + 390 - i * 42 - dy, 3, 7, GOLD);
                     }
                 }
             }
@@ -523,9 +516,9 @@ impl View {
         self.number(game.level(), left, 339, 3, GOLD);
         for i in 0..5 {
             let x = left - 62 + i * 26;
-            self.rect(x, 376, 20, 7, OXIDE);
+            self.canvas.rect(x, 376, 20, 7, OXIDE);
             if i < (game.lines() % 5) as i32 {
-                self.rect(x, 376, 20, 7, GOLD);
+                self.canvas.rect(x, 376, 20, 7, GOLD);
             }
         }
         self.number(format_args!("{} ROWS", game.lines()), left, 400, 2, IVORY);
@@ -553,8 +546,9 @@ impl View {
         if let Some(percent) = scene.progress {
             self.centered("REPLAY", right, 205, 3, GOLD);
             self.number(format_args!("{percent}%"), right, 254, 2, IVORY);
-            self.rect(right - 60, 286, 120, 5, OXIDE);
-            self.rect(right - 60, 286, (percent * 120 / 100) as u32, 5, GOLD);
+            self.canvas.rect(right - 60, 286, 120, 5, OXIDE);
+            self.canvas
+                .rect(right - 60, 286, (percent * 120 / 100) as u32, 5, GOLD);
             self.centered("ESC TO EXIT", right, 325, 2, IVORY);
         } else if matches!(scene.screen, Screen::Paused | Screen::Over) {
             self.centered("SCORING", right, 199, 2, GOLD);
@@ -579,15 +573,15 @@ impl View {
             .enumerate()
             {
                 let y = 198 + i as i32 * 34;
-                self.rect(468, y - 5, 66, 24, BRICK);
+                self.canvas.rect(468, y - 5, 66, 24, BRICK);
                 if key.is_empty() {
                     for direction in [-1, 1] {
                         let x = 501 + direction * 13;
-                        self.rect(x - 7, y + 6, 15, 3, GOLD);
+                        self.canvas.rect(x - 7, y + 6, 15, 3, GOLD);
                         for offset in 0..4 {
                             let tip = x + direction * (7 - 2 * offset);
-                            self.rect(tip - 1, y + 6 - offset * 2, 3, 3, GOLD);
-                            self.rect(tip - 1, y + 6 + offset * 2, 3, 3, GOLD);
+                            self.canvas.rect(tip - 1, y + 6 - offset * 2, 3, 3, GOLD);
+                            self.canvas.rect(tip - 1, y + 6 + offset * 2, 3, 3, GOLD);
                         }
                     }
                 } else {
@@ -603,9 +597,9 @@ impl View {
     fn menu(&mut self, scene: &Scene) {
         let bounds = scene.screen.bounds();
         if scene.screen != Screen::Title {
-            self.rect(188, 63, 264, 354, NIGHT);
-            self.rect(191, 66, 258, 348, COPPER);
-            self.rect(193, 68, 254, 344, COAL);
+            self.canvas.rect(188, 63, 264, 354, NIGHT);
+            self.canvas.rect(191, 66, 258, 348, COPPER);
+            self.canvas.rect(193, 68, 254, 344, COAL);
             if scene.screen == Screen::Paused {
                 self.centered("PAUSED", 320, 91, 4, IVORY);
             } else {
@@ -628,8 +622,9 @@ impl View {
             self.canvas
                 .cut_rect(Rect::new(MENU_X, y, MENU_WIDTH, MENU_HEIGHT), 4, ink);
             if selected {
-                self.rect(MENU_X + 4, y, MENU_WIDTH - 8, 3, IVORY);
-                self.rect(MENU_X + 4, y + 29, MENU_WIDTH - 8, 3, COPPER);
+                self.canvas.rect(MENU_X + 4, y, MENU_WIDTH - 8, 3, IVORY);
+                self.canvas
+                    .rect(MENU_X + 4, y + 29, MENU_WIDTH - 8, 3, COPPER);
                 for x in [MENU_X + 20, MENU_X + MENU_WIDTH as i32 - 21] {
                     self.diamond(x, y + 15, 4, COAL);
                 }
@@ -700,7 +695,7 @@ impl View {
         );
         self.centered("F11  FULLSCREEN    Q  QUIT", 544, 457, 1, ASH);
         if !scene.message.is_empty() {
-            self.rect(174, 451, 292, 28, NIGHT);
+            self.canvas.rect(174, 451, 292, 28, NIGHT);
             self.centered(scene.message, 320, 458, 2, GOLD);
         }
         #[cfg(feature = "debug-tools")]

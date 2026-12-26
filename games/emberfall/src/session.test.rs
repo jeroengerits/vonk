@@ -6,7 +6,7 @@ use session::{Session, load_best, save_best};
 use std::{fs, path::Path};
 use tempfile::tempdir;
 use vonk_core::{
-    event::{
+    recording::{
         replay::{Replay, portable},
         store::{InMemoryEventStore, Limits, StoreError},
         stream::{Revision, StreamAppender, StreamReader, TickBatch},

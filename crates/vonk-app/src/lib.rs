@@ -23,11 +23,73 @@
 use vonk_time::FixedStep;
 pub use vonk_time::FixedStepError;
 
-#[derive(Debug, Eq, PartialEq)]
+#[derive(Debug, Default, Eq, PartialEq)]
 enum State {
+    #[default]
     Running,
     Paused,
     Closed,
+}
+
+/// Clock-independent application controls. Games decide which events trigger transitions.
+#[derive(Debug, Default)]
+pub struct Lifecycle {
+    state: State,
+    muted: bool,
+    restart: bool,
+}
+
+impl Lifecycle {
+    /// Reports whether gameplay is suspended.
+    pub fn paused(&self) -> bool {
+        self.state == State::Paused
+    }
+
+    /// Suspends or resumes gameplay unless shutdown has been requested.
+    pub fn set_paused(&mut self, paused: bool) {
+        if !self.quitting() {
+            self.state = if paused {
+                State::Paused
+            } else {
+                State::Running
+            };
+        }
+    }
+
+    /// Reports the player's audio preference.
+    pub fn muted(&self) -> bool {
+        self.muted
+    }
+
+    /// Switches the audio preference without affecting gameplay.
+    pub fn toggle_mute(&mut self) {
+        self.muted = !self.muted;
+    }
+
+    /// Queues a restart for the next update, coalescing repeated requests.
+    pub fn request_restart(&mut self) {
+        self.restart = !self.quitting();
+    }
+
+    /// Consumes a pending restart and resumes gameplay with the current audio preference.
+    pub fn take_restart(&mut self) -> bool {
+        let restart = std::mem::take(&mut self.restart);
+        if restart {
+            self.set_paused(false);
+        }
+        restart
+    }
+
+    /// Requests permanent shutdown, cancelling any pending restart.
+    pub fn request_quit(&mut self) {
+        self.state = State::Closed;
+        self.restart = false;
+    }
+
+    /// Reports whether the host should stop before another update.
+    pub fn quitting(&self) -> bool {
+        self.state == State::Closed
+    }
 }
 
 /// A fixed-step gameplay clock with pause and permanent shutdown.

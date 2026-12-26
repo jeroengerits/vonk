@@ -115,7 +115,7 @@ impl Court {
 pub struct Tape {
     pub mode: u8,
     pub goal: u8,
-    pub frames: Vec<u8>,
+    pub frames: vonk_core::session::CommandTape,
 }
 
 impl Tape {
@@ -123,21 +123,21 @@ impl Tape {
         Self {
             mode,
             goal,
-            frames: Vec::new(),
+            frames: Default::default(),
         }
     }
     pub fn push(&mut self, input: [i8; 2]) {
         self.frames
             .push((input[0] + 1 + 3 * (input[1] + 1)).cast_unsigned());
     }
-    pub fn frame(&self, i: usize) -> [i8; 2] {
-        let n = self.frames[i] as i8;
+    pub fn movement(code: u8) -> [i8; 2] {
+        let n = code as i8;
         [n % 3 - 1, n / 3 - 1]
     }
     pub fn bytes(&self) -> Vec<u8> {
         let mut v = b"NR01".to_vec();
         v.extend([self.mode, self.goal]);
-        v.extend_from_slice(&self.frames);
+        v.extend_from_slice(self.frames.bytes());
         v
     }
     pub fn decode(bytes: &[u8]) -> Option<Self> {
@@ -159,22 +159,22 @@ impl Tape {
         let tape = Self {
             mode: *mode,
             goal: *goal,
-            frames: frames.to_vec(),
+            frames: vonk_core::session::CommandTape::from_bytes(frames),
         };
-        let mut court = Court::default();
-        for i in 0..frames.len() {
-            if court.score.contains(goal) {
-                return None;
-            }
-            court.tick(tape.frame(i));
-        }
+        tape.try_restore().ok()?;
         Some(tape)
     }
+    fn try_restore(&self) -> Result<Court, ()> {
+        self.frames.restore(Court::default(), |court, code| {
+            if court.score.contains(&self.goal) {
+                return Err(());
+            }
+            court.tick(Self::movement(code));
+            Ok(())
+        })
+    }
     pub fn restore(&self) -> Court {
-        let mut court = Court::default();
-        for i in 0..self.frames.len() {
-            court.tick(self.frame(i));
-        }
-        court
+        self.try_restore()
+            .expect("validated tape ends at or before match point")
     }
 }

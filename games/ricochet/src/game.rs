@@ -1,13 +1,13 @@
-use vonk_collision::Query;
+use vonk_core::collision::Query;
+use vonk_core::geometry::Aabb2;
+use vonk_core::math::Point2;
+use vonk_core::math::Vector2;
 use vonk_core::{
     app::App,
     audio::Mixer,
     input::{Button, Key},
     runtime::{Application, Event, Result},
 };
-use vonk_geometry::Aabb2;
-use vonk_math::Point2;
-use vonk_math::Vector2;
 
 pub(crate) const STEP: u64 = 8_333_333;
 pub(crate) const PADDLE_Y: f32 = 432.;
@@ -66,10 +66,8 @@ pub(crate) struct Game {
     velocity: Vector2,
     drift: f32,
     keys: [bool; 2],
-    quit: bool,
-    muted: bool,
     clock: App,
-    mixer: Mixer,
+    controls: vonk_core::runtime::Controls,
 }
 
 enum Surface {
@@ -110,10 +108,8 @@ impl Game {
             velocity: Vector2::ZERO,
             drift: 0.,
             keys: [false; 2],
-            quit: false,
-            muted: false,
             clock: App::new(STEP, 12)?,
-            mixer: Mixer::new(8),
+            controls: vonk_core::runtime::Controls::new(8),
         };
         game.layout();
         Ok(game)
@@ -182,8 +178,8 @@ impl Game {
     }
 
     fn sound(&mut self, start: f32, end: f32, length: u16) {
-        if !self.muted {
-            self.mixer.sweep(length, start, end, 0.07);
+        if !self.controls.lifecycle.muted() {
+            self.controls.mixer.sweep(length, start, end, 0.07);
         }
     }
 
@@ -391,7 +387,7 @@ impl Application for Game {
                     Key::R => {
                         self.keys = [false; 2];
                         self.clock.reset();
-                        self.mixer.clear();
+                        self.controls.mixer.clear();
                         Some(Action::Pause)
                     }
                     _ => None,
@@ -448,21 +444,17 @@ impl Application for Game {
                 };
             }
             Event::Button(Button::Key(Key::M), true) => {
-                self.muted = !self.muted;
-                self.mixer.clear();
+                self.controls.toggle_mute();
             }
-            Event::Button(Button::Key(Key::Q), true) => self.quit = true,
+            Event::Button(Button::Key(Key::Q), true) => self.controls.lifecycle.request_quit(),
             _ => {}
         }
     }
-    fn quitting(&self) -> bool {
-        self.quit
+    fn controls(&self) -> Option<&vonk_core::runtime::Controls> {
+        Some(&self.controls)
     }
-    fn muted(&self) -> bool {
-        self.muted
-    }
-    fn mix(&mut self, output: &mut [f32]) {
-        self.mixer.render(output);
+    fn mixer(&mut self) -> Option<&mut Mixer> {
+        Some(&mut self.controls.mixer)
     }
     fn update(&mut self, ns: u64) -> Result<()> {
         #[cfg(feature = "debug-tools")]

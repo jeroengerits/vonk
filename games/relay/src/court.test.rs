@@ -29,6 +29,42 @@ fn miss_scores_once_and_resets_serve() {
 }
 
 #[test]
+fn legacy_commands_keep_their_axis_order_and_header() {
+    let bytes = b"NR01\x03\x05\x00\x02\x04\x06\x08";
+    let mut tape = Tape::decode(bytes).unwrap();
+    for pair in [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]] {
+        assert_eq!(tape.frames.step().map(Tape::movement), Some(pair));
+    }
+    assert_eq!(tape.frames.step(), None);
+    assert_eq!(tape.bytes(), bytes);
+    for invalid in [
+        b"NR01\x03\x05".as_slice(),
+        b"NR01\x03\x05\x09",
+        b"NR01\x04\x05\x00",
+        b"NR01\x03\x04\x00",
+    ] {
+        assert!(Tape::decode(invalid).is_none());
+    }
+}
+
+#[test]
+fn rejects_commands_after_match_point() {
+    let mut court = Court::default();
+    let mut tape = Tape::new(0, 3);
+    for _ in 0..10000 {
+        tape.push([-1, 1]);
+        court.tick([-1, 1]);
+        if court.score.contains(&3) {
+            assert!(Tape::decode(&tape.bytes()).is_some());
+            tape.push([0, 0]);
+            assert!(Tape::decode(&tape.bytes()).is_none());
+            return;
+        }
+    }
+    panic!("expected a winner");
+}
+
+#[test]
 fn replay_restores_every_simulation_field() {
     let mut game = Court::default();
     let mut tape = Tape::new(1, 5);

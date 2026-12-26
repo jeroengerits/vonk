@@ -6,9 +6,8 @@ mod frame;
 mod migration;
 
 pub use codec::{Decoder, Encoder};
-pub use frame::{Frame, decode, encode};
+pub use frame::{Frame, decode, encode, encoded_size};
 pub use migration::Migration;
-pub use vonk_checksum::crc32c;
 
 /// Failure while reading, writing or upgrading a record.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

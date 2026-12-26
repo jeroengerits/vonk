@@ -9,9 +9,13 @@ description = "Persistent personal records and ranking"
 [lints]
 workspace = true
 
+[features]
+default = ["persistence"]
+persistence = ["dep:vonk-storage", "dep:vonk-serialization"]
+
 [dependencies]
-vonk-storage.workspace = true
-vonk-serialization.workspace = true
+vonk-storage = { workspace = true, optional = true }
+vonk-serialization = { workspace = true, optional = true }
 
 [dev-dependencies]
 tempfile = "3"

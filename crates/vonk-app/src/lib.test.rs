@@ -1,6 +1,23 @@
 use vonk_app::{App, FixedStepError};
 
 #[test]
+fn lifecycle_preserves_mute_across_restart_and_quit_is_terminal() {
+    let mut life = vonk_app::Lifecycle::default();
+    assert!(!life.paused() && !life.muted() && !life.quitting());
+    life.toggle_mute();
+    life.set_paused(true);
+    life.request_restart();
+    assert!(life.take_restart());
+    assert!(!life.take_restart());
+    assert!(life.muted() && !life.paused());
+    life.request_restart();
+    life.request_quit();
+    life.request_restart();
+    assert!(!life.take_restart());
+    assert!(life.quitting());
+}
+
+#[test]
 fn zero_step_and_zero_budget_are_rejected() {
     assert_eq!(App::new(0, 1).unwrap_err(), FixedStepError::ZeroStep);
     assert_eq!(App::new(1, 0).unwrap_err(), FixedStepError::ZeroBudget);

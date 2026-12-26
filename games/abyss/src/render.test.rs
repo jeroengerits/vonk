@@ -73,7 +73,7 @@ fn draw_is_repeatable_and_does_not_change_the_dive() {
         assert_eq!(&frame[0..3], &[4, 12, 30]);
         s.draw(&p);
         assert_eq!(frame, s.pixels());
-        p.paused = true;
+        p.controls.lifecycle.set_paused(true);
         s.draw(&p);
         assert_ne!(frame, s.pixels());
     }

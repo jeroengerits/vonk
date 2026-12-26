@@ -69,7 +69,7 @@ fn controllers_use_instance_ids_and_focus_loss_clears_inputs() -> Result<()> {
     g.event(Event::Button(Button::Controller(22, 12), true));
     g.event(Event::Button(Button::Controller(53, 11), true));
     g.update(STEP)?;
-    assert_eq!(g.tape.frame(0), [1, -1]);
+    assert_eq!(Tape::movement(g.tape.frames.bytes()[0]), [1, -1]);
     g.event(Event::Focus(false));
     assert!(g.held.is_empty());
     assert_eq!(g.phase, Phase::Paused);

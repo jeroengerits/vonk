@@ -2,7 +2,13 @@
 
 ## Unreleased
 
+### Added
+
 - Added `encoded_size` to calculate the complete framed record size before allocating or reading. It returns `None` when the payload length or total size cannot be represented.
+
+### Removed
+
+- **Breaking:** Import `crc32c` directly from `vonk_checksum` instead of `vonk_serialization`.
 
 ## Development history
 

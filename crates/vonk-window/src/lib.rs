@@ -4,6 +4,8 @@
 //! discoverable through `pkg-config` (Homebrew: `brew install sdl2 pkg-config`).
 //! Other platforms build bundled SDL2 with `CMake` and a C compiler. Linux also
 //! needs development headers for the desired display and audio drivers.
+//! The default `audio` feature enables the playback queue with `desktop`.
+//! Disable defaults for a window that never opens an audio device.
 //!
 //! `cargo test --locked -p vonk-window --all-features` runs a finite smoke
 //! test with dummy video, once with dummy audio and once without an audio
@@ -36,6 +38,8 @@ mod desktop;
 #[cfg(feature = "desktop")]
 mod frame;
 
+#[cfg(all(feature = "desktop", feature = "audio"))]
+pub use desktop::AudioOutput;
 #[cfg(feature = "desktop")]
 pub use desktop::Window;
 

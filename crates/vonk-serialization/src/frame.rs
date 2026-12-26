@@ -1,7 +1,16 @@
-use crate::{Decoder, Encoder, Error, crc32c};
+use crate::{Decoder, Encoder, Error};
+use vonk_checksum::crc32c;
 
 const FORMAT: u16 = 1;
 const OVERHEAD: usize = 16;
+
+/// Returns the wire size including framing, or `None` for an unrepresentable payload.
+pub const fn encoded_size(payload: usize) -> Option<usize> {
+    if payload > u32::MAX as usize {
+        return None;
+    }
+    payload.checked_add(OVERHEAD)
+}
 
 /// A checksum-verified view. Validate the payload against its schema before use.
 #[derive(Debug, PartialEq, Eq)]
@@ -25,7 +34,7 @@ pub fn encode(kind: [u8; 4], schema: u16, payload: &[u8], limit: usize) -> Resul
     if payload.len() > limit {
         return Err(Error::Limit);
     }
-    let size = payload.len().checked_add(OVERHEAD).ok_or(Error::Limit)?;
+    let size = encoded_size(payload.len()).ok_or(Error::Limit)?;
     let mut out = Encoder::new(size);
     out.u32(u32::from_le_bytes(kind))?;
     out.u16(FORMAT)?;

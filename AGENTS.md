@@ -15,8 +15,8 @@ Prefer private implementation modules and explicit root exports. Preserve existi
 
 Check [core features](crates/vonk-core/Cargo.toml) against [root exports](crates/vonk-core/src/lib.rs). Keep optional dependencies, `cfg` gates and target `required-features` aligned. Verify minimal consumers independently; another workspace member can enable a missing feature.
 
-- `vonk-core` defaults to `standard`. For smaller builds, disable defaults and select the needed groups. `render3d` enables rendering and math; add `queries` for geometry, spatial and collision exports. `prefab` enables `hierarchy`, which enables `ecs`. `gpu` enables `desktop`; `debug-tools` enables `session` and `presentation`.
-- `vonk-event` owns live delivery. `vonk-recording` owns streams, snapshots, replay and stores; `vonk-session` drives seeded runs and playback. Workspace dependency declarations disable defaults for `vonk-event` (`recording`) and `vonk-score` (`persistence`). Through core, use `session` for recording and `rules` plus `data` for persistent scores. Test `sqlite` explicitly when changing either recording backend.
+- `vonk-core` defaults to `standard`. For smaller builds, disable defaults and select the needed groups. `render3d` enables rendering and math. `collision` and `spatial` each enable `geometry`. `prefab` enables `hierarchy`, which enables `ecs`. `gpu` enables `desktop`; `debug-tools` enables `session` and `presentation`.
+- `vonk-event` owns live delivery and trace comparisons. `vonk-recording` owns streams, snapshots, replay and stores; `vonk-session` drives seeded runs and playback. Through core, use `session` for recording, `audio` for mixing and `rules` plus `data` for persistent scores. Test `vonk-recording` with `sqlite` explicitly when changing either recording backend.
 
 ## Changelogs
 

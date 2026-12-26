@@ -1,4 +1,5 @@
 //! Drop a prefab onto a solid tile and follow its child marker.
+use vonk_core::math::{Affine2, Matrix2, Point2, Vector2};
 use vonk_core::{
     ecs::World,
     hierarchy,
@@ -7,7 +8,6 @@ use vonk_core::{
     scene::{SceneStack, Transition},
     tilemap::{Tile, TileMap},
 };
-use vonk_math::{Affine2, Matrix2, Point2, Vector2};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut map = TileMap::new(1, 4, 1).ok_or("invalid map")?;

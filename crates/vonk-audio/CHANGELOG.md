@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- **Breaking:** Replace `Cue::Lock`, `Cue::Clear` and `Cue::GameOver` with `Cue::Impact`, `Cue::Rise` and `Cue::Rumble`. The sound and sample counts are unchanged.
+
 ## Development history
 
 - 2026-12-26 (`a08dbac`): Added `Impact`, `Rise` and `Rumble` as aliases for `Lock`, `Clear` and `GameOver`, respectively.

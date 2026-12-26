@@ -194,6 +194,20 @@ impl Font {
         (extent(columns, WIDTH), extent(lines, HEIGHT))
     }
 
+    /// Centers the entire measured block horizontally at `x`, with its top at `y`.
+    pub fn draw_centered(
+        &self,
+        canvas: &mut Canvas,
+        text: &str,
+        x: i32,
+        y: i32,
+        scale: u32,
+        color: Color,
+    ) {
+        let half = (self.measure(text, scale).0 / 2) as i32;
+        self.draw(canvas, text, x.saturating_sub(half), y, scale, color);
+    }
+
     /// Draws at the top left of the first cell, clipping to the canvas.
     ///
     /// Each set bit fills a `scale` by `scale` square. Unset bits leave the

@@ -1,4 +1,6 @@
-use vonk_collision::Query;
+use vonk_core::collision::Query;
+use vonk_core::geometry::Circle;
+use vonk_core::math::{Point2, Vector2};
 use vonk_core::{
     app::App,
     audio::Mixer,
@@ -6,8 +8,6 @@ use vonk_core::{
     random::Random,
     runtime::{Application, Event, Result},
 };
-use vonk_geometry::Circle;
-use vonk_math::{Point2, Vector2};
 
 pub const STEP: u64 = 8_333_333;
 pub const START: Point2 = Point2::new(64., 274.);
@@ -62,9 +62,7 @@ pub struct Flight {
     pub sample: vonk_core::debug::Sample,
     keys: [bool; 4],
     clock: App,
-    mixer: Mixer,
-    muted: bool,
-    quit: bool,
+    controls: vonk_core::runtime::Controls,
 }
 
 impl Flight {
@@ -99,9 +97,7 @@ impl Flight {
             sample: Default::default(),
             keys: [false; 4],
             clock: App::new(STEP, 12)?,
-            mixer: Mixer::new(8),
-            muted: false,
-            quit: false,
+            controls: vonk_core::runtime::Controls::new(8),
         };
         game.generate();
         Ok(game)
@@ -182,7 +178,7 @@ impl Flight {
         self.fuel = CAPACITY;
         self.dry_ticks = 0;
         self.ticks = 0;
-        self.mixer.clear();
+        self.controls.mixer.clear();
         self.generate();
     }
 
@@ -191,8 +187,8 @@ impl Flight {
     }
 
     fn sound(&mut self, from: f32, to: f32, noise: f32) {
-        if !self.muted {
-            self.mixer.sweep(6800, from, to, noise);
+        if !self.controls.lifecycle.muted() {
+            self.controls.mixer.sweep(6800, from, to, noise);
         }
     }
 
@@ -249,8 +245,8 @@ impl Flight {
         }
         if self.burning || self.braking {
             self.fuel -= 1;
-            if self.ticks % 14 == 1 && !self.muted {
-                self.mixer.sweep(4200, 85., 42., 0.38);
+            if self.ticks % 14 == 1 && !self.controls.lifecycle.muted() {
+                self.controls.mixer.sweep(4200, 85., 42., 0.38);
             }
         }
         #[cfg(feature = "ecs")]
@@ -341,7 +337,7 @@ impl Application for Flight {
                 Button::Mouse(3) if matches!(self.phase, Phase::Ready | Phase::Flight) => {
                     self.keys.fill(false);
                     self.clock.reset();
-                    self.mixer.clear();
+                    self.controls.mixer.clear();
                     return self.tools.apply(Action::Pause);
                 }
                 Button::Mouse(1) if self.tools.paused() => return self.tools.apply(Action::Step),
@@ -354,14 +350,11 @@ impl Application for Flight {
             self.play_button(button, down);
         }
     }
-    fn quitting(&self) -> bool {
-        self.quit
+    fn controls(&self) -> Option<&vonk_core::runtime::Controls> {
+        Some(&self.controls)
     }
-    fn muted(&self) -> bool {
-        self.muted
-    }
-    fn mix(&mut self, output: &mut [f32]) {
-        self.mixer.render(output);
+    fn mixer(&mut self) -> Option<&mut Mixer> {
+        Some(&mut self.controls.mixer)
     }
     fn update(&mut self, ns: u64) -> Result<()> {
         #[cfg(feature = "debug-tools")]
@@ -420,15 +413,14 @@ impl Flight {
                 }
             }
             Key::M if down => {
-                self.muted = !self.muted;
-                self.mixer.clear();
+                self.controls.toggle_mute();
             }
             Key::R if down => self.restart(),
             Key::S if down => {
                 self.seed = self.seed.wrapping_add(1);
                 self.restart();
             }
-            Key::Q if down => self.quit = true,
+            Key::Q if down => self.controls.lifecycle.request_quit(),
             _ => {}
         }
     }

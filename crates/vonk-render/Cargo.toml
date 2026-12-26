@@ -21,7 +21,13 @@ path = "src/raster.test.rs"
 required-features = ["render3d"]
 
 [dev-dependencies]
+criterion.workspace = true
 vonk-animation.workspace = true
+
+[[bench]]
+name = "vonk-render"
+harness = false
+
 
 [[test]]
 name = "texture"

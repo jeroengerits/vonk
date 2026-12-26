@@ -4,10 +4,10 @@
 
 `cargo run --locked -p vonk-core --example replay` runs a self-contained
 [game](../crates/vonk-core/examples/replay/session.rs). Time, ID and config each have no runtime
-dependencies. Serialization and the default event build share a single
-dependency, [vonk-checksum](../crates/vonk-checksum/README.md).
-The example uses math, geometry, spatial, collision, collection and string.
-The [optional 3D feature](3d.md) also exposes the first four through `vonk_core`.
+dependencies. Serialization and recording use [vonk-checksum](../crates/vonk-checksum/README.md).
+The example uses the `collection` and `string` exports. Add `--features collision,spatial`
+to include the collision and spatial index demonstration. The [optional 3D
+feature](3d.md) exposes rendering and math independently of these queries.
 Spatial keys remain `u64`; the game maps an
 `Id<Body>` to its numeric key at the index boundary. Sandbox stays empty.
 

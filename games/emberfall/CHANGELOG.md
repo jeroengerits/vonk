@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- Labels and numeric readouts use the same measured text centering as the other games.
+
 ## Development history
 
 - 2026-12-25 (`8ace421`): Integrated optional debug controls and frame timing samples.

@@ -12,6 +12,13 @@ workspace = true
 [dependencies]
 vonk-checksum.workspace = true
 
+[dev-dependencies]
+criterion.workspace = true
+
+[[bench]]
+name = "vonk-serialization"
+harness = false
+
 [[test]]
 name = "lib"
 path = "src/lib.test.rs"

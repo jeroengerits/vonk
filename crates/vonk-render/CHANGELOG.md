@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- `Canvas::disk` and `Canvas::oval` draw filled, clipped shapes from center coordinates and radii. Zero radii produce a point or line.
+
 - Added `Canvas::rect` to fill a clipped rectangle from its top-left coordinates, width and height.
 
 ## Development history

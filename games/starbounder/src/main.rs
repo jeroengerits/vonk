@@ -3,14 +3,16 @@
 mod flight;
 
 use flight::{CAPACITY, Flight, Phase, STEP};
+use vonk_core::math::{Point2, Vector2};
+#[cfg(feature = "sprites")]
+use vonk_core::render::Rect;
 use vonk_core::{
     input::{Button, Key},
     random::Random,
-    render::{Canvas, Color, Rect},
+    render::{Canvas, Color},
     runtime::{self, Application, Event, Result},
     text::{FONT, Font},
 };
-use vonk_math::{Point2, Vector2};
 
 const TITLE: &str = "Starbounder";
 const SPACE: Color = Color::rgb(7, 11, 29);
@@ -32,21 +34,9 @@ struct Display {
 }
 
 impl Display {
-    fn rect(&mut self, x: i32, y: i32, w: u32, h: u32, color: Color) {
-        self.canvas.fill(Rect::new(x, y, w, h), color);
-    }
-
     fn text(&mut self, s: &str, x: i32, y: i32, size: u32, color: Color) {
-        let half = (self.font.measure(s, size).0 / 2) as i32;
         self.font
-            .draw(&mut self.canvas, s, x - half, y, size, color);
-    }
-
-    fn disk(&mut self, x: i32, y: i32, r: i32, color: Color) {
-        for dy in -r..=r {
-            let dx = ((r * r - dy * dy) as f32).sqrt() as i32;
-            self.rect(x - dx, y + dy, dx.unsigned_abs() * 2 + 1, 1, color);
-        }
+            .draw_centered(&mut self.canvas, s, x, y, size, color);
     }
 
     fn point(&mut self, p: Point2, r: u32, color: Color) {
@@ -62,9 +52,10 @@ impl Display {
             let y = (rng.next_u64() % 422) as i32 + 63;
             if i % 29 == 0 {
                 self.canvas.diamond(x, y, 2, LINE);
-                self.rect(x, y, 1, 1, WHITE);
+                self.canvas.rect(x, y, 1, 1, WHITE);
             } else {
-                self.rect(x, y, 1, 1, if i % 3 == 0 { PALE } else { LINE });
+                self.canvas
+                    .rect(x, y, 1, 1, if i % 3 == 0 { PALE } else { LINE });
             }
         }
         #[cfg(feature = "sprites")]
@@ -91,10 +82,10 @@ impl Display {
             stars.draw(&mut self.canvas, camera);
         }
         for x in [10, 788] {
-            self.rect(x, 58, 2, 432, LINE);
+            self.canvas.rect(x, 58, 2, 432, LINE);
         }
         for y in [58, 488] {
-            self.rect(10, y, 780, 2, LINE);
+            self.canvas.rect(10, y, 780, 2, LINE);
         }
         let gy = g.gate.y as i32;
         for (r, c) in [
@@ -105,7 +96,7 @@ impl Display {
             (22, LINE),
             (20, SPACE),
         ] {
-            self.disk(736, gy, r, c);
+            self.canvas.disk(736, gy, r, c);
         }
         for i in 0..6 {
             let angle = i as f32 * std::f32::consts::TAU / 6. + g.ticks as f32 * 0.012;
@@ -119,17 +110,20 @@ impl Display {
                 rock.pos.y.round() as i32,
                 rock.radius as i32,
             );
-            self.disk(x, y, r, Color::rgb(64, 55, 80));
-            self.disk(x - 2, y - 3, r - 3, Color::rgb(153, 122, 143));
-            self.disk(x, y - 1, r - 4, Color::rgb(104, 87, 117));
+            self.canvas.disk(x, y, r, Color::rgb(64, 55, 80));
+            self.canvas
+                .disk(x - 2, y - 3, r - 3, Color::rgb(153, 122, 143));
+            self.canvas.disk(x, y - 1, r - 4, Color::rgb(104, 87, 117));
             let flip = if i % 2 == 0 { 1 } else { -1 };
             for (dx, dy, size) in [
                 (-r / 3, -r / 3, r / 4),
                 (r / 3, r / 5, r / 5),
                 (-r / 4, r / 2, r / 8),
             ] {
-                self.disk(x + dx * flip, y + dy + 1, size, Color::rgb(145, 113, 139));
-                self.disk(x + dx * flip, y + dy - 1, size, Color::rgb(69, 60, 88));
+                self.canvas
+                    .disk(x + dx * flip, y + dy + 1, size, Color::rgb(145, 113, 139));
+                self.canvas
+                    .disk(x + dx * flip, y + dy - 1, size, Color::rgb(69, 60, 88));
             }
         }
         #[cfg(feature = "sprites")]
@@ -278,8 +272,8 @@ impl Display {
         } else {
             self.text("FUEL", 567, 11, 1, PALE);
         }
-        self.rect(490, 30, 154, 10, LINE);
-        self.rect(
+        self.canvas.rect(490, 30, 154, 10, LINE);
+        self.canvas.rect(
             492,
             32,
             150 * u32::from(g.fuel) / u32::from(CAPACITY),

@@ -1,10 +1,8 @@
 use vonk_core::{
     config::{SettingError, Settings, from_env},
-    event::{
-        ChannelConfig, EventBus, Start, Step,
-        stream::{Limits, StoredEvent, StreamHeader, TickBatch},
-    },
+    event::{ChannelConfig, EventBus, Start, Step},
     id::{HandlePool, Id, IdGenerator},
+    recording::stream::{Limits, StoredEvent, StreamHeader, TickBatch},
     serialization::{Decoder, Encoder, Error, decode, encode},
     time::{Clock, FixedStep, Timer},
 };

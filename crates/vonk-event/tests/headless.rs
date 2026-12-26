@@ -275,6 +275,7 @@ fn lagged_hud_rebuilds_from_world_and_resumes_at_the_tail() -> Result<()> {
 
 #[test]
 fn public_example_matches_headless_trace() -> Result<()> {
+    assert!(include_str!("../README.md").contains("cargo run -p vonk-event --example headless"));
     struct DamageApplied {
         target: u64,
         hp_after: u16,

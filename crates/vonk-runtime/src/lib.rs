@@ -1,7 +1,8 @@
 //! Drive a game with ordered events and elapsed nanoseconds.
 //!
 //! [`advance`] needs no window. The optional `desktop` feature adds a paced
-//! loop with presentation and mono audio buffering.
+//! loop with presentation. The default `audio` feature adds the mono mixer
+//! and, with `desktop`, playback buffering. Disable defaults for silent builds.
 //!
 //! ```
 //! use vonk_runtime::{advance,Application,Event};
@@ -20,13 +21,50 @@ pub use vonk_window::Event;
 /// Platform or game failure.
 pub type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
+/// Shared lifecycle state with an optional mono mixer.
+pub struct Controls {
+    /// Game-owned transitions and audio preference.
+    pub lifecycle: vonk_app::Lifecycle,
+    /// Voices owned by this application.
+    #[cfg(feature = "audio")]
+    pub mixer: vonk_audio::Mixer,
+}
+
+impl Controls {
+    /// Starts unmuted. `voices` sets mixer capacity when `audio` is enabled.
+    pub fn new(voices: usize) -> Self {
+        #[cfg(not(feature = "audio"))]
+        let _ = voices;
+        Self {
+            lifecycle: Default::default(),
+            #[cfg(feature = "audio")]
+            mixer: vonk_audio::Mixer::new(voices),
+        }
+    }
+    /// Discards pending voices so unmuting cannot resume a stale cue.
+    pub fn toggle_mute(&mut self) {
+        self.lifecycle.toggle_mute();
+        #[cfg(feature = "audio")]
+        self.mixer.clear();
+    }
+}
+
 /// Callbacks shared by scripted and interactive frames.
 pub trait Application {
+    /// Supplies common shutdown and mute state for the default callbacks.
+    fn controls(&self) -> Option<&Controls> {
+        None
+    }
+    /// Supplies the game's voices for the default mixing callback.
+    #[cfg(feature = "audio")]
+    fn mixer(&mut self) -> Option<&mut vonk_audio::Mixer> {
+        None
+    }
     /// Handles a platform event other than quit.
     fn event(&mut self, _event: Event) {}
     /// Requests orderly shutdown before another update.
     fn quitting(&self) -> bool {
-        false
+        self.controls().is_some_and(|c| c.lifecycle.quitting())
     }
     /// Flushes game-owned state on orderly shutdown.
     fn shutdown(&mut self) {}
@@ -41,10 +79,15 @@ pub trait Application {
     }
     /// Indicates that the game has no audio to produce.
     fn muted(&self) -> bool {
-        true
+        self.controls().is_none_or(|c| c.lifecycle.muted())
     }
     /// Writes mono samples when audio is enabled.
     fn mix(&mut self, output: &mut [f32]) {
+        #[cfg(feature = "audio")]
+        if let Some(mixer) = self.mixer() {
+            mixer.render(output);
+            return;
+        }
         output.fill(0.);
     }
 }
@@ -154,6 +197,7 @@ pub fn run<A: Application>(
     use std::time::{Duration, Instant};
     let mut last = Instant::now();
     let mut presented = last;
+    #[cfg(feature = "audio")]
     let mut samples = [0.; 1600];
     for i in 0..limit.unwrap_or(usize::MAX) {
         let now = Instant::now();
@@ -163,18 +207,8 @@ pub fn run<A: Application>(
         if frame.quit {
             break;
         }
-        if frame.clear_audio {
-            window.clear_audio();
-        }
-        if !app.muted() {
-            let needed = samples.len().saturating_sub(window.queued_samples());
-            if needed > 0 {
-                app.mix(&mut samples[..needed]);
-                if samples[..needed].iter().any(|&v| v != 0.) {
-                    window.queue_audio(&samples[..needed]);
-                }
-            }
-        }
+        #[cfg(feature = "audio")]
+        pump_audio(window.audio(), app, frame.clear_audio, &mut samples);
         if view.update(app)
             || frame.refresh
             || now.duration_since(presented) >= Duration::from_secs(1)
@@ -187,4 +221,25 @@ pub fn run<A: Application>(
         }
     }
     Ok(())
+}
+
+#[cfg(all(feature = "desktop", feature = "audio"))]
+fn pump_audio(
+    audio: &vonk_window::AudioOutput,
+    app: &mut impl Application,
+    clear: bool,
+    samples: &mut [f32],
+) {
+    if clear {
+        audio.clear_audio();
+    }
+    if !app.muted() {
+        let needed = samples.len().saturating_sub(audio.queued_samples());
+        if needed > 0 {
+            app.mix(&mut samples[..needed]);
+            if samples[..needed].iter().any(|&v| v != 0.) {
+                audio.queue_audio(&samples[..needed]);
+            }
+        }
+    }
 }

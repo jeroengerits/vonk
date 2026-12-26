@@ -5,7 +5,7 @@
 //! assert_eq!(vonk_pathfinding::next_step(&map,(0,0),(1,1),|t| *t==0), Some((1,0)));
 //! ```
 #![forbid(unsafe_code)]
-use std::collections::VecDeque;
+use std::collections::{HashSet, VecDeque};
 
 /// Returns the first step of a shortest passable path, or `None` if no step exists.
 ///
@@ -20,15 +20,28 @@ pub fn next_step<T, const W: usize>(
     {
         return None;
     }
-    let mut seen = vec![[false; W]; rows.len()];
-    seen[start.1][start.0] = true;
+    next_step_by(start, goal, |cell| {
+        vonk_board::neighbors(cell, W, rows.len()).filter(|&(x, y)| passable(&rows[y][x]))
+    })
+}
+
+/// Finds a shortest first hop on a finite unweighted graph, breaking ties in neighbor order.
+/// Returns `None` for an unreachable goal or a zero-length route.
+pub fn next_step_by<N: Copy + Eq + std::hash::Hash, I: IntoIterator<Item = N>>(
+    start: N,
+    goal: N,
+    mut neighbors: impl FnMut(N) -> I,
+) -> Option<N> {
+    if start == goal {
+        return None;
+    }
+    let mut seen = HashSet::from([start]);
     let mut queue = VecDeque::from([(start, start)]);
     while let Some((cell, first)) = queue.pop_front() {
-        for p in vonk_board::neighbors(cell, W, rows.len()) {
-            if seen[p.1][p.0] || !passable(&rows[p.1][p.0]) {
+        for p in neighbors(cell) {
+            if !seen.insert(p) {
                 continue;
             }
-            seen[p.1][p.0] = true;
             let step = if cell == start { p } else { first };
             if p == goal {
                 return Some(step);

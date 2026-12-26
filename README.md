@@ -81,6 +81,7 @@ refer to Git commits; their dates do not imply publication.
 | [vonk-hierarchy](crates/vonk-hierarchy/src/lib.rs) | ECS parent links, cycle checks and inherited affine transforms. |
 | [vonk-prefab](crates/vonk-prefab/src/lib.rs) | Reusable trees of typed ECS components. |
 | [vonk-scene](crates/vonk-scene/src/lib.rs) | Scene stack with load, pause, resume and unload hooks. |
+| [vonk-recording](crates/vonk-recording/README.md) | Confirmed streams, snapshots, replay, memory and optional SQLite stores. |
 | [vonk-session](crates/vonk-session/src/lib.rs) | Seeded simulations, ordered command recording, portable saves and independent playback. |
 | [vonk-state](crates/vonk-state/src/lib.rs) | Guarded state transitions. |
 
@@ -118,7 +119,7 @@ refer to Git commits; their dates do not imply publication.
 
 | Package | Purpose |
 |---|---|
-| [vonk-app](crates/vonk-app/src/lib.rs) | Fixed updates, catch-up limits, pause and shutdown. |
+| [vonk-app](crates/vonk-app/src/lib.rs) | Fixed updates, catch-up limits and clock-independent pause, mute, restart and shutdown controls. |
 | [vonk-input](crates/vonk-input/src/lib.rs) | Button bindings, ordered presses and tick-based repeats. |
 | [vonk-runtime](crates/vonk-runtime/src/lib.rs) | Event dispatch, headless updates and optional desktop presentation and audio. |
 | [vonk-window](crates/vonk-window/src/lib.rs) | Optional SDL2 desktop window, platform events, RGB presentation and audio output. |
@@ -193,13 +194,13 @@ For a reproducible saved-game inspection, see [Lantern](games/lantern/README.md)
 
 ### Optional ECS
 
-`vonk-core/ecs` exports `ecs`, `hierarchy` and `prefab`. The
+`vonk-core/ecs` exports `ecs`. Enable `hierarchy` for parenting or `prefab` for all three modules. The
 [platform example](crates/vonk-core/examples/platform.rs) loads a scene,
 spawns a prefab, turns solid tiles into fixed bodies and follows a child
 marker as its parent lands. Run it headlessly:
 
 ```sh
-cargo run --locked -p vonk-core --features ecs --example platform
+cargo run --locked -p vonk-core --features prefab --example platform
 ```
 
 `scene`, `physics` and `tilemap` are available through `vonk-core` by default.
@@ -230,16 +231,33 @@ and compares the next allocated handle after restoration.
 
 ## Reuse the game systems
 
-All five games depend on `vonk-core`. Import the modules you need, for example
+All six games depend on `vonk-core`. Defaults enable `standard`. For smaller builds set
+`default-features = false` and select `simulation`, `session`, `data`, `platform`,
+`presentation`, `rules`, `tilemap` or `physics` as needed. `simulation` includes
+live events. `session` adds `vonk_core::recording` and `vonk_core::session`.
+`rules` includes in-memory rankings. Enable `data` alongside `rules` to persist scores.
+`geometry` includes `math`. Both `collision` and `spatial` include `geometry`
+and can be enabled independently. For both, use `features = ["collision", "spatial"]`.
+`collection` and `string` are independent
+features included in `standard`. Import `vonk_core::collection::prelude::*`
+for iterator extensions and `vonk_core::string` for text helpers.
+`data` also exposes `vonk_core::checksum`.
+
+Import the modules you need, for example
 `use vonk_core::{board, runtime, session, storage};`. For a standalone tool,
 depend on the individual [packages](#packages) you need.
 
 | `vonk-core` feature | Enables |
 |---|---|
-| `desktop` | Windowed gameplay with SDL2, input events and audio output. |
+| `foundation` | Collection, ID, math, random, string and time utilities without the event bus. |
+| `world` | ECS, hierarchy, prefabs, scenes, state, physics and tilemaps without a runtime or renderer. |
+| `presentation` | Animation, particles, rendering and bitmap text. |
+| `audio` | Standalone mono mixing. With `platform` it adds mixer controls; with `desktop` it also enables device playback. |
+| `full` | `standard`, `world`, `collision`, `spatial`, `render3d`, `gpu` and `debug-tools`. Requires the [desktop prerequisites](crates/vonk-window/src/lib.rs). |
+| `desktop` | Windowed gameplay with SDL2 and input events. `standard` includes `audio`; when disabling defaults, add `audio` explicitly for sound. |
 | `gpu` | `desktop` plus [native scene presentation](#optional-native-presentation) with an RGB fallback. |
 | `debug-tools` | [Debug overlays and replay inspection](#debugging-and-replay) through `vonk_core::debug`. |
-| `ecs` | [Entities, components, hierarchies and prefabs](#optional-ecs) through `vonk_core::{ecs, hierarchy, prefab}`. |
+| `ecs`, `hierarchy`, `prefab` | [Entity storage, parenting and construction](#optional-ecs), each including the preceding features. |
 
 1. Implement `session::Simulation` with a seed, stable IDs and a reversible
    byte code per action. [Emberfall's adapter](games/emberfall/src/session.rs)
@@ -265,7 +283,8 @@ for common query traits. Import concrete shapes and indexes explicitly.
 | Simulation time | `vonk_time` | `Clock`, `FixedStep`, `Timer` |
 | Identity and lifetime | `vonk_id` | `Id<T>`, `IdGenerator<T>`, `Handle<T>`, `HandlePool<T>` |
 | Game settings | `vonk_config` | `Settings`, `resolve`, `from_env`, `from_process` |
-| Byte integrity | `vonk_checksum` | `crc32c` (also available from `vonk_serialization`) |
+| Byte integrity | `vonk_checksum` | `crc32c` |
+| Confirmed records | `vonk_recording` | `stream`, `snapshot`, `replay`, `store` |
 | Save data | `vonk_serialization` | `Encoder`, `Decoder`, `encode`, `decode`, `Migration` |
 | Engine imports | `vonk_core` | `time`, `id`, `config`, `event`, `serialization` |
 | Sprites and scenes | `vonk_render` | `Canvas`, `Texture`, `Atlas`, `Camera`, `Scene` |
@@ -314,7 +333,7 @@ Import `vonk_geometry::Distance` for `point.distance_to(&other)`. The inherent
 
 ## Try the examples
 
-Run `cargo run --locked -p vonk-core --example replay` to resolve game settings,
+Run `cargo run --locked -p vonk-core --features collision,spatial --example replay` to resolve game settings,
 detect a collision, play four ticks and restore the game from a checkpoint.
 The [replay guide](docs/foundations.md) describes the two records and the
 compatibility checks.

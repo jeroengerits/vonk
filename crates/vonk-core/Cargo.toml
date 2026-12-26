@@ -14,60 +14,88 @@ required-features = ["render3d"]
 workspace = true
 
 [features]
-render3d = ["vonk-render/render3d", "dep:vonk-math", "dep:vonk-geometry", "dep:vonk-collision", "dep:vonk-spatial"]
-gpu = ["desktop","vonk-runtime/gpu","vonk-window/gpu"]
-ecs = ["dep:vonk-ecs", "dep:vonk-hierarchy", "dep:vonk-prefab"]
-debug-tools = ["dep:vonk-debug"]
-desktop = ["vonk-window/desktop", "vonk-runtime/desktop"]
+default = ["standard"]
+standard = ["foundation","simulation","data","presentation","audio","platform","rules","session","physics","tilemap"]
+foundation = ["math","collection","string","dep:vonk-id","dep:vonk-random","dep:vonk-time"]
+world = ["prefab","physics","tilemap","dep:vonk-scene","dep:vonk-state"]
+audio = ["dep:vonk-audio","vonk-runtime?/audio","vonk-window?/audio"]
+full = ["standard","world","collision","spatial","render3d","gpu","debug-tools"]
+render3d = ["presentation", "math", "vonk-render/render3d"]
+gpu = ["desktop","presentation","vonk-runtime/gpu","vonk-window/gpu"]
+desktop = ["platform","vonk-window/desktop", "vonk-runtime/desktop"]
+simulation = ["dep:vonk-event", "dep:vonk-time", "dep:vonk-id", "dep:vonk-random", "dep:vonk-state", "dep:vonk-scene"]
+data = ["dep:vonk-config", "dep:vonk-serialization", "dep:vonk-storage", "dep:vonk-asset", "dep:vonk-checksum", "vonk-score?/persistence"]
+presentation = ["dep:vonk-animation", "dep:vonk-particle", "dep:vonk-render", "dep:vonk-text"]
+platform = ["dep:vonk-runtime", "dep:vonk-app", "dep:vonk-input", "dep:vonk-ui", "dep:vonk-window"]
+rules = ["dep:vonk-board", "dep:vonk-pathfinding", "dep:vonk-score"]
+session = ["simulation", "dep:vonk-session", "dep:vonk-recording"]
+physics = ["math", "dep:vonk-physics"]
+tilemap = ["dep:vonk-tilemap"]
+ecs = ["dep:vonk-ecs"]
+hierarchy = ["ecs", "dep:vonk-hierarchy"]
+prefab = ["hierarchy", "dep:vonk-prefab"]
+geometry = ["math", "dep:vonk-geometry"]
+collision = ["geometry", "dep:vonk-collision"]
+spatial = ["geometry", "dep:vonk-spatial"]
+collection = ["dep:vonk-collection"]
+string = ["dep:vonk-string"]
+math = ["dep:vonk-math"]
+debug-tools = ["session", "presentation", "dep:vonk-debug"]
 
 [dependencies]
-vonk-math = { workspace = true, optional = true }
+vonk-event = { workspace = true, optional = true }
+vonk-time = { workspace = true, optional = true }
+vonk-id = { workspace = true, optional = true }
+vonk-random = { workspace = true, optional = true }
+vonk-state = { workspace = true, optional = true }
+vonk-scene = { workspace = true, optional = true }
+vonk-config = { workspace = true, optional = true }
+vonk-serialization = { workspace = true, optional = true }
+vonk-storage = { workspace = true, optional = true }
+vonk-asset = { workspace = true, optional = true }
+vonk-animation = { workspace = true, optional = true }
+vonk-particle = { workspace = true, optional = true }
+vonk-render = { workspace = true, optional = true }
+vonk-text = { workspace = true, optional = true }
+vonk-audio = { workspace = true, optional = true }
+vonk-runtime = { workspace = true, optional = true }
+vonk-app = { workspace = true, optional = true }
+vonk-input = { workspace = true, optional = true }
+vonk-ui = { workspace = true, optional = true }
+vonk-window = { workspace = true, optional = true }
+vonk-board = { workspace = true, optional = true }
+vonk-pathfinding = { workspace = true, optional = true }
+vonk-score = { workspace = true, optional = true }
+vonk-session = { workspace = true, optional = true }
+vonk-recording = { workspace = true, optional = true }
+vonk-physics = { workspace = true, optional = true }
+vonk-tilemap = { workspace = true, optional = true }
+vonk-ecs = { workspace = true, optional = true }
+vonk-hierarchy = { workspace = true, optional = true }
+vonk-prefab = { workspace = true, optional = true }
 vonk-geometry = { workspace = true, optional = true }
 vonk-collision = { workspace = true, optional = true }
 vonk-spatial = { workspace = true, optional = true }
-vonk-hierarchy = { workspace = true, optional = true }
-vonk-prefab = { workspace = true, optional = true }
-vonk-scene.workspace = true
-vonk-tilemap.workspace = true
-vonk-physics.workspace = true
-vonk-ecs = { workspace = true, optional = true }
+vonk-math = { workspace = true, optional = true }
 vonk-debug = { workspace = true, optional = true }
-vonk-animation.workspace = true
-vonk-board.workspace = true
-vonk-particle.workspace = true
-vonk-pathfinding.workspace = true
-vonk-runtime.workspace = true
-vonk-score.workspace = true
-vonk-session.workspace = true
-vonk-storage.workspace = true
-vonk-app.workspace = true
-vonk-asset.workspace = true
-vonk-audio.workspace = true
-vonk-input.workspace = true
-vonk-random.workspace = true
-vonk-render.workspace = true
-vonk-state.workspace = true
-vonk-text.workspace = true
-vonk-ui.workspace = true
-vonk-window.workspace = true
-vonk-config.workspace = true
-vonk-event.workspace = true
-vonk-id.workspace = true
-vonk-serialization.workspace = true
-vonk-time.workspace = true
 
-[dev-dependencies]
-vonk-collection.workspace = true
-vonk-collision.workspace = true
-vonk-geometry.workspace = true
-vonk-math.workspace = true
-vonk-spatial.workspace = true
-vonk-string.workspace = true
+vonk-checksum = { workspace = true, optional = true }
+vonk-collection = { workspace = true, optional = true }
+vonk-string = { workspace = true, optional = true }
+
+[[test]]
+name = "features"
+path = "tests/features.rs"
 
 [[test]]
 name = "lib"
 path = "src/lib.test.rs"
+required-features = ["session","data"]
+
+[[example]]
+name = "replay"
+required-features = ["session","data","collection","string"]
 
 [[example]]
 name = "platform"
-required-features = ["ecs"]
+required-features = ["prefab","physics","tilemap","simulation"]

@@ -2,7 +2,9 @@
 
 ## Unreleased
 
-- Moved recording and storage to `vonk-recording`. The default `recording` feature preserves access through `vonk-event`. Disable default features for delivery alone, or enable `sqlite` for the database store.
+### Changed
+
+- **Breaking:** Use `vonk_event::trace` for trace comparisons. Import streams, snapshots, stores and replay from `vonk_recording` and enable SQLite there. Remove the `recording` and `sqlite` features from the event dependency.
 
 ## Development history
 

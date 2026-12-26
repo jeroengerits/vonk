@@ -1,4 +1,5 @@
-use vonk_serialization::{Error, crc32c, decode, encode};
+use vonk_checksum::crc32c;
+use vonk_serialization::{Error, decode, encode};
 
 #[test]
 fn public_checksum_covers_metadata_and_payload() {
@@ -27,4 +28,9 @@ fn all_truncations_and_single_bit_changes_are_rejected() {
     assert_eq!(decode(&bad, *b"SNAP", 5), Err(Error::Trailing));
     bad[4] = 2;
     assert_eq!(decode(&bad, *b"SNAP", 5), Err(Error::Format(2)));
+}
+#[test]
+fn wire_size_includes_framing_and_rejects_overflow() {
+    assert_eq!(vonk_serialization::encoded_size(8), Some(24));
+    assert_eq!(vonk_serialization::encoded_size(usize::MAX), None);
 }

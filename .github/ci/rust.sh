@@ -39,7 +39,7 @@ if [[ -n $examples ]]; then
         if [[ -n $required && $mode != all ]]; then
             run+=(--features "$required")
         fi
-        if [[ $package == vonk-event && $example == save_load ]]; then
+        if [[ $package == vonk-recording && $example == save_load ]]; then
             "${run[@]}" -- memory
             if [[ $mode == all ]]; then "${run[@]}" -- sqlite; fi
         else

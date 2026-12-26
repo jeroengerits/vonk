@@ -6,10 +6,10 @@ registered=$(cargo metadata --locked --format-version 1 --no-deps |
         "\($manifest) \(.name) \(.src_path)"' | sort)
 
 expected_targets() {
-    for test_file in "$PWD"/crates/vonk-event/tests/*.rs; do
+    for test_file in "$PWD"/crates/*/tests/*.rs; do
         [[ -f "$test_file" ]] || continue
         name=${test_file##*/}
-        echo "$PWD/crates/vonk-event/Cargo.toml ${name%.rs} $test_file"
+        echo "${test_file%/tests/*}/Cargo.toml ${name%.rs} $test_file"
     done
     for source in "$PWD"/crates/*/src/*.rs "$PWD"/games/*/src/*.rs; do
         case "$source" in

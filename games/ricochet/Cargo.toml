@@ -18,11 +18,7 @@ sprites = []
 ecs = ["vonk-core/ecs"]
 
 [dependencies]
-vonk-checksum.workspace = true
-vonk-core.workspace = true
-vonk-collision.workspace = true
-vonk-geometry.workspace = true
-vonk-math.workspace = true
+vonk-core = { workspace = true, features = ["collision"] }
 
 [[test]]
 name = "game"

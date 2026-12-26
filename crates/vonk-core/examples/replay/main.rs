@@ -1,15 +1,13 @@
 mod session;
 
 use session::{Recording, play, restore};
-use vonk_collection::CollectionExt;
-use vonk_collision::Query;
-use vonk_core::id::IdGenerator;
-use vonk_geometry::Aabb2;
-use vonk_math::Point2;
-use vonk_spatial::SweepAndPrune;
-use vonk_string::format_named;
+use vonk_core::{collection::CollectionExt, string::format_named};
 
-fn main() -> Result<(), Box<dyn std::error::Error>> {
+#[cfg(all(feature = "collision", feature = "spatial"))]
+fn check_collision() -> Result<(), Box<dyn std::error::Error>> {
+    use vonk_core::{
+        collision::Query, geometry::Aabb2, id::IdGenerator, math::Point2, spatial::SweepAndPrune,
+    };
     struct Body;
     let mut ids = IdGenerator::<Body>::default();
     let a = ids.issue().unwrap();
@@ -21,7 +19,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     index.insert(b.get(), right)?;
     assert_eq!(index.overlapping_pairs(), [(a.get(), b.get())]);
     assert!(Query::default().intersects(&left, &right)?);
+    Ok(())
+}
 
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    #[cfg(all(feature = "collision", feature = "spatial"))]
+    check_collision()?;
     let game = Recording::demo();
     let ticks = game.ticks(&[10, 5, 25])?;
     let live = play(&game, None, ticks.len(), true)?;

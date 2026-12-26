@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+### Added
+
 - Added `next_step_by` for finite unweighted graphs. Supply neighbors in priority order to break ties between shortest routes.
 
 ## Development history

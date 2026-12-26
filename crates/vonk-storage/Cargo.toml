@@ -10,7 +10,12 @@ description = "Bounded reads and locked file replacement"
 workspace = true
 
 [dev-dependencies]
+criterion.workspace = true
 tempfile = "3"
+
+[[bench]]
+name = "vonk-storage"
+harness = false
 
 [[test]]
 name = "lib"

@@ -21,6 +21,7 @@ members = [
     "crates/vonk-hierarchy",
     "crates/vonk-prefab",
     "crates/vonk-scene",
+    "crates/vonk-recording",
     "crates/vonk-session",
     "crates/vonk-state",
 
@@ -74,6 +75,7 @@ edition = "2024"
 rust-version = "1.101"
 
 [workspace.dependencies]
+criterion = { version = "0.8", default-features = false, features = ["cargo_bench_support"] }
 vonk-physics = { path = "crates/vonk-physics", version = "0.1.0" }
 vonk-hierarchy = { path = "crates/vonk-hierarchy", version = "0.1.0" }
 vonk-prefab = { path = "crates/vonk-prefab", version = "0.1.0" }
@@ -83,8 +85,9 @@ vonk-animation = { path = "crates/vonk-animation", version = "0.1.0" }
 vonk-board = { path = "crates/vonk-board", version = "0.1.0" }
 vonk-particle = { path = "crates/vonk-particle", version = "0.1.0" }
 vonk-pathfinding = { path = "crates/vonk-pathfinding", version = "0.1.0" }
-vonk-runtime = { path = "crates/vonk-runtime", version = "0.1.0" }
-vonk-score = { path = "crates/vonk-score", version = "0.1.0" }
+vonk-runtime = { path = "crates/vonk-runtime", version = "0.1.0", default-features = false }
+vonk-score = { path = "crates/vonk-score", version = "0.1.0", default-features = false }
+vonk-recording = { path = "crates/vonk-recording", version = "0.1.0" }
 vonk-session = { path = "crates/vonk-session", version = "0.1.0" }
 vonk-storage = { path = "crates/vonk-storage", version = "0.1.0" }
 vonk-app = { path = "crates/vonk-app", version = "0.1.0" }
@@ -96,7 +99,7 @@ vonk-render = { path = "crates/vonk-render", version = "0.1.0" }
 vonk-state = { path = "crates/vonk-state", version = "0.1.0" }
 vonk-text = { path = "crates/vonk-text", version = "0.1.0" }
 vonk-ui = { path = "crates/vonk-ui", version = "0.1.0" }
-vonk-window = { path = "crates/vonk-window", version = "0.1.0" }
+vonk-window = { path = "crates/vonk-window", version = "0.1.0", default-features = false }
 vonk-checksum = { path = "crates/vonk-checksum", version = "0.1.0" }
 vonk-collection = { path = "crates/vonk-collection", version = "0.1.0" }
 vonk-collision = { path = "crates/vonk-collision", version = "0.1.0" }

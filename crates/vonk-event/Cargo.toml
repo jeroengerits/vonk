@@ -4,21 +4,13 @@ version.workspace = true
 edition.workspace = true
 repository.workspace = true
 rust-version.workspace = true
-description = "Typed, step-driven event delivery and deterministic game recordings"
+description = "Typed, step-driven event delivery and trace comparison"
 
 [lints]
 workspace = true
 
-[features]
-sqlite = ["dep:rusqlite"]
-
-[dependencies]
-vonk-checksum.workspace = true
-rusqlite = { version = "0.44", optional = true, features = ["bundled"] }
-
 [dev-dependencies]
 stats_alloc = "0.1.10"
-tempfile = "3"
 
 [[test]]
 name = "lib"
@@ -29,11 +21,9 @@ name = "prelude"
 path = "src/prelude.test.rs"
 
 [[test]]
-name = "sqlite_recovery"
-path = "tests/sqlite_recovery.rs"
-required-features = ["sqlite"]
+name = "trace"
+path = "src/trace.test.rs"
 
 [[test]]
-name = "backend_parity"
-path = "tests/backend_parity.rs"
-required-features = ["sqlite"]
+name = "headless"
+path = "tests/headless.rs"

@@ -1,0 +1,77 @@
+[package]
+name = "vonk-recording"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "Confirmed input streams, snapshots and deterministic replay"
+
+[lints]
+workspace = true
+
+[features]
+sqlite = ["dep:rusqlite"]
+
+[dependencies]
+vonk-storage.workspace = true
+vonk-checksum.workspace = true
+rusqlite = { version = "0.44", optional = true, features = ["bundled"] }
+
+[dev-dependencies]
+vonk-event.workspace = true
+tempfile = "3"
+
+
+[[test]]
+name = "lib"
+path = "src/lib.test.rs"
+
+[[test]]
+name = "stream"
+path = "src/stream.test.rs"
+
+[[test]]
+name = "snapshot"
+path = "src/snapshot.test.rs"
+
+[[test]]
+name = "replay"
+path = "src/replay.test.rs"
+
+[[test]]
+name = "store"
+path = "src/store.test.rs"
+
+[[test]]
+name = "portable_saves"
+path = "tests/portable_saves.rs"
+
+[[test]]
+name = "sqlite_recovery"
+path = "tests/sqlite_recovery.rs"
+required-features = ["sqlite"]
+
+[[test]]
+name = "public_examples"
+path = "tests/public_examples.rs"
+
+[[test]]
+name = "backend_parity"
+path = "tests/backend_parity.rs"
+required-features = ["sqlite"]
+
+[[test]]
+name = "consumer"
+path = "tests/consumer.rs"
+
+[[test]]
+name = "game_loop"
+path = "tests/game_loop.rs"
+
+[[test]]
+name = "reconstruction"
+path = "tests/reconstruction.rs"
+
+[[test]]
+name = "game_saves"
+path = "tests/game_saves.rs"

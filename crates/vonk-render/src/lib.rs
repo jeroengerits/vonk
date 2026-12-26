@@ -102,15 +102,45 @@ pub struct Canvas {
 }
 
 impl Canvas {
+    /// Fills a clipped rectangle from its top-left pixel and unsigned extent.
+    pub fn rect(&mut self, x: i32, y: i32, w: u32, h: u32, color: Color) {
+        self.fill(Rect::new(x, y, w, h), color);
+    }
+
     /// Logical width and height in pixels.
     pub fn size(&self) -> (u32, u32) {
         (self.width as u32, self.height as u32)
     }
     /// Fills a clipped diamond including all pixels within Manhattan distance `radius`.
     pub fn diamond(&mut self, x: i32, y: i32, radius: u32, color: Color) {
-        let (x, y, r) = (i64::from(x), i64::from(y), i64::from(radius));
+        self.fill_rows(x, y, i64::from(radius), color, |dy| i64::from(radius) - dy);
+    }
+
+    /// Fills a disk including its boundary. Negative radii draw nothing.
+    pub fn disk(&mut self, x: i32, y: i32, radius: i32, color: Color) {
+        let r = i64::from(radius);
+        self.fill_rows(x, y, r, color, |dy| (r * r - dy * dy).isqrt());
+    }
+
+    /// Fills an axis-aligned oval centered at `(x, y)` with the given radii.
+    /// Zero radii collapse to a line or point. Negative radii draw nothing.
+    pub fn oval(&mut self, x: i32, y: i32, rx: i32, ry: i32, color: Color) {
+        if rx < 0 {
+            return;
+        }
+        self.fill_rows(x, y, i64::from(ry), color, |dy| {
+            if dy == 0 {
+                return i64::from(rx);
+            }
+            let fraction = dy as f32 / ry as f32;
+            i64::from((rx as f32 * (1. - fraction.powi(2)).sqrt()) as i32)
+        });
+    }
+
+    fn fill_rows(&mut self, x: i32, y: i32, r: i64, color: Color, span: impl Fn(i64) -> i64) {
+        let (x, y) = (i64::from(x), i64::from(y));
         for row in (y - r).max(0)..=(y + r).min(self.height as i64 - 1) {
-            let half = r - (row - y).abs();
+            let half = span((row - y).abs());
             let left = (x - half).max(0);
             let right = (x + half + 1).min(self.width as i64);
             if left < right {

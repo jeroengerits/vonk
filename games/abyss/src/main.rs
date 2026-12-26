@@ -26,13 +26,9 @@ pub(crate) struct Pilot {
     held: u8,
     taps: u8,
     pending: Vec<u8>,
-    pub(crate) paused: bool,
-    quit: bool,
-    mute: bool,
-    mixer: Mixer,
+    pub(crate) controls: vonk_core::runtime::Controls,
     best: u64,
     record: Option<PathBuf>,
-    restart: bool,
     audio_epoch: u64,
 }
 
@@ -49,13 +45,9 @@ impl Pilot {
             held: 0,
             taps: 0,
             pending: Vec::new(),
-            paused: false,
-            quit: false,
-            mute: false,
-            mixer: Mixer::new(6),
+            controls: vonk_core::runtime::Controls::new(6),
             best,
             record,
-            restart: false,
             audio_epoch: 0,
         })
     }
@@ -64,7 +56,7 @@ impl Pilot {
         self.taps = 0;
         self.pending.clear();
         self.clock.reset();
-        self.mixer.clear();
+        self.controls.mixer.clear();
         self.audio_epoch += 1;
     }
     pub(crate) fn step(&mut self, action: u8) -> Result<()> {
@@ -87,7 +79,7 @@ impl Pilot {
         if matches!(cue, Cue::Loss | Cue::Return | Cue::Victory | Cue::Launch) {
             self.clear();
         }
-        if self.mute {
+        if self.controls.lifecycle.muted() {
             return Ok(());
         }
         let (from, to, noise) = match cue {
@@ -102,7 +94,7 @@ impl Pilot {
             Cue::Loss => (290., 42., 0.3),
             Cue::Victory => (320., 1480., 0.04),
         };
-        self.mixer.sweep(7200, from, to, noise);
+        self.controls.mixer.sweep(7200, from, to, noise);
         Ok(())
     }
 }
@@ -111,7 +103,7 @@ impl Application for Pilot {
     fn event(&mut self, event: Event) {
         let phase = self.run.game().phase;
         if event == Event::Focus(false) {
-            self.paused = phase == Phase::Diving;
+            self.controls.lifecycle.set_paused(phase == Phase::Diving);
             self.clear();
             return;
         }
@@ -130,18 +122,19 @@ impl Application for Pilot {
             return;
         }
         match k {
-            Key::Q => self.quit = true,
-            Key::R => self.restart = true,
+            Key::Q => self.controls.lifecycle.request_quit(),
+            Key::R => self.controls.lifecycle.request_restart(),
             Key::M => {
-                self.mute = !self.mute;
-                self.mixer.clear();
+                self.controls.toggle_mute();
                 self.audio_epoch += 1;
             }
             Key::Escape | Key::P if phase == Phase::Diving => {
-                self.paused = !self.paused;
+                self.controls
+                    .lifecycle
+                    .set_paused(!self.controls.lifecycle.paused());
                 self.clear();
             }
-            _ if self.paused || phase == Phase::Won => {}
+            _ if self.controls.lifecycle.paused() || phase == Phase::Won => {}
             _ if phase == Phase::Diving => {
                 self.taps |= bit;
                 self.held |= bit;
@@ -152,26 +145,21 @@ impl Application for Pilot {
             _ => {}
         }
     }
-    fn quitting(&self) -> bool {
-        self.quit
+    fn controls(&self) -> Option<&vonk_core::runtime::Controls> {
+        Some(&self.controls)
     }
-    fn muted(&self) -> bool {
-        self.mute
+    fn mixer(&mut self) -> Option<&mut Mixer> {
+        Some(&mut self.controls.mixer)
     }
     fn audio_context(&self) -> u64 {
         self.audio_epoch
     }
-    fn mix(&mut self, out: &mut [f32]) {
-        self.mixer.render(out);
-    }
     fn update(&mut self, ns: u64) -> Result<()> {
-        if self.restart {
+        if self.controls.lifecycle.take_restart() {
             self.run = Session::new(self.seed)?;
             self.clear();
-            self.paused = false;
-            self.restart = false;
         }
-        if self.paused {
+        if self.controls.lifecycle.paused() {
             return Ok(());
         }
         if !self.pending.is_empty() {

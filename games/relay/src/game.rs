@@ -33,12 +33,9 @@ struct Game {
     cursor: usize,
     mode: u8,
     goal: u8,
-    sound: bool,
-    quit: bool,
     held: BTreeSet<Button>,
     pads: Vec<u32>,
-    replay: usize,
-    mixer: Mixer,
+    controls: vonk_core::runtime::Controls,
     sparks: Vec<(Particle, u32)>,
     trail: [[i32; 2]; 9],
     path: Option<PathBuf>,
@@ -60,12 +57,9 @@ impl Game {
             clock: FixedStep::new(STEP, 12)?,
             phase: Phase::Menu,
             cursor: 0,
-            sound: true,
-            quit: false,
             held: BTreeSet::new(),
             pads: Vec::new(),
-            replay: 0,
-            mixer: Mixer::new(12),
+            controls: vonk_core::runtime::Controls::new(12),
             sparks: Vec::new(),
             trail: [[400 * U, MID * U]; 9],
             path,
@@ -88,7 +82,7 @@ impl Game {
         self.phase = phase;
         self.trail.fill(self.court.ball);
         self.sparks.clear();
-        self.mixer.clear();
+        self.controls.mixer.clear();
         self.held.clear();
     }
     fn start(&mut self) {
@@ -101,7 +95,7 @@ impl Game {
         if !self.tape.frames.is_empty() {
             self.save();
             self.court = Court::default();
-            self.replay = 0;
+            self.tape.frames.rewind();
             self.reset(Phase::Replay);
         }
     }
@@ -125,16 +119,16 @@ impl Game {
                 let i = GOALS.iter().position(|&n| n == self.goal).unwrap_or(1);
                 self.goal = GOALS[(i as i32 + dir).rem_euclid(3) as usize];
             }
-            3 => self.sound = !self.sound,
+            3 => self.controls.toggle_mute(),
             _ => {}
         }
     }
     fn press(&mut self, key: Key) {
         use Key::*;
         match key {
-            Q => self.quit = true,
-            M => self.sound = !self.sound,
-            Escape if self.phase == Phase::Menu => self.quit = true,
+            Q => self.controls.lifecycle.request_quit(),
+            M => self.controls.toggle_mute(),
+            Escape if self.phase == Phase::Menu => self.controls.lifecycle.request_quit(),
             Escape => {
                 self.save();
                 self.cursor = 0;
@@ -152,12 +146,12 @@ impl Game {
                         0 => self.start(),
                         4 => self.resume(),
                         5 => self.watch(),
-                        6 => self.quit = true,
+                        6 => self.controls.lifecycle.request_quit(),
                         _ => self.option(1),
                     },
                     _ => return,
                 }
-                self.mixer.sweep(1700, 420., 680., 0.);
+                self.controls.mixer.sweep(1700, 420., 680., 0.);
             }
             P | Space | Enter => match self.phase {
                 Phase::Playing => {
@@ -171,8 +165,8 @@ impl Game {
             },
             _ => {}
         }
-        if !self.sound {
-            self.mixer.clear();
+        if self.controls.lifecycle.muted() {
+            self.controls.mixer.clear();
         }
     }
     fn movement(&self, side: usize) -> i8 {
@@ -190,9 +184,11 @@ impl Game {
     fn tick(&mut self) {
         let replay = self.phase == Phase::Replay;
         let input = if replay {
-            let frame = self.tape.frame(self.replay);
-            self.replay += 1;
-            frame
+            let Some(code) = self.tape.frames.step() else {
+                self.phase = Phase::Paused;
+                return;
+            };
+            Tape::movement(code)
         } else {
             let right = if self.tape.mode == 3 {
                 self.movement(1)
@@ -227,17 +223,21 @@ impl Game {
                     0,
                 ));
             }
-            if self.sound {
+            if !self.controls.lifecycle.muted() {
                 match hit {
                     Hit::Wall => {
-                        self.mixer.sweep(1800, 390., 240., 0.03);
+                        self.controls.mixer.sweep(1800, 390., 240., 0.03);
                     }
                     Hit::Paddle => {
-                        self.mixer
-                            .sweep(3200, 540. + self.court.rally as f32 * 12., 880., 0.05);
+                        self.controls.mixer.sweep(
+                            3200,
+                            540. + self.court.rally as f32 * 12.,
+                            880.,
+                            0.05,
+                        );
                     }
                     Hit::Goal => {
-                        self.mixer.play(Cue::Clear);
+                        self.controls.mixer.play(Cue::Rise);
                     }
                     Hit::None => {}
                 }
@@ -248,7 +248,7 @@ impl Game {
         }
         if self.court.score.contains(&self.tape.goal) {
             self.phase = Phase::Over;
-        } else if replay && self.replay == self.tape.frames.len() {
+        } else if replay && self.tape.frames.remaining() == 0 {
             self.phase = Phase::Paused;
         }
     }
@@ -294,17 +294,14 @@ impl Application for Game {
             _ => {}
         }
     }
-    fn quitting(&self) -> bool {
-        self.quit
+    fn controls(&self) -> Option<&vonk_core::runtime::Controls> {
+        Some(&self.controls)
+    }
+    fn mixer(&mut self) -> Option<&mut Mixer> {
+        Some(&mut self.controls.mixer)
     }
     fn shutdown(&mut self) {
         self.save();
-    }
-    fn muted(&self) -> bool {
-        !self.sound
-    }
-    fn mix(&mut self, output: &mut [f32]) {
-        self.mixer.render(output);
     }
     fn update(&mut self, ns: u64) -> Result<()> {
         for _ in 0..self.clock.advance(ns.min(12 * STEP))? {

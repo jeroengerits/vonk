@@ -421,11 +421,7 @@ dependencies = [
 name = "ricochet"
 version = "0.1.0"
 dependencies = [
- "vonk-checksum",
- "vonk-collision",
  "vonk-core",
- "vonk-geometry",
- "vonk-math",
 ]
 
 [[package]]
@@ -572,10 +568,7 @@ dependencies = [
 name = "starbounder"
 version = "0.1.0"
 dependencies = [
- "vonk-collision",
  "vonk-core",
- "vonk-geometry",
- "vonk-math",
 ]
 
 [[package]]
@@ -675,6 +668,7 @@ version = "0.1.0"
 name = "vonk-app"
 version = "0.1.0"
 dependencies = [
+ "criterion",
  "vonk-time",
 ]
 
@@ -727,6 +721,7 @@ dependencies = [
  "vonk-asset",
  "vonk-audio",
  "vonk-board",
+ "vonk-checksum",
  "vonk-collection",
  "vonk-collision",
  "vonk-config",
@@ -743,6 +738,7 @@ dependencies = [
  "vonk-physics",
  "vonk-prefab",
  "vonk-random",
+ "vonk-recording",
  "vonk-render",
  "vonk-runtime",
  "vonk-scene",
@@ -787,10 +783,7 @@ dependencies = [
 name = "vonk-event"
 version = "0.1.0"
 dependencies = [
- "rusqlite",
  "stats_alloc",
- "tempfile",
- "vonk-checksum",
 ]
 
 [[package]]
@@ -832,6 +825,7 @@ version = "0.1.0"
 name = "vonk-pathfinding"
 version = "0.1.0"
 dependencies = [
+ "criterion",
  "vonk-board",
 ]
 
@@ -859,9 +853,21 @@ name = "vonk-random"
 version = "0.1.0"
 
 [[package]]
+name = "vonk-recording"
+version = "0.1.0"
+dependencies = [
+ "rusqlite",
+ "tempfile",
+ "vonk-checksum",
+ "vonk-event",
+ "vonk-storage",
+]
+
+[[package]]
 name = "vonk-render"
 version = "0.1.0"
 dependencies = [
+ "criterion",
  "vonk-animation",
  "vonk-math",
 ]
@@ -870,6 +876,9 @@ dependencies = [
 name = "vonk-runtime"
 version = "0.1.0"
 dependencies = [
+ "criterion",
+ "vonk-app",
+ "vonk-audio",
  "vonk-render",
  "vonk-window",
 ]
@@ -901,6 +910,7 @@ dependencies = [
 name = "vonk-serialization"
 version = "0.1.0"
 dependencies = [
+ "criterion",
  "vonk-checksum",
 ]
 
@@ -908,8 +918,9 @@ dependencies = [
 name = "vonk-session"
 version = "0.1.0"
 dependencies = [
+ "criterion",
  "tempfile",
- "vonk-event",
+ "vonk-recording",
 ]
 
 [[package]]
@@ -928,6 +939,7 @@ version = "0.1.0"
 name = "vonk-storage"
 version = "0.1.0"
 dependencies = [
+ "criterion",
  "tempfile",
 ]
 
@@ -939,6 +951,7 @@ version = "0.1.0"
 name = "vonk-text"
 version = "0.1.0"
 dependencies = [
+ "criterion",
  "vonk-render",
 ]
 
@@ -962,6 +975,7 @@ version = "0.1.0"
 name = "vonk-window"
 version = "0.1.0"
 dependencies = [
+ "criterion",
  "sdl2",
  "self_cell",
  "vonk-input",

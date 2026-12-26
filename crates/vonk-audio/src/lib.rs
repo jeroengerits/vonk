@@ -58,24 +58,11 @@ impl Tone {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Cue {
     /// A 60 ms impact with a sharp initial burst.
-    Lock,
+    Impact,
     /// A 140 ms upward sweep.
-    Clear,
+    Rise,
     /// A 300 ms descending rumble.
-    GameOver,
-}
-
-#[expect(
-    non_upper_case_globals,
-    reason = "Cue aliases follow variant spelling in patterns"
-)]
-impl Cue {
-    /// Sharp impact sound shared with [`Cue::Lock`].
-    pub const Impact: Self = Self::Lock;
-    /// Upward sweep shared with [`Cue::Clear`].
-    pub const Rise: Self = Self::Clear;
-    /// Low descending sound shared with [`Cue::GameOver`].
-    pub const Rumble: Self = Self::GameOver;
+    Rumble,
 }
 
 #[derive(Debug)]

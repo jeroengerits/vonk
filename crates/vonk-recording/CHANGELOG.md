@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+### Added
+
 - Extracted confirmed input streams, snapshots, replay and storage from `vonk-event`. Applications can now depend directly on `vonk-recording` for in-memory storage or enable `sqlite` for persistent streams.
 
 ## Development history

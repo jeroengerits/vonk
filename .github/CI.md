@@ -8,6 +8,14 @@ The pinned installer in the workflows carries the tool versions and checksums.
 
 ## What runs
 
+`bash .github/ci/architecture.sh` checks declared workspace edges, including
+optional and target-specific dependencies, against `.github/ci/dependencies.jq`.
+It tests imports and resolved dependencies from individual features through
+`full`. Silent desktop builds exclude the mixer; standalone `audio` excludes
+the runtime. Presentation and ECS packages allow only approved test tools as
+external dependencies. Run `bash .github/ci/dependencies-test.sh` for allowed and forbidden
+edge fixtures. Update both files when introducing a new dependency direction.
+
 | Event | Checks |
 |---|---|
 | Pull request | Stable with all features and MSRV with default features on Ubuntu for affected packages. Workspace formatting, lint, docs, coverage, dependency policy and API compatibility run in parallel. |

@@ -1,5 +1,15 @@
 use vonk_core::{config, event, id, serialization, time};
 
+#[cfg(all(feature = "collection", feature = "string"))]
+#[test]
+fn utilities_are_available_through_the_engine() {
+    use vonk_core::{collection::prelude::*, string::to_snake_case};
+    let counts = ["Level One", "level one"]
+        .into_iter()
+        .count_by(|s| to_snake_case(s));
+    assert_eq!(counts["level_one"], 2);
+}
+
 #[test]
 fn game_imports_work_through_the_engine() {
     fn schema<S: config::Settings>() {}
@@ -131,9 +141,9 @@ fn snapshots_carry_the_event_prefix_and_validate_the_last_tick() {
     let mut checksum = game.header().prefix();
     for (offset, batch) in game.batches().enumerate() {
         let bytes = batch.encode();
-        let prior = serialization::crc32c(checksum, &(bytes.len() as u64).to_le_bytes());
+        let prior = vonk_core::checksum::crc32c(checksum, &(bytes.len() as u64).to_le_bytes());
         checksum = batch.prefix(checksum);
-        assert_eq!(checksum, serialization::crc32c(prior, &bytes));
+        assert_eq!(checksum, vonk_core::checksum::crc32c(prior, &bytes));
         let state = play(&game, None, offset + 1, true).unwrap().state;
         let snapshot = game.snapshot(&state).unwrap();
         let mut data = serialization::decode(&snapshot, *b"LIFE", 1024)
@@ -175,7 +185,7 @@ fn invalid_final_tick_and_future_rules_are_atomic() {
 
 #[test]
 fn v1_fixture_survives_an_event_store_round_trip() -> Result<(), Box<dyn std::error::Error>> {
-    use event::{
+    use vonk_core::recording::{
         replay::{ReplayReader, ReplayStore},
         snapshot::{Snapshot, SnapshotReader, SnapshotStore},
         store::InMemoryEventStore,
@@ -218,16 +228,23 @@ fn v1_fixture_survives_an_event_store_round_trip() -> Result<(), Box<dyn std::er
     assert_eq!(frozen.header, game.header());
     let mut image = Vec::new();
     let mut archive = Vec::new();
-    event::snapshot::portable::save_snapshot_to(&store, &saved, &mut image)?;
-    event::replay::portable::save_replay_to(&store, &frozen, Some(&saved), &mut archive)?;
+    vonk_core::recording::snapshot::portable::save_snapshot_to(&store, &saved, &mut image)?;
+    vonk_core::recording::replay::portable::save_replay_to(
+        &store,
+        &frozen,
+        Some(&saved),
+        &mut archive,
+    )?;
     drop(store);
 
-    let checkpoint = event::snapshot::portable::load_snapshot_from(&image[..], limits, |h| {
-        *h == saved.branch()
-    })?;
-    let loaded = event::replay::portable::load_replay_from(&archive[..], limits, |h| {
-        *h == game.header() || *h == checkpoint.branch()
-    })?;
+    let checkpoint =
+        vonk_core::recording::snapshot::portable::load_snapshot_from(&image[..], limits, |h| {
+            *h == saved.branch()
+        })?;
+    let loaded =
+        vonk_core::recording::replay::portable::load_replay_from(&archive[..], limits, |h| {
+            *h == game.header() || *h == checkpoint.branch()
+        })?;
     assert_eq!(loaded.embedded_snapshot(), Some(&checkpoint));
     assert_eq!(loaded.descriptor(), &frozen);
     assert_eq!(

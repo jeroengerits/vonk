@@ -1,6 +1,6 @@
 use super::{Pilot, game::*};
 use vonk_core::{
-    render::{Canvas, Color, Rect},
+    render::{Canvas, Color},
     runtime::Result,
     text::{FONT, Font},
 };
@@ -24,18 +24,8 @@ impl Screen {
             font: Font::decode(FONT)?,
         })
     }
-    fn rect(&mut self, x: i32, y: i32, w: u32, h: u32, c: Color) {
-        self.canvas.fill(Rect::new(x, y, w, h), c);
-    }
     fn label(&mut self, s: &str, x: i32, y: i32, n: u32, c: Color) {
-        let w = self.font.measure(s, n).0 as i32;
-        self.font.draw(&mut self.canvas, s, x - w / 2, y, n, c);
-    }
-    fn oval(&mut self, x: i32, y: i32, w: i32, h: i32, c: Color) {
-        for dy in -h..=h {
-            let span = (w as f32 * (1. - (dy as f32 / h as f32).powi(2)).sqrt()) as i32;
-            self.rect(x - span, y + dy, (2 * span + 1).cast_unsigned(), 1, c);
-        }
+        self.font.draw_centered(&mut self.canvas, s, x, y, n, c);
     }
     fn sub(&mut self, x: i32, y: i32, g: &Dive) {
         let body = if g.hurt > 0 && g.hurt % 12 < 6 {
@@ -44,17 +34,19 @@ impl Screen {
             GOLD
         };
         let blade = if g.ticks % 8 < 4 { 7 } else { 3 };
-        self.rect(x - 17, y - blade, 3, (blade * 2 + 1).cast_unsigned(), TEAL);
-        self.rect(x - 7, y - 10, 10, 6, body);
-        self.rect(x - 4, y - 13, 2, 4, ICE);
-        self.oval(x, y, 15, 7, body);
-        self.rect(x - 10, y + 5, 20, 2, Color::rgb(224, 108, 43));
-        self.oval(x + 6, y - 1, 5, 5, INK);
-        self.oval(x + 6, y - 1, 3, 3, TEAL);
-        self.rect(x + 6, y - 3, 2, 2, ICE);
+        self.canvas
+            .rect(x - 17, y - blade, 3, (blade * 2 + 1).cast_unsigned(), TEAL);
+        self.canvas.rect(x - 7, y - 10, 10, 6, body);
+        self.canvas.rect(x - 4, y - 13, 2, 4, ICE);
+        self.canvas.oval(x, y, 15, 7, body);
+        self.canvas
+            .rect(x - 10, y + 5, 20, 2, Color::rgb(224, 108, 43));
+        self.canvas.oval(x + 6, y - 1, 5, 5, INK);
+        self.canvas.oval(x + 6, y - 1, 3, 3, TEAL);
+        self.canvas.rect(x + 6, y - 3, 2, 2, ICE);
         for i in 0..6 {
             let age = (g.ticks + 11 * i) % 66;
-            self.oval(
+            self.canvas.oval(
                 x - 20 - age / 2,
                 y - age / 3 + (i * 7) % 11,
                 1 + i % 2,
@@ -65,7 +57,7 @@ impl Screen {
         if g.flash > 0 {
             let d = 40 - g.flash;
             for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1), (-1, 1), (1, -1)] {
-                self.rect(x + dx * d, y + dy * d, 3, 3, TEAL);
+                self.canvas.rect(x + dx * d, y + dy * d, 3, 3, TEAL);
             }
         }
     }
@@ -76,7 +68,7 @@ impl Screen {
         let y = g.depth() - cam;
         for band in 0i32..21 {
             let light = 20 - band.cast_unsigned() as u8;
-            self.rect(
+            self.canvas.rect(
                 0,
                 band * 20,
                 640,
@@ -86,11 +78,11 @@ impl Screen {
         }
         for i in 0..90 {
             let sy = (i * 67 - cam / 3 - g.ticks / 5).rem_euclid(420);
-            self.rect((i * 179) % 640, sy, 2, 2, BLUE);
+            self.canvas.rect((i * 179) % 640, sy, 2, 2, BLUE);
         }
         for radius in (1i32..=4).rev() {
             let k = radius.unsigned_abs() as u8;
-            self.oval(
+            self.canvas.oval(
                 x + 10,
                 y,
                 radius * 24,
@@ -108,12 +100,14 @@ impl Screen {
                     let notch = (j * 31 + r.offset) % 37;
                     let edge = wall + side * notch;
                     let sy = top + j * 16;
-                    self.rect(if side < 0 { wall - 640 } else { wall }, sy, 640, 16, BLUE);
-                    self.rect(if side < 0 { edge - 640 } else { edge }, sy, 640, 16, INK);
+                    self.canvas
+                        .rect(if side < 0 { wall - 640 } else { wall }, sy, 640, 16, BLUE);
+                    self.canvas
+                        .rect(if side < 0 { edge - 640 } else { edge }, sy, 640, 16, INK);
                     if j % 5 == 1 {
                         let c = [TEAL, Color::rgb(80, 194, 139), LILAC, RED, LILAC][i / 10];
                         for k in 0..5 {
-                            self.rect(
+                            self.canvas.rect(
                                 wall + side * (4 + k * 3),
                                 sy - k * 3,
                                 3,
@@ -123,14 +117,14 @@ impl Screen {
                         }
                     }
                     if i >= 30 {
-                        self.rect(wall - side * 28, sy, 2, 8, RED);
+                        self.canvas.rect(wall - side * 28, sy, 2, 8, RED);
                     }
                 }
             }
             if !r.taken {
                 for j in -8i32..=8 {
                     let d = 8 - j.abs();
-                    self.rect(
+                    self.canvas.rect(
                         r.loot - d,
                         top + 160 + j,
                         (d * 2 + 1).cast_unsigned(),
@@ -138,55 +132,56 @@ impl Screen {
                         TEAL,
                     );
                 }
-                self.rect(r.loot - 1, top + 156, 2, 6, ICE);
+                self.canvas.rect(r.loot - 1, top + 156, 2, 6, ICE);
             }
             if let Some((tx, kind, t)) = g.threat(i) {
                 let ty = top + 244;
                 if kind == 1 && (75..120).contains(&t) {
                     for j in 0..20 {
-                        self.rect(CENTER - 100 + j * 10, ty, 5, 2, RED);
+                        self.canvas.rect(CENTER - 100 + j * 10, ty, 5, 2, RED);
                     }
                     self.label("!", tx, ty - 28, 2, RED);
                 }
                 let c = if kind == 1 { RED } else { LILAC };
-                self.oval(tx, ty, 12, 7, c);
+                self.canvas.oval(tx, ty, 12, 7, c);
                 match kind {
-                    0 => self.rect(tx - 15, ty - 4, 5, 10, c),
-                    1 => self.rect(tx - 17, ty, 34, 2, ICE),
+                    0 => self.canvas.rect(tx - 15, ty - 4, 5, 10, c),
+                    1 => self.canvas.rect(tx - 17, ty, 34, 2, ICE),
                     _ => {
                         for j in -2..=2 {
-                            self.rect(tx + j * 5, ty - 11, 2, 23, c);
+                            self.canvas.rect(tx + j * 5, ty - 11, 2, 23, c);
                         }
                     }
                 }
-                self.rect(tx - 4, ty - 3, 8, 4, INK);
-                self.rect(tx - 1, ty - 2, 2, 2, ICE);
+                self.canvas.rect(tx - 4, ty - 3, 8, 4, INK);
+                self.canvas.rect(tx - 1, ty - 2, 2, 2, ICE);
             }
         }
-        self.rect(0, -cam - 4, 640, 4, TEAL);
+        self.canvas.rect(0, -cam - 4, 640, 4, TEAL);
         if cam < 0 {
             self.label("SURFACE  /  BANK CARGO", CENTER, -cam - 25, 2, ICE);
         }
         if cam + 420 > BOTTOM - 30 {
-            self.rect(0, BOTTOM + 52 - cam, 640, 200, INK);
+            self.canvas.rect(0, BOTTOM + 52 - cam, 640, 200, INK);
             if !g.relic {
-                self.oval(CENTER, BOTTOM - cam, 14, 14, GOLD);
-                self.oval(CENTER, BOTTOM - cam, 8, 8, INK);
+                self.canvas.oval(CENTER, BOTTOM - cam, 14, 14, GOLD);
+                self.canvas.oval(CENTER, BOTTOM - cam, 8, 8, INK);
                 self.label("RELIC", CENTER, BOTTOM - cam - 40, 2, GOLD);
             }
         }
         self.sub(x, y, g);
     }
     fn hud(&mut self, g: &Dive) {
-        self.rect(0, 0, 640, 48, INK);
+        self.canvas.rect(0, 0, 640, 48, INK);
         let air = if g.air <= 900 && g.ticks % 36 < 24 {
             RED
         } else {
             TEAL
         };
         self.label(&format!("O2 {}S", (g.air + 59) / 60), 64, 9, 2, air);
-        self.rect(14, 32, 104, 5, BLUE);
-        self.rect(14, 32, (104 * g.air / g.tank()).cast_unsigned(), 5, air);
+        self.canvas.rect(14, 32, 104, 5, BLUE);
+        self.canvas
+            .rect(14, 32, (104 * g.air / g.tank()).cast_unsigned(), 5, air);
         self.label(NAMES[g.zone()], 320, 8, 2, ICE);
         self.label(
             &format!("{} M   HULL {}", g.depth() / 10, g.hp),
@@ -202,7 +197,7 @@ impl Screen {
             2,
             GOLD,
         );
-        self.rect(0, 390, 640, 30, INK);
+        self.canvas.rect(0, 390, 640, 30, INK);
         let status = if g.relic {
             "RELIC ON BOARD   /   GO UP".to_owned()
         } else if g.air <= 900 {
@@ -236,14 +231,14 @@ impl Screen {
         let g = p.run.game();
         self.ocean(g);
         self.hud(g);
-        if !p.paused && g.phase == Phase::Diving {
+        if !p.controls.lifecycle.paused() && g.phase == Phase::Diving {
             return;
         }
-        self.rect(56, 74, 528, 270, TEAL);
-        self.rect(58, 76, 524, 266, INK);
+        self.canvas.rect(56, 74, 528, 270, TEAL);
+        self.canvas.rect(58, 76, 524, 266, INK);
         static LOGO: std::sync::LazyLock<String> =
             std::sync::LazyLock::new(|| super::TITLE.to_ascii_uppercase());
-        let title = if p.paused {
+        let title = if p.controls.lifecycle.paused() {
             "PAUSED"
         } else {
             match g.phase {

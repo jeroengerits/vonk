@@ -10,10 +10,15 @@ description = "Seeded simulation recording and playback"
 workspace = true
 
 [dependencies]
-vonk-event.workspace = true
+vonk-recording.workspace = true
 
 [dev-dependencies]
+criterion.workspace = true
 tempfile = "3"
+
+[[bench]]
+name = "vonk-session"
+harness = false
 
 [[test]]
 name = "lib"

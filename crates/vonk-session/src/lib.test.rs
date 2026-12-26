@@ -1,4 +1,24 @@
 use vonk_session::{Session, Simulation};
+
+#[test]
+fn compact_restore_is_independent_of_playback() {
+    let mut tape = vonk_session::CommandTape::from_bytes(&[2, 1]);
+    tape.push(3);
+    assert_eq!(tape.step(), Some(2));
+    assert_eq!(
+        tape.restore(0, |v, c| {
+            *v = *v * 10 + u32::from(c);
+            Ok::<_, ()>(())
+        }),
+        Ok(213)
+    );
+    assert_eq!(tape.remaining(), 2);
+    assert_eq!(tape.step(), Some(1));
+    assert_eq!(tape.step(), Some(3));
+    assert_eq!(tape.step(), None);
+    tape.rewind();
+    assert_eq!(tape.step(), Some(2));
+}
 struct Digits;
 impl Simulation for Digits {
     type Game = u64;

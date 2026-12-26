@@ -4,6 +4,16 @@ use vonk_text::{FONT, Font};
 const INK: Color = Color::rgb(9, 8, 7);
 
 #[test]
+fn centers_the_measured_block() {
+    let font = Font::decode(FONT).unwrap();
+    let mut actual = Canvas::new(21, 17).unwrap();
+    let mut expected = Canvas::new(21, 17).unwrap();
+    font.draw_centered(&mut actual, "A A\nA", 10, 0, 1, INK);
+    font.draw(&mut expected, "A A\nA", 2, 0, 1, INK);
+    assert_eq!(actual.pixels(), expected.pixels());
+}
+
+#[test]
 fn rejects_wrong_dimensions_count_length_and_unused_bits() {
     for index in [0, 1, 2, 3] {
         let mut bytes = FONT.to_vec();

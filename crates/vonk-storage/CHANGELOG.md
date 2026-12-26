@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+### Added
+
 - Added temporary spool files, path and file identity checks, and `replace_checked` for streamed replacements that validate the destination before staging and again before renaming.
 
 ## Development history

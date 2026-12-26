@@ -2,8 +2,7 @@
 
 Use a distinct tag for each kind of application record. Define field order
 explicitly and keep format changes separate from changes to the game schema.
-The only runtime dependency is `vonk-checksum`. Its incremental checksum
-remains available as `vonk_serialization::crc32c`.
+For incremental checksums, import `vonk_checksum::crc32c` directly.
 
 ```rust
 use vonk_serialization::{Decoder, Encoder, Error, decode, encode};

@@ -88,7 +88,7 @@ writable directory. On Windows the default uses `USERPROFILE` if `HOME` is unset
 
 - `run.vonkreplay` stores the seed, rules and ordered commands for every tick,
   including idle ticks. The recording holds up to two hours of simulation and
-  64 commands per tick. Loading validates the [portable replay](../../crates/vonk-event/FORMAT.md)
+  64 commands per tick. Loading validates the [portable replay](../../crates/vonk-recording/FORMAT.md)
   and reconstructs the game before replacing the current session.
 - `best.bin` holds the highest score separately. `best.bin.lock` coordinates
   writers; the operating system releases the lock when a writer exits.

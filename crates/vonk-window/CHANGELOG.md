@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Added
+
+- `Window::audio` provides a desktop `AudioOutput` for managing the sample queue independently of drawing.
+
+### Changed
+
+- **Breaking:** Call `queue_audio`, `clear_audio` and `queued_samples` on `window.audio()` instead of `window`.
+
+- **Breaking for minimal builds:** When disabling defaults, use `desktop,audio` for the playback queue. `desktop` alone now skips audio device initialization.
+
 ## Development history
 
 - 2026-12-26 (`9b213b6`): Tied frame and atlas texture lifetimes to their creator for SDL2 0.39.

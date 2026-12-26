@@ -2,8 +2,25 @@
 
 ## Unreleased
 
+### Added
+
+- Select `foundation` for basic utilities, `world` for scene and entity systems with physics and tilemaps, or `full` for every engine group including desktop, GPU and debug tools.
+- `audio` works on its own for mixing and enables playback when combined with `desktop`.
+
+- Enable `geometry`, `collision` or `spatial` independently.
+- `standard` exposes `collection` and `string`, also available separately. `data` exports `checksum`.
+
 - Added a default `standard` feature and smaller feature groups for applications that disable defaults. Enable `session` for recording and playback.
-- Enable `hierarchy` or `prefab` explicitly if you previously relied on `ecs` for those exports. Enable `queries` for geometry, spatial and collision APIs previously included with `render3d`.
+- `rules` alone keeps rankings in memory. Add `data` to load and save scores.
+
+### Changed
+
+- **Breaking for minimal builds:** Add `audio` explicitly to `presentation`, `platform` or `desktop` if you use the mixer or playback device. Default builds still include audio.
+
+- With defaults disabled, run `replay` with `--features session,data,collection,string`. Add `collision,spatial` for the collision demonstration.
+
+- **Breaking:** Enable `hierarchy` or `prefab` explicitly if you previously relied on `ecs` for those exports. Select `collision` and `spatial` explicitly for both query engines. Each includes `geometry`.
+- **Breaking:** Import stores, streams, snapshots and replay through `vonk_core::recording` with `session`. Import `crc32c` through `vonk_core::checksum` with `data`.
 
 ## Development history
 

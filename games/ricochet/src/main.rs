@@ -38,9 +38,8 @@ struct Screen {
 
 impl Screen {
     fn label(&mut self, text: &str, cx: i32, y: i32, size: u32, color: Color) {
-        let half = (self.font.measure(text, size).0 / 2) as i32;
         self.font
-            .draw(&mut self.canvas, text, cx - half, y, size, color);
+            .draw_centered(&mut self.canvas, text, cx, y, size, color);
     }
 
     fn bar(&mut self, x: i32, y: i32, w: u32, h: u32, ink: Color) {
@@ -125,7 +124,7 @@ impl Screen {
             );
         }
         #[cfg(feature = "ecs")]
-        for (_, (p, life)) in g.sparks.query::<(vonk_math::Point2, u8)>() {
+        for (_, (p, life)) in g.sparks.query::<(vonk_core::math::Point2, u8)>() {
             self.canvas
                 .diamond(p.x as i32, p.y as i32, u32::from(*life) / 8, GOLD);
         }
@@ -312,7 +311,7 @@ fn main() -> Result<()> {
     screen.draw(&game);
     if smoke {
         #[cfg(not(feature = "sprites"))]
-        if vonk_checksum::crc32c(0, screen.canvas.pixels()) != 0x9d71_d99f {
+        if vonk_core::checksum::crc32c(0, screen.canvas.pixels()) != 0x9d71_d99f {
             return Err("initial RGB frame changed".into());
         }
         runtime::advance(&mut game, [Event::Button(Button::Key(Key::Space), true)], 0)?;

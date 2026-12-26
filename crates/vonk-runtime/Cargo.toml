@@ -10,12 +10,24 @@ description = "Desktop and headless frame execution"
 workspace = true
 
 [dependencies]
+vonk-app.workspace = true
+vonk-audio = { workspace = true, optional = true }
 vonk-render = {workspace=true,optional=true}
 vonk-window.workspace = true
 
 [features]
+default = ["audio"]
+audio = ["dep:vonk-audio", "vonk-window/audio"]
 gpu = ["desktop","vonk-window/gpu","dep:vonk-render"]
 desktop = ["vonk-window/desktop"]
+
+[dev-dependencies]
+criterion.workspace = true
+
+[[bench]]
+name = "vonk-runtime"
+harness = false
+required-features = ["audio"]
 
 [[test]]
 name = "lib"

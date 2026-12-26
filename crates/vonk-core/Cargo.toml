@@ -19,7 +19,26 @@ standard = ["foundation","simulation","data","presentation","audio","platform","
 foundation = ["math","collection","string","dep:vonk-id","dep:vonk-random","dep:vonk-time"]
 world = ["prefab","physics","tilemap","dep:vonk-scene","dep:vonk-state"]
 audio = ["dep:vonk-audio","vonk-runtime?/audio","vonk-window?/audio"]
-full = ["standard","world","collision","spatial","render3d","gpu","debug-tools"]
+full = [
+    "standard","world","collision","spatial","render3d","gpu","debug-tools",
+    "camera","chunk","field","flow","graph","ledger","network","noise",
+    "placement","region","resource","routing","snap","spline","terrain",
+]
+camera = ["dep:vonk-camera", "math"]
+chunk = ["dep:vonk-chunk"]
+field = ["dep:vonk-field", "math"]
+flow = ["dep:vonk-flow"]
+graph = ["dep:vonk-graph"]
+ledger = ["dep:vonk-ledger"]
+network = ["dep:vonk-network", "math"]
+noise = ["dep:vonk-noise"]
+placement = ["dep:vonk-placement"]
+region = ["dep:vonk-region", "math"]
+resource = ["dep:vonk-resource"]
+routing = ["dep:vonk-routing"]
+snap = ["dep:vonk-snap", "math"]
+spline = ["dep:vonk-spline", "math"]
+terrain = ["dep:vonk-terrain"]
 render3d = ["presentation", "math", "vonk-render/render3d"]
 gpu = ["desktop","presentation","vonk-runtime/gpu","vonk-window/gpu"]
 desktop = ["platform","vonk-window/desktop", "vonk-runtime/desktop"]
@@ -43,6 +62,21 @@ math = ["dep:vonk-math"]
 debug-tools = ["session", "presentation", "dep:vonk-debug"]
 
 [dependencies]
+vonk-camera = { workspace = true, optional = true }
+vonk-chunk = { workspace = true, optional = true }
+vonk-field = { workspace = true, optional = true }
+vonk-flow = { workspace = true, optional = true }
+vonk-graph = { workspace = true, optional = true }
+vonk-ledger = { workspace = true, optional = true }
+vonk-network = { workspace = true, optional = true }
+vonk-noise = { workspace = true, optional = true }
+vonk-placement = { workspace = true, optional = true }
+vonk-region = { workspace = true, optional = true }
+vonk-resource = { workspace = true, optional = true }
+vonk-routing = { workspace = true, optional = true }
+vonk-snap = { workspace = true, optional = true }
+vonk-spline = { workspace = true, optional = true }
+vonk-terrain = { workspace = true, optional = true }
 vonk-event = { workspace = true, optional = true }
 vonk-time = { workspace = true, optional = true }
 vonk-id = { workspace = true, optional = true }

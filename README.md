@@ -58,7 +58,7 @@ score and hull indicators.
 
 ## Packages
 
-The [workspace](Cargo.toml) contains 41 engine and tool packages and
+The [workspace](Cargo.toml) contains 56 engine and tool packages and
 [seven games](#games). Select a package name for its setup, examples and API.
 Use hyphens in
 [Cargo.toml](Cargo.toml) (`vonk-collection`) and underscores
@@ -70,7 +70,8 @@ Each package has a `CHANGELOG.md` beside its `Cargo.toml`, including
 refer to Git commits; their dates do not imply publication.
 
 [Foundations](#foundations) · [Geometry and collision](#geometry-and-collision) ·
-[Simulation](#simulation) · [Game rules](#game-rules) ·
+[Simulation](#simulation) · [World building and infrastructure](#world-building-and-infrastructure) ·
+[Game rules](#game-rules) ·
 [Data and persistence](#data-and-persistence) · [Presentation](#presentation) ·
 [Application and platform](#application-and-platform) ·
 [Engine and tools](#engine-and-tools) · [Games](#games)
@@ -107,6 +108,30 @@ refer to Git commits; their dates do not imply publication.
 | [vonk-recording](crates/vonk-recording/README.md) | Confirmed streams, snapshots, replay, [file formats](crates/vonk-recording/FORMAT.md), in-memory storage and optional SQLite. |
 | [vonk-session](crates/vonk-session/README.md) | Seeded simulations, ordered command recording, portable saves and independent playback. |
 | [vonk-state](crates/vonk-state/README.md) | Guarded state transitions. |
+
+### World building and infrastructure
+
+These modules are individually selectable through `vonk-core`. For example,
+enable `network`, `graph` and `routing` to edit road junctions and calculate
+trips. Add `flow` to allocate capacity on the same roads.
+
+| Package | Purpose |
+|---|---|
+| [vonk-camera](crates/vonk-camera/README.md) | Orbit, pan, zoom and project a map in perspective or orthographic view. |
+| [vonk-chunk](crates/vonk-chunk/README.md) | Partition signed cell coordinates, load sparse chunks and track changed keys. |
+| [vonk-field](crates/vonk-field/README.md) | Sample scalar and vector fields, diffuse scalar influence and normalize heatmaps. |
+| [vonk-flow](crates/vonk-flow/README.md) | Distribute supply over directed capacity limits and report shortages and bottlenecks. |
+| [vonk-graph](crates/vonk-graph/README.md) | Store weighted edges, test reachability and find connected components. |
+| [vonk-ledger](crates/vonk-ledger/README.md) | Record income, expenses and transfers in integer units. |
+| [vonk-network](crates/vonk-network/README.md) | Edit planar junctions and segments while preserving unaffected handles. |
+| [vonk-noise](crates/vonk-noise/README.md) | Sample seeded Perlin, simplex and fractal noise in two dimensions. |
+| [vonk-placement](crates/vonk-placement/README.md) | Preview rotated cell footprints with bounds, occupancy and custom checks. |
+| [vonk-region](crates/vonk-region/README.md) | Test containment and adjacency and split convex districts. |
+| [vonk-resource](crates/vonk-resource/README.md) | Produce, consume and convert bounded resource quantities atomically. |
+| [vonk-routing](crates/vonk-routing/README.md) | Find and cache complete least-cost trips with edge restrictions. |
+| [vonk-snap](crates/vonk-snap/README.md) | Snap edits to grid lines, angles, vertices and sampled curves. |
+| [vonk-spline](crates/vonk-spline/README.md) | Sample planar Bézier and Catmull–Rom segments by parameter or distance. |
+| [vonk-terrain](crates/vonk-terrain/README.md) | Query heights and slopes, deform terrain and simulate erosion. |
 
 ### Game rules
 
@@ -316,7 +341,9 @@ Only the third requires [desktop setup](#build-from-source).
 | `world` | ECS, hierarchy, prefabs, scenes, state, physics and tilemaps without a runtime or renderer. |
 | `presentation` | Animation, particles, rendering and bitmap text. |
 | `audio` | Standalone mono mixing. With `platform` it adds mixer controls; with `desktop` it also enables device playback. |
-| `full` | `standard`, `world`, `collision`, `spatial`, `render3d`, `gpu` and `debug-tools`. Requires the [desktop prerequisites](#build-from-source). |
+| `camera`, `field`, `network`, `region`, `snap`, `spline` | Each enables its namesake module and `math`. |
+| `chunk`, `flow`, `graph`, `ledger`, `noise`, `placement`, `resource`, `routing`, `terrain` | Each enables just its namesake module. |
+| `full` | `standard`, `world`, `collision`, `spatial`, `render3d`, `gpu`, `debug-tools` and all [world building and infrastructure](#world-building-and-infrastructure) features. Requires the [desktop prerequisites](#build-from-source). |
 | `desktop` | Windowed gameplay with SDL2 and input events. `standard` includes `audio`; when disabling defaults, add `audio` explicitly for sound. |
 | `gpu` | `desktop` plus [native scene presentation](#optional-native-presentation) with an RGB fallback. |
 | `debug-tools` | [Debug overlays and replay inspection](#debugging-and-replay) through `vonk_core::debug`. |
@@ -348,6 +375,10 @@ for common query traits. Import concrete shapes and indexes explicitly.
 | Operation | Import path | Examples |
 |---|---|---|
 | Application lifecycle | `vonk_app` | `App`, `Lifecycle` |
+| Map editing | `vonk_camera`, `vonk_snap`, `vonk_spline`, `vonk_placement`, `vonk_region` | Orbit a site, snap a road, check a building footprint. |
+| World data | `vonk_chunk`, `vonk_field`, `vonk_noise`, `vonk_terrain` | Generate an elevation map and update local influence. |
+| Infrastructure | `vonk_network`, `vonk_graph`, `vonk_routing`, `vonk_flow` | Edit junctions, route trips and distribute supplies. |
+| Accounting | `vonk_resource`, `vonk_ledger` | Convert stock and post payments. |
 | Loop and presentation | `vonk_runtime` | `Application`, `advance`, `View`, `run` (`desktop`) |
 | Platform events and windows | `vonk_window` | `Event`, `Window` (`desktop`) |
 | Input and menus | `vonk_input`, `vonk_ui` | `Button`, `Key`, `Input`; `Menu`, `vertical` |

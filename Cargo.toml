@@ -25,6 +25,23 @@ members = [
     "crates/vonk-session",
     "crates/vonk-state",
 
+    # World building and infrastructure
+    "crates/vonk-camera",
+    "crates/vonk-chunk",
+    "crates/vonk-field",
+    "crates/vonk-flow",
+    "crates/vonk-graph",
+    "crates/vonk-ledger",
+    "crates/vonk-network",
+    "crates/vonk-noise",
+    "crates/vonk-placement",
+    "crates/vonk-region",
+    "crates/vonk-resource",
+    "crates/vonk-routing",
+    "crates/vonk-snap",
+    "crates/vonk-spline",
+    "crates/vonk-terrain",
+
     # Game rules
     "crates/vonk-board",
     "crates/vonk-pathfinding",
@@ -76,6 +93,21 @@ edition = "2024"
 rust-version = "1.101"
 
 [workspace.dependencies]
+vonk-camera = { path = "crates/vonk-camera", version = "0.1.0" }
+vonk-chunk = { path = "crates/vonk-chunk", version = "0.1.0" }
+vonk-field = { path = "crates/vonk-field", version = "0.1.0" }
+vonk-flow = { path = "crates/vonk-flow", version = "0.1.0" }
+vonk-graph = { path = "crates/vonk-graph", version = "0.1.0" }
+vonk-ledger = { path = "crates/vonk-ledger", version = "0.1.0" }
+vonk-network = { path = "crates/vonk-network", version = "0.1.0" }
+vonk-noise = { path = "crates/vonk-noise", version = "0.1.0" }
+vonk-placement = { path = "crates/vonk-placement", version = "0.1.0" }
+vonk-region = { path = "crates/vonk-region", version = "0.1.0" }
+vonk-resource = { path = "crates/vonk-resource", version = "0.1.0" }
+vonk-routing = { path = "crates/vonk-routing", version = "0.1.0" }
+vonk-snap = { path = "crates/vonk-snap", version = "0.1.0" }
+vonk-spline = { path = "crates/vonk-spline", version = "0.1.0" }
+vonk-terrain = { path = "crates/vonk-terrain", version = "0.1.0" }
 criterion = { version = "0.8", default-features = false, features = ["cargo_bench_support"] }
 vonk-physics = { path = "crates/vonk-physics", version = "0.1.0" }
 vonk-hierarchy = { path = "crates/vonk-hierarchy", version = "0.1.0" }

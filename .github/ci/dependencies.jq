@@ -3,6 +3,8 @@ def allowed:
   {
     geometry: ["math"], spatial: ["geometry","math"], collision: ["geometry","math"],
     physics: ["collision","geometry","math"],
+    camera: ["math"], field: ["math"], network: ["math"],
+    region: ["math"], snap: ["math"], spline: ["math"],
     ecs: ["id"], hierarchy: ["ecs","math"], prefab: ["ecs","hierarchy"],
     recording: ["checksum","storage"], session: ["recording"],
     debug: ["checksum","render","session","text"],

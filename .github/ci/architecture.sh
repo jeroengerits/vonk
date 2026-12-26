@@ -23,7 +23,17 @@ check_features() {
     cargo test "${args[@]}" --quiet --test features
 }
 check_features "" ""
+cargo test --locked --quiet -p vonk-core --no-default-features --features network,graph,routing,flow --test features
 check_features math "vonk-math"
+for feature in chunk flow graph ledger noise placement resource routing terrain; do
+    check_features "$feature" "vonk-$feature"
+done
+for feature in camera field; do
+    check_features "$feature" "vonk-$feature vonk-math"
+done
+for feature in network region snap spline; do
+    check_features "$feature" "vonk-math vonk-$feature"
+done
 check_features geometry "vonk-geometry vonk-math"
 check_features collision "vonk-collision vonk-geometry vonk-math"
 check_features spatial "vonk-geometry vonk-math vonk-spatial"
@@ -41,5 +51,5 @@ check_features platform,audio "vonk-app vonk-audio vonk-input vonk-runtime vonk-
 check_features desktop,audio "vonk-app vonk-audio vonk-input vonk-runtime vonk-time vonk-ui vonk-window"
 check_features gpu "vonk-animation vonk-app vonk-input vonk-particle vonk-render vonk-runtime vonk-text vonk-time vonk-ui vonk-window"
 cargo test --locked --quiet -p vonk-runtime --no-default-features --test lib
-check_features full "vonk-animation vonk-app vonk-asset vonk-audio vonk-board vonk-checksum vonk-collection vonk-collision vonk-config vonk-debug vonk-ecs vonk-event vonk-geometry vonk-hierarchy vonk-id vonk-input vonk-math vonk-particle vonk-pathfinding vonk-physics vonk-prefab vonk-random vonk-recording vonk-render vonk-runtime vonk-scene vonk-score vonk-serialization vonk-session vonk-spatial vonk-state vonk-storage vonk-string vonk-text vonk-tilemap vonk-time vonk-ui vonk-window"
+check_features full "vonk-animation vonk-app vonk-asset vonk-audio vonk-board vonk-camera vonk-checksum vonk-chunk vonk-collection vonk-collision vonk-config vonk-debug vonk-ecs vonk-event vonk-field vonk-flow vonk-geometry vonk-graph vonk-hierarchy vonk-id vonk-input vonk-ledger vonk-math vonk-network vonk-noise vonk-particle vonk-pathfinding vonk-physics vonk-placement vonk-prefab vonk-random vonk-recording vonk-region vonk-render vonk-resource vonk-routing vonk-runtime vonk-scene vonk-score vonk-serialization vonk-session vonk-snap vonk-spatial vonk-spline vonk-state vonk-storage vonk-string vonk-terrain vonk-text vonk-tilemap vonk-time vonk-ui vonk-window"
 echo "Workspace dependency policy and isolated engine builds passed."

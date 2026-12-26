@@ -27,8 +27,12 @@ pub use vonk_asset as asset;
 pub use vonk_audio as audio;
 #[cfg(feature = "rules")]
 pub use vonk_board as board;
+#[cfg(feature = "camera")]
+pub use vonk_camera as camera;
 #[cfg(feature = "data")]
 pub use vonk_checksum as checksum;
+#[cfg(feature = "chunk")]
+pub use vonk_chunk as chunk;
 #[cfg(feature = "collection")]
 pub use vonk_collection as collection;
 #[cfg(feature = "collision")]
@@ -41,30 +45,50 @@ pub use vonk_debug as debug;
 pub use vonk_ecs as ecs;
 #[cfg(feature = "simulation")]
 pub use vonk_event as event;
+#[cfg(feature = "field")]
+pub use vonk_field as field;
+#[cfg(feature = "flow")]
+pub use vonk_flow as flow;
 #[cfg(feature = "geometry")]
 pub use vonk_geometry as geometry;
+#[cfg(feature = "graph")]
+pub use vonk_graph as graph;
 #[cfg(feature = "hierarchy")]
 pub use vonk_hierarchy as hierarchy;
 #[cfg(any(feature = "simulation", feature = "foundation"))]
 pub use vonk_id as id;
 #[cfg(feature = "platform")]
 pub use vonk_input as input;
+#[cfg(feature = "ledger")]
+pub use vonk_ledger as ledger;
 #[cfg(feature = "math")]
 pub use vonk_math as math;
+#[cfg(feature = "network")]
+pub use vonk_network as network;
+#[cfg(feature = "noise")]
+pub use vonk_noise as noise;
 #[cfg(feature = "presentation")]
 pub use vonk_particle as particle;
 #[cfg(feature = "rules")]
 pub use vonk_pathfinding as pathfinding;
 #[cfg(feature = "physics")]
 pub use vonk_physics as physics;
+#[cfg(feature = "placement")]
+pub use vonk_placement as placement;
 #[cfg(feature = "prefab")]
 pub use vonk_prefab as prefab;
 #[cfg(any(feature = "simulation", feature = "foundation"))]
 pub use vonk_random as random;
 #[cfg(feature = "session")]
 pub use vonk_recording as recording;
+#[cfg(feature = "region")]
+pub use vonk_region as region;
 #[cfg(feature = "presentation")]
 pub use vonk_render as render;
+#[cfg(feature = "resource")]
+pub use vonk_resource as resource;
+#[cfg(feature = "routing")]
+pub use vonk_routing as routing;
 #[cfg(feature = "platform")]
 pub use vonk_runtime as runtime;
 #[cfg(any(feature = "simulation", feature = "world"))]
@@ -75,14 +99,20 @@ pub use vonk_score as score;
 pub use vonk_serialization as serialization;
 #[cfg(feature = "session")]
 pub use vonk_session as session;
+#[cfg(feature = "snap")]
+pub use vonk_snap as snap;
 #[cfg(feature = "spatial")]
 pub use vonk_spatial as spatial;
+#[cfg(feature = "spline")]
+pub use vonk_spline as spline;
 #[cfg(any(feature = "simulation", feature = "world"))]
 pub use vonk_state as state;
 #[cfg(feature = "data")]
 pub use vonk_storage as storage;
 #[cfg(feature = "string")]
 pub use vonk_string as string;
+#[cfg(feature = "terrain")]
+pub use vonk_terrain as terrain;
 #[cfg(feature = "presentation")]
 pub use vonk_text as text;
 #[cfg(feature = "tilemap")]

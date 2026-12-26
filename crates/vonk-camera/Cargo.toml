@@ -1,0 +1,24 @@
+[package]
+name = "vonk-camera"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "Camera: map navigation"
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+criterion.workspace = true
+
+[[bench]]
+name = "vonk-camera"
+harness = false
+
+[[test]]
+name = "lib"
+path = "src/lib.test.rs"
+
+[dependencies]
+vonk-math.workspace = true

@@ -4,6 +4,28 @@ Start here to combine Vonk systems in one game. The default `standard`
 feature includes simulation, persistence, rendering, audio, input and game
 rules. You can run a simulation without opening a window.
 
+## Choose world building modules
+
+Each feature exposes a module with the same name. For example, a headless
+transport simulator under `games/<name>` can enable just the modules it uses:
+
+```toml
+[dependencies]
+vonk-core = { path = "../../crates/vonk-core", default-features = false, features = ["network", "graph", "routing", "flow"] }
+```
+
+Use `vonk_core::network` for editable junctions. Map live junctions to dense
+indices when building a `vonk_core::graph` snapshot. Give `vonk_core::routing`
+travel costs and `vonk_core::flow` separate capacities. Preserve the order of
+parallel edges so a closure can target one road. Rebuild the snapshot and
+invalidate cached trips after edits.
+
+For terrain generation combine `noise`, `terrain` and `chunk`. Use `field`
+for local influence, `camera` for navigation and `region`, `placement`, `snap`
+and `spline` for editing. Use `resource` for physical quantities and `ledger`
+for payments. The six modules `camera`, `field`, `network`, `region`, `snap`
+and `spline` also enable `math`. All fifteen are included in `full`.
+
 ## Drive a simulation clock
 
 ```rust

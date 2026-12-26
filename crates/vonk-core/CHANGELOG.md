@@ -4,6 +4,11 @@
 
 ### Added
 
+- Select `camera`, `chunk`, `field`, `flow`, `graph`, `ledger`, `network`,
+  `noise`, `placement`, `region`, `resource`, `routing`, `snap`, `spline`
+  and `terrain` individually for world building and infrastructure simulations.
+  `full` includes all fifteen modules. The default feature set is unchanged.
+
 - [Getting started guide](README.md) for fixed updates, feature selection and examples.
 
 - Select `foundation` for basic utilities, `world` for scene and entity systems with physics and tilemaps, or `full` for every engine group including desktop, GPU and debug tools.

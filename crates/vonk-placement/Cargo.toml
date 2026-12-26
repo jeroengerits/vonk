@@ -1,0 +1,21 @@
+[package]
+name = "vonk-placement"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "Placement: construction previews"
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+criterion.workspace = true
+
+[[bench]]
+name = "vonk-placement"
+harness = false
+
+[[test]]
+name = "lib"
+path = "src/lib.test.rs"

@@ -16,6 +16,10 @@ edge() {
 edge allow vonk-collision vonk-spatial dev
 edge deny vonk-collision vonk-spatial normal
 edge deny vonk-math external normal
+edge allow vonk-network vonk-math normal
+edge deny vonk-network vonk-routing normal
+edge deny vonk-flow vonk-graph normal
+edge deny vonk-routing vonk-graph normal
 edge deny vonk-geometry vonk-collision dev
 edge deny vonk-recording vonk-event normal
 edge deny vonk-event vonk-recording normal

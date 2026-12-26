@@ -692,8 +692,23 @@ name = "vonk-board"
 version = "0.1.0"
 
 [[package]]
+name = "vonk-camera"
+version = "0.1.0"
+dependencies = [
+ "criterion",
+ "vonk-math",
+]
+
+[[package]]
 name = "vonk-checksum"
 version = "0.1.0"
+
+[[package]]
+name = "vonk-chunk"
+version = "0.1.0"
+dependencies = [
+ "criterion",
+]
 
 [[package]]
 name = "vonk-collection"
@@ -728,34 +743,49 @@ dependencies = [
  "vonk-asset",
  "vonk-audio",
  "vonk-board",
+ "vonk-camera",
  "vonk-checksum",
+ "vonk-chunk",
  "vonk-collection",
  "vonk-collision",
  "vonk-config",
  "vonk-debug",
  "vonk-ecs",
  "vonk-event",
+ "vonk-field",
+ "vonk-flow",
  "vonk-geometry",
+ "vonk-graph",
  "vonk-hierarchy",
  "vonk-id",
  "vonk-input",
+ "vonk-ledger",
  "vonk-math",
+ "vonk-network",
+ "vonk-noise",
  "vonk-particle",
  "vonk-pathfinding",
  "vonk-physics",
+ "vonk-placement",
  "vonk-prefab",
  "vonk-random",
  "vonk-recording",
+ "vonk-region",
  "vonk-render",
+ "vonk-resource",
+ "vonk-routing",
  "vonk-runtime",
  "vonk-scene",
  "vonk-score",
  "vonk-serialization",
  "vonk-session",
+ "vonk-snap",
  "vonk-spatial",
+ "vonk-spline",
  "vonk-state",
  "vonk-storage",
  "vonk-string",
+ "vonk-terrain",
  "vonk-text",
  "vonk-tilemap",
  "vonk-time",
@@ -794,10 +824,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "vonk-field"
+version = "0.1.0"
+dependencies = [
+ "criterion",
+ "vonk-math",
+]
+
+[[package]]
+name = "vonk-flow"
+version = "0.1.0"
+dependencies = [
+ "criterion",
+]
+
+[[package]]
 name = "vonk-geometry"
 version = "0.1.0"
 dependencies = [
  "vonk-math",
+]
+
+[[package]]
+name = "vonk-graph"
+version = "0.1.0"
+dependencies = [
+ "criterion",
 ]
 
 [[package]]
@@ -818,7 +870,29 @@ name = "vonk-input"
 version = "0.1.0"
 
 [[package]]
+name = "vonk-ledger"
+version = "0.1.0"
+dependencies = [
+ "criterion",
+]
+
+[[package]]
 name = "vonk-math"
+version = "0.1.0"
+dependencies = [
+ "criterion",
+]
+
+[[package]]
+name = "vonk-network"
+version = "0.1.0"
+dependencies = [
+ "criterion",
+ "vonk-math",
+]
+
+[[package]]
+name = "vonk-noise"
 version = "0.1.0"
 dependencies = [
  "criterion",
@@ -847,6 +921,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "vonk-placement"
+version = "0.1.0"
+dependencies = [
+ "criterion",
+]
+
+[[package]]
 name = "vonk-prefab"
 version = "0.1.0"
 dependencies = [
@@ -871,12 +952,34 @@ dependencies = [
 ]
 
 [[package]]
+name = "vonk-region"
+version = "0.1.0"
+dependencies = [
+ "criterion",
+ "vonk-math",
+]
+
+[[package]]
 name = "vonk-render"
 version = "0.1.0"
 dependencies = [
  "criterion",
  "vonk-animation",
  "vonk-math",
+]
+
+[[package]]
+name = "vonk-resource"
+version = "0.1.0"
+dependencies = [
+ "criterion",
+]
+
+[[package]]
+name = "vonk-routing"
+version = "0.1.0"
+dependencies = [
+ "criterion",
 ]
 
 [[package]]
@@ -931,10 +1034,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "vonk-snap"
+version = "0.1.0"
+dependencies = [
+ "criterion",
+ "vonk-math",
+]
+
+[[package]]
 name = "vonk-spatial"
 version = "0.1.0"
 dependencies = [
  "vonk-geometry",
+ "vonk-math",
+]
+
+[[package]]
+name = "vonk-spline"
+version = "0.1.0"
+dependencies = [
+ "criterion",
  "vonk-math",
 ]
 
@@ -953,6 +1072,13 @@ dependencies = [
 [[package]]
 name = "vonk-string"
 version = "0.1.0"
+
+[[package]]
+name = "vonk-terrain"
+version = "0.1.0"
+dependencies = [
+ "criterion",
+]
 
 [[package]]
 name = "vonk-text"

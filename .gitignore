@@ -15,7 +15,8 @@ target/
 .cargo/credentials.toml
 
 # AI assistants and local instructions
-/PLANS/
+/PLANS/*
+!/PLANS/*.md
 AGENTS.md
 !/AGENTS.md
 AGENTS.local.md

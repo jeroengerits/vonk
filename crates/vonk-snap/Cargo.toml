@@ -1,0 +1,24 @@
+[package]
+name = "vonk-snap"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "Snap: precise editing"
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+criterion.workspace = true
+
+[[bench]]
+name = "vonk-snap"
+harness = false
+
+[[test]]
+name = "lib"
+path = "src/lib.test.rs"
+
+[dependencies]
+vonk-math.workspace = true

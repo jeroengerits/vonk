@@ -1,0 +1,9 @@
+# vonk-pathfinding changelog
+
+## Unreleased
+
+- Added `next_step_by` for finite unweighted graphs. Supply neighbors in priority order to break ties between shortest routes.
+
+## Development history
+
+- 2026-12-25 (`0ae1ed9`): Added `next_step` to find the first move on a shortest passable board route using four-way neighbor order.

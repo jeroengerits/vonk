@@ -41,6 +41,11 @@ Cargo package names use hyphens (`vonk-collection`). Rust imports use underscore
 (`vonk_collection::prelude::*`). The groups below follow the workspace
 [manifest](Cargo.toml). See [Imports](#imports) for public entry points.
 
+Each package has a `CHANGELOG.md` beside its `Cargo.toml`, including
+[the engine](crates/vonk-core/CHANGELOG.md) and [games](games/relay/CHANGELOG.md).
+`Unreleased` tracks changes for the next release. Dated development entries
+refer to Git commits; their dates do not imply publication.
+
 [Foundations](#foundations) · [Geometry and collision](#geometry-and-collision) ·
 [Simulation](#simulation) · [Game rules](#game-rules) ·
 [Data and persistence](#data-and-persistence) · [Presentation](#presentation) ·

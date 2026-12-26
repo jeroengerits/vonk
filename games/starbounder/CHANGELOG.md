@@ -1,0 +1,8 @@
+# Starbounder changelog
+
+## Unreleased
+
+## Development history
+
+- 2026-12-25 (`8ace421`): Integrated optional sprite rendering and frame timing diagnostics.
+- 2026-12-25 (`65c4014`): Added three asteroid fields where players must reach each jump gate before running out of fuel or losing their hull.

@@ -8,6 +8,14 @@ Keep `vonk_math` free of runtime dependencies. `vonk_geometry` depends on `vonk_
 
 Use private implementation modules and explicit root exports. Preserve `vonk_math::prelude`, `vonk_geometry::prelude` and `vonk_collection::prelude`. Import shapes, algorithms and query traits (including `Distance` on math types) from `vonk_geometry`, and grids and indexes from `vonk_spatial`. See the [import table](README.md#imports).
 
+## Changelogs
+
+Give each new package, including games, a `CHANGELOG.md` beside its manifest.
+For each user-visible change, update `## Unreleased` in every affected package
+in the same change. Describe the effect on callers or players and include
+migration steps for breaking changes. On release, move the entries under the
+confirmed version and date and keep an empty `## Unreleased` at the top.
+
 ## Game creation
 
 For original game design, prototypes, complete games, substantial expansions, polish or whole-game reviews, use [vonk-game-development](.opencode/skills/vonk-game-development/SKILL.md). Follow the requested stopping point. Design and review alone leave files unchanged. Use the [workflow guide](docs/game-development/README.md) to distinguish maintained games from isolated console drafts. Route focused fixes directly to maintenance.

@@ -48,8 +48,6 @@ def check_latest($name; $locked):
     map(select((.name | ascii_downcase) == ($name | ascii_downcase) and .yanked == false)
         | .vers | select(split("+")[0] | contains("-") | not)) |
     (max_by(precedence) // error("No stable registry releases for \($name)")) as $latest |
-    if $name == "sdl2" and $locked == "0.38.1" and $latest == "0.39.0"
-    then "sdl2: retaining 0.38.1 because 0.39.0 fails to compile with unsafe_textures (E0107)."
-    elif ($latest | precedence) > ($locked | precedence)
+    if ($latest | precedence) > ($locked | precedence)
     then error("\($name): locked \($locked), latest stable \($latest); review the manifest requirement")
     else "\($name): \($locked) is current." end;

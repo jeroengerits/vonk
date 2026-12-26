@@ -15,6 +15,22 @@ use super::{Error, Event, frame::Frame};
 const SAMPLE_RATE: i32 = 48_000;
 const MAX_SAMPLES: usize = SAMPLE_RATE as usize / 10;
 
+struct Textures<'a> {
+    frame: Texture<'a>,
+    #[cfg(feature = "gpu")]
+    atlas: Option<Texture<'a>>,
+}
+
+type Creator = sdl2::render::TextureCreator<sdl2::video::WindowContext>;
+
+self_cell::self_cell!(
+    struct TextureCache {
+        owner: Creator,
+        #[covariant]
+        dependent: Textures,
+    }
+);
+
 /// A resizable desktop window owning the process event pump and optional audio queue.
 ///
 /// Create and use a single window on the main thread. Dropping it releases
@@ -32,11 +48,7 @@ const MAX_SAMPLES: usize = SAMPLE_RATE as usize / 10;
 /// # Ok::<(), vonk_window::Error>(())
 /// ```
 pub struct Window {
-    // Keep this texture private to its creating canvas. The renderer releases
-    // its textures before dropping its reference to the native window.
-    texture: Texture,
-    #[cfg(feature = "gpu")]
-    atlas: Option<Texture>,
+    textures: TextureCache,
     #[cfg(feature = "gpu")]
     lost: bool,
     canvas: WindowCanvas,
@@ -72,9 +84,16 @@ impl Window {
         };
         let initialize = |builder: sdl2::render::CanvasBuilder| {
             let canvas = builder.build().map_err(|e| Error::Video(e.to_string()))?;
-            let texture = canvas
-                .create_texture_streaming(PixelFormatEnum::RGB24, width, height)
-                .map_err(|e| Error::Video(e.to_string()))?;
+            let texture = TextureCache::try_new(canvas.texture_creator(), |creator| {
+                let frame = creator
+                    .create_texture_streaming(PixelFormatEnum::RGB24, width, height)
+                    .map_err(|e| Error::Video(e.to_string()))?;
+                Ok::<_, Error>(Textures {
+                    frame,
+                    #[cfg(feature = "gpu")]
+                    atlas: None,
+                })
+            })?;
             Ok::<_, Error>((canvas, texture))
         };
         #[cfg(feature = "gpu")]
@@ -94,10 +113,8 @@ impl Window {
         });
         Ok(Self {
             #[cfg(feature = "gpu")]
-            atlas: None,
-            #[cfg(feature = "gpu")]
             lost: false,
-            texture,
+            textures: texture,
             canvas,
             frame,
             pump,
@@ -295,19 +312,21 @@ impl Window {
         }
         if let Some(texture) = source {
             let (w, h, bytes) = texture.rgba();
-            if self.atlas.is_none() {
-                let mut atlas = self
-                    .canvas
-                    .create_texture_streaming(PixelFormatEnum::RGBA32, 1024, 1024)
-                    .map_err(|e| Error::Video(e.to_string()))?;
-                atlas.set_blend_mode(sdl2::render::BlendMode::Blend);
-                self.atlas = Some(atlas);
-            }
-            if let Some(atlas) = &mut self.atlas {
-                atlas
-                    .update(Rect::new(0, 0, w, h), bytes, w as usize * 4)
-                    .map_err(|e| Error::Video(e.to_string()))?;
-            }
+            self.textures.with_dependent_mut(|creator, textures| {
+                if textures.atlas.is_none() {
+                    let mut atlas = creator
+                        .create_texture_streaming(PixelFormatEnum::RGBA32, 1024, 1024)
+                        .map_err(|e| Error::Video(e.to_string()))?;
+                    atlas.set_blend_mode(sdl2::render::BlendMode::BLEND);
+                    textures.atlas = Some(atlas);
+                }
+                if let Some(atlas) = &mut textures.atlas {
+                    atlas
+                        .update(Rect::new(0, 0, w, h), bytes, w as usize * 4)
+                        .map_err(|e| Error::Video(e.to_string()))?;
+                }
+                Ok::<_, Error>(())
+            })?;
         }
         self.canvas.set_draw_color(rgb(clear));
         self.canvas.clear();
@@ -327,7 +346,7 @@ impl Window {
                 }
                 Paint::Image(sprite) => {
                     let (x, y, w, h) = sprite.source().1.parts();
-                    let Some(atlas) = &self.atlas else {
+                    let Some(atlas) = &self.textures.borrow_dependent().atlas else {
                         return Ok(false);
                     };
                     self.canvas
@@ -359,13 +378,13 @@ impl Window {
         let Some(view) = self.frame.viewport(self.drawable()?) else {
             return Ok(());
         };
-        self.texture
-            .update(None, rgb, self.frame.pitch())
+        self.textures
+            .with_dependent_mut(|_, textures| textures.frame.update(None, rgb, self.frame.pitch()))
             .map_err(|e| Error::Video(e.to_string()))?;
         let dest = Rect::new(view.x, view.y, view.width, view.height);
         self.canvas.fill_rect(None).map_err(Error::Video)?;
         self.canvas
-            .copy(&self.texture, None, dest)
+            .copy(&self.textures.borrow_dependent().frame, None, dest)
             .map_err(Error::Video)?;
         self.canvas.present();
         Ok(())

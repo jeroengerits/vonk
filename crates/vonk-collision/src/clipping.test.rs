@@ -1,6 +1,29 @@
-use vonk_collision::Query;
+use vonk_collision::SpatialQuery as Query;
 use vonk_geometry::Aabb2;
 use vonk_math::Point2;
+
+/// Checks that later clipping planes cannot create a patch after removal of every incident vertex.
+#[test]
+fn clipping_an_empty_face_cannot_create_contacts_on_later_planes() {
+    use vonk_geometry::Obb3;
+    use vonk_math::{Point3, Radians, Rotation3, Vector3};
+    let half = Vector3::new(4., 0.1, 0.1);
+    let a = Obb3::try_new(Point3::ORIGIN, half, Rotation3::IDENTITY).unwrap();
+    let rotation = Rotation3::from_rotation_x(Radians::new(0.75))
+        * Rotation3::from_rotation_y(Radians::new(0.75))
+        * Rotation3::from_rotation_z(Radians::new(-1.5));
+    let b = Obb3::try_new(Point3::new(1.25, 2., 1.5), half, rotation).unwrap();
+    let q = Query::default();
+    assert_eq!(q.manifold(&a, &b), Ok(None));
+    let coarse = Query {
+        angular: 0.999999,
+        ..q
+    };
+    assert_eq!(
+        coarse.manifold(&a, &b),
+        Err(vonk_collision::CollisionError::Stalled)
+    );
+}
 
 /// Uses mirrored box placements to check contact depth and normal orientation.
 #[test]
@@ -39,8 +62,9 @@ fn rotated_corner_yields_one_contact_in_either_order() {
 
 /// Uses subdivided hull boundaries to verify that contact features represent whole faces.
 #[test]
-fn hull_faces_merge_collinear_edges() {
-    use vonk_geometry::ConvexPolygon;
+fn hull_faces_merge_triangles_and_collinear_edges() {
+    use vonk_geometry::{Aabb3, ConvexPolygon, ConvexPolyhedron};
+    use vonk_math::Point3;
     let q = Query::default();
     let polygon = ConvexPolygon::try_new(
         [[0., 0.], [0., 2.], [2., 2.], [2., 1.], [2., 0.]]
@@ -57,6 +81,17 @@ fn hull_faces_merge_collinear_edges() {
             .len(),
         2
     );
+    let corners: [_; 8] = std::array::from_fn(|i| {
+        Point3::new((i & 1) as f32, ((i >> 1) & 1) as f32, ((i >> 2) & 1) as f32)
+    });
+    let hull = ConvexPolyhedron::try_from_points(&corners).unwrap();
+    let b = Aabb3::try_new(Point3::new(1., 0., 0.), Point3::new(2., 1., 1.)).unwrap();
+    let m = q.manifold(&hull, &b).unwrap().unwrap();
+    assert_eq!(m.contacts.len(), 4);
+    for c in m.contacts {
+        assert_eq!(c.a, c.b);
+        assert_eq!(c.depth, 0.);
+    }
 }
 
 /// Separates an edge overlap of positive length from a single common endpoint.

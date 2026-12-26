@@ -27,6 +27,8 @@ fn barycentric_coordinates_match_scaled_cartesian_grid() {
     }
 }
 
+const TOLERANCE: f32 = 1e-6;
+
 /// Checks signed barycentric weights near an edge under reversal of winding.
 #[test]
 fn signed_areas_preserve_winding_and_near_edge_weights() {
@@ -58,6 +60,42 @@ fn coordinate_round_trips() {
     assert!(y.angle().to_radians().approx_eq(PI / 2.));
     assert!(y.to_cartesian().approx_eq(Vector2::Y));
     assert!(Polar::try_new(-1., Radians::ZERO).is_none());
+    assert_eq!(
+        Spherical::from_cartesian(Vector3::Z).unwrap().azimuth(),
+        Radians::ZERO
+    );
+    for i in -12..=12 {
+        let a = Vector3::new(i as f32 / 12., 0.5, -1.);
+        assert!(
+            Spherical::from_cartesian(a)
+                .unwrap()
+                .to_cartesian()
+                .abs_diff_eq(a, TOLERANCE)
+        );
+        assert!(
+            Cylindrical::from_cartesian(a)
+                .unwrap()
+                .to_cartesian()
+                .abs_diff_eq(a, TOLERANCE)
+        );
+    }
+}
+
+/// Exercises canonical angular coordinates where a direction is undefined on the axis.
+#[test]
+fn axial_coordinates_have_canonical_angles_and_signed_height() {
+    let pole = Spherical::from_cartesian(Vector3::new(0., 0., -3.)).unwrap();
+    assert_eq!(pole.radius(), 3.);
+    assert_eq!(pole.azimuth(), Radians::ZERO);
+    assert!(pole.elevation().to_radians().approx_eq(-PI / 2.));
+    assert_eq!(pole.to_cartesian(), Vector3::new(0., 0., -3.));
+    let zero = Spherical::try_new(0., Radians::new(1.), Radians::new(-1.)).unwrap();
+    assert_eq!(zero.elevation(), Radians::ZERO);
+    assert_eq!(zero.azimuth(), Radians::ZERO);
+    assert!(Spherical::try_new(1., Radians::ZERO, Radians::new(PI)).is_none());
+    let c = Cylindrical::from_cartesian(Vector3::new(3., 4., -2.)).unwrap();
+    assert_eq!(c.planar().radius(), 5.);
+    assert_eq!(c.height(), -2.);
 }
 
 /// Distinguishes a displacement from a position using the homogeneous weight.
@@ -69,9 +107,14 @@ fn homogeneous_weights_distinguish_positions_from_directions() {
     assert!(direction.try_point().is_none());
     assert!(point.try_direction().is_none());
     assert_eq!((m * direction).try_direction(), Some(Vector2::X));
-    assert_eq!((m * point).to_vector().to_array(), [1., 1., 1.]);
+    assert_eq!((m * point).to_vector(), Vector3::new(1., 1., 1.));
+    let m = Matrix4::from_translation(Vector3::Z);
+    let direction = Homogeneous3::from_direction(Vector3::Y);
+    let point = Homogeneous3::from_point(Point3::new(0., 1., 0.));
+    assert_eq!((m * direction).try_direction(), Some(Vector3::Y));
+    assert_eq!((m * point).to_vector(), Vector4::new(0., 1., 1., 1.));
     assert!(
-        Homogeneous2::from_direction(Vector2::splat(f32::NAN))
+        Homogeneous3::from_direction(Vector3::splat(f32::NAN))
             .try_direction()
             .is_none()
     );
@@ -81,8 +124,8 @@ fn homogeneous_weights_distinguish_positions_from_directions() {
             .is_none()
     );
     assert_eq!(
-        Homogeneous2::new(Vector2::ONE, 2.).try_point(),
-        Some(Point2::from_vector(Vector2::splat(0.5)))
+        Homogeneous3::new(Vector3::ONE, 2.).try_point(),
+        Some(Point3::from_vector(Vector3::splat(0.5)))
     );
 }
 

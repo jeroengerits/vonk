@@ -6,16 +6,25 @@ repository.workspace = true
 description = "Core library for the vonk game engine"
 rust-version.workspace = true
 
+[[example]]
+name = "cube"
+required-features = ["render3d"]
+
 [lints]
 workspace = true
 
 [features]
+render3d = ["vonk-render/render3d", "dep:vonk-math", "dep:vonk-geometry", "dep:vonk-collision", "dep:vonk-spatial"]
 gpu = ["desktop","vonk-runtime/gpu","vonk-window/gpu"]
 ecs = ["dep:vonk-ecs", "dep:vonk-hierarchy", "dep:vonk-prefab"]
 debug-tools = ["dep:vonk-debug"]
 desktop = ["vonk-window/desktop", "vonk-runtime/desktop"]
 
 [dependencies]
+vonk-math = { workspace = true, optional = true }
+vonk-geometry = { workspace = true, optional = true }
+vonk-collision = { workspace = true, optional = true }
+vonk-spatial = { workspace = true, optional = true }
 vonk-hierarchy = { workspace = true, optional = true }
 vonk-prefab = { workspace = true, optional = true }
 vonk-scene.workspace = true

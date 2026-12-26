@@ -6,16 +6,21 @@ use crate::{
 };
 
 struct Facet {
-    ids: [usize; 2],
+    ids: Vec<usize>,
     n: V,
     distance: f64,
 }
 
 /// Orients a simplex face away from the interior point, returning `None` for a degenerate normal.
-fn facet(vertices: &[Vertex], mut ids: [usize; 2], inside: V) -> Option<Facet> {
+fn facet(vertices: &[Vertex], mut ids: Vec<usize>, inside: V) -> Option<Facet> {
     let a = vertices[ids[0]].v;
     let u = vertices[ids[1]].v - a;
-    let mut n = u.perp().unit()?;
+    let mut n = if ids.len() == 2 {
+        u.perp()
+    } else {
+        u.cross(vertices[ids[2]].v - a)
+    }
+    .unit()?;
     if n.dot(inside - a) > 0. {
         n = -n;
         ids.swap(0, 1);
@@ -29,12 +34,17 @@ fn facet(vertices: &[Vertex], mut ids: [usize; 2], inside: V) -> Option<Facet> {
 
 /// Replaces faces visible from the support point with faces along their horizon; reports whether expansion succeeded.
 fn expand(vertices: &mut Vec<Vertex>, faces: &mut Vec<Facet>, point: Vertex, inside: V) -> bool {
-    let mut horizon: Vec<usize> = Vec::new();
+    let mut horizon: Vec<Vec<usize>> = Vec::new();
     faces.retain(|f| {
         if (point.v - vertices[f.ids[0]].v).dot(f.n) <= 0. {
             return true;
         }
-        for edge in f.ids {
+        for i in 0..f.ids.len() {
+            let mut edge = vec![f.ids[i]];
+            if f.ids.len() == 3 {
+                edge.push(f.ids[(i + 1) % 3]);
+                edge.sort_unstable();
+            }
             if let Some(j) = horizon.iter().position(|e| *e == edge) {
                 horizon.swap_remove(j);
             } else {
@@ -48,8 +58,9 @@ fn expand(vertices: &mut Vec<Vertex>, faces: &mut Vec<Facet>, point: Vertex, ins
     }
     let next = vertices.len();
     vertices.push(point);
-    for edge in horizon {
-        if let Some(face) = facet(vertices, [edge, next], inside) {
+    for mut edge in horizon {
+        edge.push(next);
+        if let Some(face) = facet(vertices, edge, inside) {
             faces.push(face)
         } else {
             return false;
@@ -58,12 +69,24 @@ fn expand(vertices: &mut Vec<Vertex>, faces: &mut Vec<Facet>, point: Vertex, ins
     true
 }
 
+/// Chooses a spatial direction perpendicular to the given simplex edge.
+fn perpendicular(u: V) -> V {
+    let axis = V::AXES
+        .into_iter()
+        .min_by(|a, b| a.dot(u).abs().total_cmp(&b.dot(u).abs()))
+        .expect("the Cartesian basis contains three axes");
+    u.cross(axis)
+}
+
 /// Estimates penetration depth and witnesses from a GJK simplex at contact.
 ///
 /// # Errors
 ///
 /// Propagates support errors and reports degenerate geometry, stalled expansion or iteration exhaustion.
-pub(crate) fn penetration(pair: &Pair, s: gjk::Solution) -> Result<Penetration<2>> {
+pub(crate) fn penetration<const D: usize>(
+    pair: &Pair<D>,
+    s: gjk::Solution,
+) -> Result<Penetration<D>> {
     let touch = |n: V| Penetration {
         a: s.closest.a.array(),
         b: s.closest.b.array(),
@@ -75,9 +98,16 @@ pub(crate) fn penetration(pair: &Pair, s: gjk::Solution) -> Result<Penetration<2
     }
     let mut vertices = s.simplex;
     // A lower-dimensional GJK simplex can straddle the origin deep inside the hull.
-    if vertices.len() == 2 {
+    while vertices.len() <= D {
         let u = vertices[1].v - vertices[0].v;
-        let axis = u.perp().unit().ok_or(CollisionError::Stalled)?;
+        let axis = if D == 2 {
+            u.perp()
+        } else if vertices.len() == 2 {
+            perpendicular(u)
+        } else {
+            u.cross(vertices[2].v - vertices[0].v)
+        };
+        let axis = axis.unit().ok_or(CollisionError::Stalled)?;
         let p = pair.support(axis)?;
         let q = pair.support(-axis)?;
         if p.v.dot(axis) <= pair.tolerance {
@@ -90,7 +120,8 @@ pub(crate) fn penetration(pair: &Pair, s: gjk::Solution) -> Result<Penetration<2
     }
     let inside = vertices.iter().fold(V::ZERO, |a, b| a + b.v) * (1. / vertices.len() as f64);
     let mut faces = Vec::new();
-    for ids in [[1, 2], [0, 2], [0, 1]] {
+    for skip in 0..=D {
+        let ids = (0..=D).filter(|&j| j != skip).collect();
         faces.push(facet(&vertices, ids, inside).ok_or(CollisionError::Stalled)?);
     }
     for _ in 0..pair.limit {

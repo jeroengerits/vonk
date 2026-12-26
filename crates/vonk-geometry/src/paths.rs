@@ -1,4 +1,4 @@
-//! Directed paths and finite segments.
+//! Directed paths, finite segments and oriented planes.
 //!
 //! A normalized line or ray uses world distance as its parameter. A segment
 //! uses a fraction of its length. Use the typed intersection results when
@@ -8,7 +8,7 @@ use crate::traits::adapt;
 use crate::{Intersection, Intersects};
 use std::array::from_fn;
 use std::ops::{Add, Mul, Sub};
-use vonk_math::{Isometry2, Point2, UnitVector2, Vector2};
+use vonk_math::{Isometry2, Isometry3, Point2, Point3, UnitVector2, UnitVector3, Vector2, Vector3};
 
 /// Promotes coordinates before subtraction so distant endpoints retain their separation.
 pub(crate) trait Widen<const N: usize> {
@@ -82,6 +82,7 @@ macro_rules! simplify_polyline {
     };
 }
 simplify_polyline!(simplify_polyline2, Point2);
+simplify_polyline!(simplify_polyline3, Point3);
 
 /// Shared geometry of two infinite planar lines.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -99,11 +100,53 @@ pub enum SegmentIntersection {
     /// Positive-length overlap, with either endpoint order.
     Segment(LineSegment2),
 }
+/// Shared geometry of a forward ray and a plane.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum RayPlaneIntersection {
+    /// Unique forward hit.
+    Point(Point3),
+    /// The entire ray lies in the plane.
+    Ray(Ray3),
+}
+/// Shared geometry of two infinite planes.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum PlaneIntersection {
+    /// Transverse intersection, oriented by the cross product of normals.
+    Line(Line3),
+    /// Coincident planes, oriented as the receiver.
+    Plane(Plane),
+}
 crate::traits::vertices!(LineSegment2, Point2, crate::Aabb2, endpoints, UnitVector2);
+crate::traits::vertices!(LineSegment3, Point3, crate::Aabb3, endpoints, UnitVector3);
 
 adapt!(copy Line2,point(Point2),pose(Isometry2,Line2));
+adapt!(copy Line3,point(Point3),pose(Isometry3,Line3));
 adapt!(copy Ray2,point(Point2),pose(Isometry2,Ray2));
+adapt!(copy Ray3,point(Point3),pose(Isometry3,Ray3));
 adapt!(copy LineSegment2,point(Point2),pose(Isometry2,LineSegment2),cast(Ray2));
+adapt!(copy LineSegment3,point(Point3),pose(Isometry3,LineSegment3));
+adapt!(copy Plane,cast(Ray3),pose(Isometry3,Plane));
+
+impl crate::ClosestPoint for Plane {
+    type Point = Point3;
+    /// Returns the orthogonal projection onto the plane.
+    fn closest_point(&self, p: Point3) -> Point3 {
+        Self::closest_point(*self, p)
+    }
+}
+impl crate::Distance<Point3> for Plane {
+    /// Returns unsigned distance to the plane on either side of its normal.
+    fn distance_to(&self, p: &Point3) -> f32 {
+        self.signed_distance(*p).abs()
+    }
+}
+impl crate::SignedDistance for Plane {
+    type Point = Point3;
+    /// Retains the normal's sign to distinguish the two plane half-spaces.
+    fn signed_distance(&self, p: Point3) -> f32 {
+        Self::signed_distance(*self, p)
+    }
+}
 
 /// Intermediate coordinates for geometry queries.
 ///
@@ -187,6 +230,12 @@ impl Wide<2> {
     /// Returns the signed parallelogram area of the two planar vectors.
     pub(crate) fn det(self, b: Self) -> f64 {
         self.0[0] * b.0[1] - self.0[1] * b.0[0]
+    }
+}
+impl Wide<3> {
+    /// Returns the right-handed spatial area vector in working precision.
+    pub(crate) fn cross(self, b: Self) -> Self {
+        Self(Vector3::cross_f64(self.0, b.0))
     }
 }
 
@@ -371,6 +420,16 @@ paths!(
     Isometry2,
     2
 );
+paths!(
+    Line3,
+    Ray3,
+    LineSegment3,
+    Point3,
+    Vector3,
+    UnitVector3,
+    Isometry3,
+    3
+);
 
 /// Returns the winding determinant for three planar points.
 pub(crate) fn orient(a: Point2, b: Point2, c: Point2) -> f64 {
@@ -509,5 +568,168 @@ impl LineSegment2 {
             return None;
         }
         hit(a.det(v) / denom)
+    }
+}
+
+/// An oriented infinite plane with positive distances on the normal side.
+///
+/// A ray lying in the plane has no unique hit distance. Its intersection
+/// with the plane is the entire ray.
+///
+/// # Examples
+///
+/// ```
+/// use vonk_geometry::{Intersection, Plane, Ray3, RayPlaneIntersection};
+/// use vonk_math::{Point3, Vector3};
+///
+/// let floor = Plane::try_new(Point3::ORIGIN, Vector3::Y).ok_or("normal")?;
+/// let ray = Ray3::try_new(Point3::ORIGIN, Vector3::X).ok_or("direction")?;
+/// assert_eq!(floor.ray_intersection(ray), None);
+/// assert_eq!(floor.intersection_with(&ray), Some(RayPlaneIntersection::Ray(ray)));
+/// # Ok::<(), &'static str>(())
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[must_use]
+pub struct Plane {
+    n: Wide<3>,
+    offset: f64,
+}
+impl Intersects<Ray3> for Plane {
+    /// Tests for a point shared by the plane and the forward ray.
+    fn intersects_with(&self, r: &Ray3) -> bool {
+        let side = self.signed_distance_f64(r.origin());
+        let speed = self.n.dot(r.direction().wide());
+        side == 0. || (speed != 0. && side.is_sign_positive() != speed.is_sign_positive())
+    }
+}
+impl Intersection<Ray3> for Plane {
+    type Output = RayPlaneIntersection;
+    /// Distinguishes a single ray-plane hit from a ray lying in the plane.
+    fn intersection_with(&self, r: &Ray3) -> Option<Self::Output> {
+        let d = r.direction().wide();
+        let speed = self.n.dot(d);
+        let side = self.signed_distance_f64(r.origin());
+        if speed == 0. {
+            return (side == 0.).then_some(RayPlaneIntersection::Ray(*r));
+        }
+        let t = -side / speed;
+        if t < 0. {
+            return None;
+        }
+        let p = Point3::from_array((r.origin().wide() + d * t).narrow());
+        p.to_vector()
+            .is_finite()
+            .then_some(RayPlaneIntersection::Point(p))
+    }
+}
+impl Intersects<Plane> for Ray3 {
+    /// Uses the same forward-ray domain as a plane queried against the ray.
+    fn intersects_with(&self, b: &Plane) -> bool {
+        b.intersects_with(self)
+    }
+}
+impl Intersection<Plane> for Ray3 {
+    type Output = RayPlaneIntersection;
+    /// Returns the plane-ray intersection independent of operand order.
+    fn intersection_with(&self, b: &Plane) -> Option<Self::Output> {
+        b.intersection_with(self)
+    }
+}
+impl Intersects<Self> for Plane {
+    /// Tests for a shared line or coincident planes.
+    fn intersects_with(&self, b: &Self) -> bool {
+        self.n.cross(b.n).length() != 0. || self.offset == b.offset * self.n.dot(b.n).signum()
+    }
+}
+impl Intersection<Self> for Plane {
+    type Output = PlaneIntersection;
+    /// Returns the common line or coincident geometry when representable.
+    fn intersection_with(&self, b: &Self) -> Option<Self::Output> {
+        let d = self.n.cross(b.n);
+        if d.length() == 0. {
+            return self
+                .intersects_with(b)
+                .then_some(PlaneIntersection::Plane(*self));
+        }
+        let anchor = (self.n * b.offset - b.n * self.offset).cross(d) * (1. / d.dot(d));
+        Line3::try_new(
+            Point3::from_array(anchor.narrow()),
+            Vector3::from_array((d * (1. / d.length())).narrow()),
+        )
+        .map(PlaneIntersection::Line)
+    }
+}
+impl Plane {
+    /// Requires a finite anchor and a finite nonzero normal.
+    pub fn try_new(anchor: Point3, normal: Vector3) -> Option<Self> {
+        let n = normal.wide();
+        Self::coefficients(n, -n.dot(anchor.wide()))
+    }
+    /// Normalizes a finite plane equation, rejecting a zero or invalid normal.
+    pub(crate) fn coefficients(n: Wide<3>, offset: f64) -> Option<Self> {
+        let length = n.length();
+        (length > 0. && length.is_finite() && offset.is_finite()).then(|| Self {
+            n: n * (1. / length),
+            offset: offset / length,
+        })
+    }
+    /// Unit vector pointing into the positive half-space.
+    pub fn normal(self) -> Vector3 {
+        Vector3::from_array(self.n.narrow())
+    }
+    /// Returns the oriented distance without narrowing the result to `f32`.
+    ///
+    /// Positive values lie on the normal side. Use this for side tests
+    /// when a tiny negative [`Self::signed_distance`] could round to zero.
+    /// Nonfinite coordinates can produce infinity or NaN.
+    pub fn signed_distance_f64(self, p: Point3) -> f64 {
+        self.n.dot(p.wide()) + self.offset
+    }
+    /// Returns the minimum and maximum signed distances over the closed box.
+    ///
+    /// The box touches or crosses the plane exactly when the range contains zero.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use vonk_geometry::{Aabb3, Plane};
+    /// use vonk_math::{Point3, Vector3};
+    ///
+    /// let plane = Plane::try_new(Point3::ORIGIN, Vector3::Y).ok_or("normal")?;
+    /// let bounds = Aabb3::try_new(Point3::new(1., -2., 0.), Point3::new(2., 3., 1.))
+    ///     .ok_or("bounds")?;
+    /// assert_eq!(plane.signed_distance_range(bounds), [-2., 3.]);
+    /// # Ok::<(), &'static str>(())
+    /// ```
+    pub fn signed_distance_range(self, bounds: crate::Aabb3) -> [f64; 2] {
+        let mut lo = bounds.min().to_array();
+        let mut hi = bounds.max().to_array();
+        for (i, n) in self.n.0.into_iter().enumerate() {
+            if n < 0. {
+                std::mem::swap(&mut lo[i], &mut hi[i]);
+            }
+        }
+        [lo, hi].map(|p| self.signed_distance_f64(Point3::from_array(p)))
+    }
+    /// Perpendicular distance, negative behind the plane.
+    pub fn signed_distance(self, p: Point3) -> f32 {
+        self.signed_distance_f64(p) as f32
+    }
+    /// Orthogonal projection onto the plane.
+    pub fn closest_point(self, p: Point3) -> Point3 {
+        Point3::from_array((p.wide() - self.n * self.signed_distance_f64(p)).narrow())
+    }
+    /// Returns the unique forward hit distance. Parallel rays have no unique hit.
+    pub fn ray_intersection(self, ray: Ray3) -> Option<f32> {
+        let denominator = self.n.dot(ray.direction().wide());
+        if denominator == 0. {
+            return None;
+        }
+        hit(-self.signed_distance_f64(ray.origin()) / denominator)
+    }
+    /// Rotates the normal and translates the plane, rejecting nonfinite translations.
+    pub fn transformed(self, pose: Isometry3) -> Option<Self> {
+        let n = (pose * self.normal()).wide();
+        Self::coefficients(n, self.offset * n.length() - n.dot(pose.translation.wide()))
     }
 }

@@ -1,4 +1,4 @@
-//! Grid storage and spatial indexes in two dimensions.
+//! Grid storage and spatial indexes for two and three dimensions.
 //!
 //! # Choosing an index
 //!
@@ -10,7 +10,7 @@
 //! - For moving boxes, [`DynamicAabbTree`] tracks overlapping pairs.
 //!   [`SpatialHash`] groups nearby boxes in uniform cells, while [`RTree`]
 //!   accepts boxes of varying sizes without a fixed root region.
-//! - For values addressed by cell, use [`Grid2`] or [`SparseGrid`].
+//! - For values addressed by cell, use [`Grid2`], [`Grid3`] or [`SparseGrid`].
 //!
 //! # Querying by ID
 //!
@@ -30,12 +30,34 @@
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 //!
-//! Index types require `D = 2`.
+//! Only two and three dimensions have constructors. Points, boxes and rays
+//! must all match the dimension selected by the index.
 //!
-//! ```compile_fail,E0277
-//! let _: Option<vonk_spatial::Bvh<3>> = None;
+//! ```
+//! let p = vonk_math::Point3::ORIGIN;
+//! let b = vonk_geometry::Aabb3::try_new(p, p).ok_or("bounds")?;
+//! let ray = vonk_geometry::Ray3::try_new(p, vonk_math::Vector3::Z).ok_or("direction")?;
+//! assert_eq!(vonk_spatial::Bvh::<3>::try_new(&[(0, b)])?.ray_candidates(ray), [0]);
+//! assert_eq!(vonk_spatial::KdTree::<3>::try_new(&[(0, p)])?.nearest(p)?, Some(0));
+//! # Ok::<(), Box<dyn std::error::Error>>(())
+//! ```
+//!
+//! ```compile_fail,E0599
+//! let _ = vonk_spatial::Bvh::<4>::try_new(&[]);
+//! ```
+//! ```compile_fail,E0308
+//! let _ = vonk_spatial::KdTree::<2>::try_new(&[(0, vonk_math::Point3::ORIGIN)]);
+//! ```
+//! ```compile_fail,E0308
+//! let b = vonk_geometry::Aabb3::try_new(vonk_math::Point3::ORIGIN, vonk_math::Point3::ORIGIN).unwrap();
+//! let _ = vonk_spatial::Bvh::<2>::try_new(&[(0, b)]);
+//! ```
+//! ```compile_fail,E0308
+//! let ray = vonk_geometry::Ray3::try_new(vonk_math::Point3::ORIGIN, vonk_math::Vector3::Z).unwrap();
+//! vonk_spatial::Bvh::<2>::try_new(&[]).unwrap().ray_candidates(ray);
 //! ```
 
+mod bsp_tree;
 mod bvh;
 mod dynamic_aabb_tree;
 mod grids;
@@ -45,13 +67,16 @@ mod region_trees;
 mod spatial;
 mod spatial_hash;
 mod sweep_and_prune;
+mod voxels;
 
+pub use bsp_tree::{BspNode, BspTree};
 pub use bvh::Bvh;
 pub use dynamic_aabb_tree::DynamicAabbTree;
-pub use grids::{Grid2, SparseGrid};
+pub use grids::{Grid2, Grid3, SparseGrid};
 pub use kd_tree::KdTree;
 pub use r_tree::RTree;
-pub use region_trees::QuadTree;
+pub use region_trees::{Octree, QuadTree};
 pub use spatial::{AabbQuery, MutableSpatialIndex, SpatialError};
 pub use spatial_hash::SpatialHash;
 pub use sweep_and_prune::SweepAndPrune;
+pub use voxels::{SparseVoxelOctree, VoxelGrid};

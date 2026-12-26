@@ -48,6 +48,105 @@ impl OrthonormalBasis2 {
         self.0.inverse() * v
     }
 }
+
+/// A rigid motion encoded as a unit dual quaternion `(r, d)`.
+///
+/// The real part `r` rotates directions. The dual part encodes translation
+/// as `d = (translation, 0) * r / 2`. Negating both parts preserves the
+/// motion, though equality compares the stored components.
+///
+/// # Examples
+///
+/// ```
+/// use vonk_math::{DualQuaternion, Isometry3, Point3, Rotation3, Vector3};
+///
+/// let pose = Isometry3::new(Vector3::X, Rotation3::IDENTITY);
+/// let motion = DualQuaternion::try_from_isometry(pose).ok_or("invalid pose")?;
+/// assert_eq!(motion * Point3::ORIGIN, Point3::ORIGIN + Vector3::X);
+/// assert_eq!(motion * Vector3::Z, Vector3::Z);
+/// # Ok::<(), &'static str>(())
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[must_use]
+pub struct DualQuaternion {
+    rotation: Rotation3,
+    dual: Quaternion,
+}
+impl DualQuaternion {
+    /// Validates and re-encodes a representable rigid motion.
+    ///
+    /// The real length must be within `1e-5` of one. The absolute dot
+    /// product of the parts must be at most `1e-5 * max(1, dual.length())`.
+    pub fn try_new(real: Quaternion, dual: Quaternion) -> Option<Self> {
+        let d = Vector4::from_array(dual.to_array());
+        let r = Vector4::from_array(real.to_array());
+        if !d.is_finite()
+            || (real.length() - 1.).abs() > 1e-5
+            || d.dot_wide(r).abs() > 1e-5 * d.dot_wide(d).sqrt().max(1.)
+        {
+            return None;
+        }
+        let rotation = real.try_normalize()?;
+        Self::try_from_isometry(Self { rotation, dual }.to_isometry())
+    }
+    /// Rejects nonfinite or overflowing parts, including loss of a nonzero translation to zero.
+    pub fn try_from_isometry(i: Isometry3) -> Option<Self> {
+        let t = i.translation;
+        let dual =
+            Quaternion::new(t.x * 0.5, t.y * 0.5, t.z * 0.5, 0.) * i.rotation.to_quaternion();
+        let a = Self {
+            rotation: i.rotation,
+            dual,
+        };
+        let out = a.to_isometry().translation;
+        (out.is_finite() && (t == Vector3::ZERO || out != Vector3::ZERO)).then_some(a)
+    }
+    /// Real part.
+    pub const fn real(self) -> Quaternion {
+        self.rotation.to_quaternion()
+    }
+    /// Dual part.
+    pub const fn dual(self) -> Quaternion {
+        self.dual
+    }
+    /// Extracts translation from twice the vector part of d conjugate(r).
+    pub fn to_isometry(self) -> Isometry3 {
+        let v = Vector4::from_array((self.dual * self.real().conjugate()).to_array());
+        Isometry3::new(Vector3::new(v.x, v.y, v.z) * 2., self.rotation)
+    }
+    /// Applies `b` first. Fails if the result cannot be encoded.
+    pub fn try_compose(self, b: Self) -> Option<Self> {
+        Self::try_from_isometry(self.to_isometry() * b.to_isometry())
+    }
+    /// Reverses the motion if representable.
+    pub fn inverse(self) -> Option<Self> {
+        Self::try_from_isometry(self.to_isometry().inverse())
+    }
+}
+impl Default for DualQuaternion {
+    /// Returns a rigid motion with identity orientation and zero displacement.
+    fn default() -> Self {
+        Self {
+            rotation: Rotation3::IDENTITY,
+            dual: Quaternion::default(),
+        }
+    }
+}
+impl Mul<Point3> for DualQuaternion {
+    type Output = Point3;
+    /// Applies both rotation and translation to the spatial position.
+    fn mul(self, p: Point3) -> Point3 {
+        self.to_isometry() * p
+    }
+}
+impl Mul<Vector3> for DualQuaternion {
+    type Output = Vector3;
+    /// Applies only the rotation to the spatial direction.
+    fn mul(self, v: Vector3) -> Vector3 {
+        self.rotation * v
+    }
+}
+
 macro_rules! scaling{
  ($sim:ident,$s:ident,$v:ident,$p:ident,$r:ident,$a:ident,$m:ident,$matrix:ident)=>{
  /// Scales each axis independently about the origin.
@@ -189,4 +288,14 @@ scaling!(
     Affine2,
     Matrix2,
     to_matrix2
+);
+scaling!(
+    Similarity3,
+    Scale3,
+    Vector3,
+    Point3,
+    Rotation3,
+    Affine3,
+    Matrix3,
+    to_matrix3
 );

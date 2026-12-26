@@ -8,7 +8,7 @@ use std::ops::{Add, Div, Mul, Neg, Sub};
 /// A signed angle in radians that defaults to [`Radians::ZERO`].
 ///
 /// Arithmetic preserves complete turns. Positive angles rotate counterclockwise
-/// in the plane.
+/// in the xy-plane and follow the right-hand rule around a 3D axis.
 /// Use [`Self::to_radians`] with APIs that take a raw `f32` angle and
 /// [`Self::normalize_angle`] to discard complete revolutions.
 ///

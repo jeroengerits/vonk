@@ -1,5 +1,10 @@
 # vonk-spatial
 
+Use `AabbQuery<Aabb3>` with `Bvh<3>` for static [3D scenes](../../docs/3d.md),
+or `DynamicAabbTree<3>` for moving boxes. `Octree` partitions a fixed root
+region. `Grid3`, `VoxelGrid` and `SparseVoxelOctree` store cell data.
+See [ray candidates](src/bvh.test.rs) and [voxel tests](src/voxels.test.rs).
+
 Use `AabbQuery<Aabb2>` to search a BVH or any of the mutable indexes below.
 Each matching ID appears once.
 Touching boxes count, and callers should handle results in any order.

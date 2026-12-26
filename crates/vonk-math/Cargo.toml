@@ -61,6 +61,10 @@ name = "points"
 path = "src/points.test.rs"
 
 [[test]]
+name = "quaternions"
+path = "src/quaternions.test.rs"
+
+[[test]]
 name = "radians"
 path = "src/radians.test.rs"
 

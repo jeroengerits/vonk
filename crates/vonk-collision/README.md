@@ -1,5 +1,10 @@
 # vonk-collision
 
+For [3D contacts](../../docs/3d.md), use `SpatialQuery::default()` with
+`&dyn Shape<3>`. `SpatialQuery` also accepts 2D pairs. Its `angular` threshold
+controls the rejection of nearly parallel edge axes. `Query` keeps the
+planar settings and signatures. See [3D casts](src/toi.test.rs).
+
 Run `cargo run --locked -p vonk-collision --example contacts` to see a box contact
 patch and a swept [broad phase](../vonk-spatial/README.md). The [example](examples/contacts.rs)
 uses `vonk_spatial` for candidates. The library depends only on `vonk_geometry` and `vonk_math`.

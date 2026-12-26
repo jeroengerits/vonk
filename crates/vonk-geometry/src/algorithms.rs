@@ -6,22 +6,23 @@
 
 use crate::paths::Wide;
 use crate::paths::Widen;
-use vonk_math::Point2;
+use vonk_math::{Point2, Point3};
 
 /// A checked geometry operation could not construct its result.
 ///
-/// Distinct, finite points can still be collinear.
+/// A point cloud can contain distinct, finite points and still lack
+/// the depth needed to enclose a volume.
 ///
 /// # Examples
 ///
 /// ```
-/// use vonk_geometry::{ConvexPolygon, GeometryError};
-/// use vonk_math::{Point2, Vector2};
+/// use vonk_geometry::{ConvexPolyhedron, GeometryError};
+/// use vonk_math::{Point3, Vector3};
 ///
-/// let o = Point2::ORIGIN;
-/// let line = [o, o + Vector2::X, o + 2. * Vector2::X];
+/// let o = Point3::ORIGIN;
+/// let square = [o, o + Vector3::X, o + Vector3::Y, Point3::new(1., 1., 0.)];
 /// assert!(matches!(
-///     ConvexPolygon::try_from_points(&line),
+///     ConvexPolyhedron::try_from_points(&square),
 ///     Err(GeometryError::InsufficientDimension)
 /// ));
 /// ```
@@ -124,9 +125,7 @@ fn exact_triple(rows: &[[Expansion; 3]; 3]) -> f64 {
 // all terms of these degree-four predicates within normal f64 range.
 /// Returns a determinant only when its sign clears the floating-point error bound.
 fn filtered_triple([a, b, c]: [Wide<3>; 3]) -> Option<f64> {
-    let [x, y, z] = a.0;
-    let [u, v, w] = b.0;
-    let det = Wide([y * w - z * v, z * u - x * w, x * v - y * u]).dot(c);
+    let det = a.cross(b).dot(c);
     let absolute = |v: Wide<3>| Wide(v.0.map(f64::abs));
     let bound = absolute(a).dot(Wide(std::array::from_fn(|i| {
         let j = (i + 1) % 3;
@@ -134,6 +133,14 @@ fn filtered_triple([a, b, c]: [Wide<3>; 3]) -> Option<f64> {
         (b.0[j] * c.0[k]).abs() + (b.0[k] * c.0[j]).abs()
     })));
     (det.abs() > 32. * f64::EPSILON * bound || bound == 0.).then_some(det)
+}
+
+/// Evaluates the oriented volume of three differences, resolving uncertain signs with expansions.
+fn triple(rows: [(Wide<3>, Wide<3>); 3]) -> f64 {
+    if let Some(det) = filtered_triple(rows.map(|(p, q)| p - q)) {
+        return det;
+    }
+    exact_triple(&rows.map(|(p, q)| std::array::from_fn(|i| Expansion::diff(p.0[i], q.0[i]))))
 }
 
 /// Positive when `d` is inside the circumcircle of counterclockwise `abc`.
@@ -154,6 +161,20 @@ pub(crate) fn incircle(a: Point2, b: Point2, c: Point2, d: Point2) -> f64 {
         lift.product(&y, &y, 1.);
         [x, y, lift]
     }))
+}
+
+/// Returns the signed triple product defining which side of an oriented face contains a point.
+pub(crate) fn orient3(a: Point3, b: Point3, c: Point3, d: Point3) -> f64 {
+    triple([b, c, d].map(|p| (p.wide(), a.wide())))
+}
+
+/// Returns the signed triangle area vector projected onto the supplied direction, scaled by two.
+pub(crate) fn projected_area(a: Point3, b: Point3, c: Point3, d: Wide<3>) -> f64 {
+    triple([
+        (b.wide(), a.wide()),
+        (c.wide(), a.wide()),
+        (d, Wide([0.; 3])),
+    ])
 }
 
 /// Compares two products without losing the low bits of either difference.

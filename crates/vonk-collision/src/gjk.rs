@@ -14,22 +14,30 @@ pub(crate) struct Solution {
 
 // Project onto the affine hull. Outside projections are covered by smaller subsets.
 /// Returns barycentric weights when the origin projects inside the simplex face.
-fn weights(p: &[Vertex]) -> Option<[f64; 3]> {
+fn weights(p: &[Vertex]) -> Option<[f64; 4]> {
     let a = p[0].v;
     if p.len() == 1 {
-        return Some([1., 0., 0.]);
+        return Some([1., 0., 0., 0.]);
     }
     let u = p[1].v - a;
-    let mut w = [0.; 3];
+    let mut w = [0.; 4];
     if p.len() == 2 {
         w[1] = -a.dot(u) / u.dot(u);
     } else {
         let v = p[2].v - a;
         let n = u.cross(v);
-        w[1] = (-a).cross(v) / n;
-        w[2] = u.cross(-a) / n;
+        if p.len() == 3 {
+            w[1] = (-a).cross(v).dot(n) / n.dot(n);
+            w[2] = u.cross(-a).dot(n) / n.dot(n);
+        } else {
+            let z = p[3].v - a;
+            let det = n.dot(z);
+            w[1] = (-a).dot(v.cross(z)) / det;
+            w[2] = u.dot((-a).cross(z)) / det;
+            w[3] = n.dot(-a) / det;
+        }
     }
-    w[0] = 1. - w[1] - w[2];
+    w[0] = 1. - w[1] - w[2] - w[3];
     w.iter().all(|&x| x >= 0. && x.is_finite()).then_some(w)
 }
 
@@ -39,7 +47,7 @@ pub(crate) fn reduce(simplex: &mut Vec<Vertex>) -> Vertex {
     let mut closest = Vertex::default();
     let mut keep = 0;
     for mask in 1..1usize << simplex.len() {
-        let mut subset = [Vertex::default(); 3];
+        let mut subset = [Vertex::default(); 4];
         let mut count = 0;
         for (i, &p) in simplex.iter().enumerate() {
             if mask & (1 << i) != 0 {
@@ -71,13 +79,13 @@ pub(crate) fn reduce(simplex: &mut Vec<Vertex>) -> Vertex {
 /// # Errors
 ///
 /// Propagates support errors and reports stalled convergence or iteration exhaustion.
-pub(crate) fn solve(pair: &Pair) -> Result<Solution> {
+pub(crate) fn solve<const D: usize>(pair: &Pair<D>) -> Result<Solution> {
     let mut axis = (pair.direction - pair.shift).unit().unwrap_or(V::AXES[0]);
     let mut simplex = vec![pair.support(axis)?];
     for _ in 0..pair.limit {
         let closest = reduce(&mut simplex);
         let distance = closest.v.len();
-        if distance <= pair.tolerance || simplex.len() > 2 {
+        if distance <= pair.tolerance || simplex.len() > D {
             return Ok(Solution {
                 closest,
                 simplex,
@@ -87,7 +95,12 @@ pub(crate) fn solve(pair: &Pair) -> Result<Solution> {
         }
         // Near contact, subtracting nearly coincident witnesses can erase the face normal.
         let perpendicular = match simplex.as_slice() {
-            [a, b] => (b.v - a.v).perp().unit(),
+            [a, b] if D == 2 => (b.v - a.v).perp().unit(),
+            [a, b, c] => (b.v - a.v).cross(c.v - a.v).unit(),
+            [a, b] => {
+                let edge = b.v - a.v;
+                edge.cross(a.v.cross(edge)).unit()
+            }
             _ => None,
         };
         axis = perpendicular.map_or(-closest.v * (1. / distance), |n| {

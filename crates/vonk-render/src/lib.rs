@@ -18,6 +18,10 @@
 use std::{fmt, ops::Range};
 mod atlas;
 mod camera;
+#[cfg(feature = "render3d")]
+mod raster;
+#[cfg(feature = "render3d")]
+pub use raster::{Canvas3, Vertex3};
 mod scene;
 mod sprite;
 mod texture;

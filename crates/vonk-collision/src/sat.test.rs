@@ -1,8 +1,57 @@
-use vonk_collision::Query;
+use vonk_collision::SpatialQuery as Query;
 use vonk_geometry::BoundingVolume;
 use vonk_geometry::{Aabb2, Obb2};
 use vonk_math::{Point2, Rotation2, Vector2};
 use vonk_spatial::SweepAndPrune;
+
+/// Checks separation against a tetrahedron whose input winding points inward.
+#[test]
+fn inward_wound_tetrahedron_has_outward_separating_axes() {
+    use vonk_geometry::{Aabb3, ConvexPolyhedron, TriangleMesh};
+    use vonk_math::Point3;
+    let vertices = vec![
+        Point3::ORIGIN,
+        Point3::new(1., 0., 0.),
+        Point3::new(0., 1., 0.),
+        Point3::new(0., 0., 1.),
+    ];
+    let faces = vec![[0, 1, 2], [0, 3, 1], [0, 2, 3], [1, 3, 2]];
+    let hull = ConvexPolyhedron::try_new(TriangleMesh::try_new(vertices, faces).unwrap()).unwrap();
+    for (x, expected) in [(0.25, true), (0.5, false)] {
+        let p = Point3::from_array([x; 3]);
+        let point = Aabb3::try_new(p, p).unwrap();
+        assert_eq!(Query::default().intersects(&hull, &point), Ok(expected));
+    }
+}
+
+/// Uses skew rods for which testing face normals alone gives a false overlap.
+#[test]
+fn skew_rods_separate_only_on_an_edge_cross_axis() {
+    use vonk_geometry::Obb3;
+    use vonk_math::{Point3, Radians, Rotation3, Vector3};
+    let half = Vector3::new(4., 0.1, 0.1);
+    let a = Obb3::try_new(Point3::ORIGIN, half, Rotation3::IDENTITY).unwrap();
+    let rotation = Rotation3::from_rotation_z(Radians::new(0.8))
+        * Rotation3::from_rotation_y(Radians::new(-0.6));
+    let rod = |d| Obb3::try_new(Point3::new(0., d, -d), half, rotation).unwrap();
+    let q = Query::default();
+    assert!(!q.intersects(&a, &rod(0.35)).unwrap());
+    let coarse = Query {
+        angular: 0.999999,
+        ..q
+    };
+    assert_eq!(
+        coarse.manifold(&a, &rod(0.35)),
+        Err(vonk_collision::CollisionError::Stalled)
+    );
+    assert!(coarse.penetration(&a, &rod(0.35)).unwrap().is_some());
+    let m = q.manifold(&a, &rod(0.1)).unwrap().unwrap();
+    assert_eq!(m.contacts.len(), 1);
+    let c = m.contacts[0];
+    for i in 0..3 {
+        assert!((c.a[i] - c.b[i] - m.normal[i] * c.depth).abs() < 1e-6);
+    }
+}
 
 /// Compares axis tests with support-based distance near parallelism at several scales.
 #[test]

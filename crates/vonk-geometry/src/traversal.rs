@@ -6,7 +6,7 @@
 
 use crate::paths::Widen;
 use crate::{
-    GeometryError, Ray2, algorithms::cross_difference, bounds::slab_interval, paths::Wide,
+    GeometryError, Ray2, Ray3, algorithms::cross_difference, bounds::slab_interval, paths::Wide,
 };
 use std::cmp::Ordering;
 
@@ -216,3 +216,4 @@ macro_rules! dda {
     };
 }
 dda!(dda2, Ray2, 2);
+dda!(dda3, Ray3, 3);

@@ -1,4 +1,4 @@
-//! Affine composition, homogeneous embedding and inversion in 2D.
+//! Affine composition, homogeneous embedding and inversion in 2D and 3D.
 //!
 //! Off-diagonal entries exercise shear, which a rotation and per-axis
 //! scale alone cannot represent.
@@ -172,5 +172,39 @@ mod affine2 {
         transform_point2,
         transform_vector2,
         to_matrix3
+    );
+}
+
+mod affine3 {
+    //! Each output mixes two input axes, so a misplaced row or translation
+    //! changes the expected point even when the remaining axes agree.
+
+    use vonk_math::{Affine3, Matrix3, Matrix4, Vector3};
+
+    const LINEAR: Matrix3 =
+        Matrix3::from_array([[1.0, 2.0, 0.0], [0.0, 1.0, -1.0], [1.0, 0.0, 1.0]]);
+    const TRANSLATION: Vector3 = Vector3::new(3.0, -2.0, 5.0);
+    const HOMOGENEOUS: Matrix4 = Matrix4::from_array([
+        [1.0, 2.0, 0.0, 3.0],
+        [0.0, 1.0, -1.0, -2.0],
+        [1.0, 0.0, 1.0, 5.0],
+        [0.0, 0.0, 0.0, 1.0],
+    ]);
+    const INPUT: Vector3 = Vector3::new(-2.0, 3.0, 1.0);
+    const DIRECTION: Vector3 = Vector3::new(4.0, 2.0, -1.0);
+    const POINT: Vector3 = Vector3::new(7.0, 0.0, 4.0);
+
+    const SCALE: Vector3 = Vector3::new(2.0, -1.0, 3.0);
+    const OFFSET: Vector3 = Vector3::new(-1.0, 4.0, -2.0);
+    const COMPOSED_DIRECTION: Vector3 = Vector3::new(-10.0, -6.0, -1.0);
+    const COMPOSED_POINT: Vector3 = Vector3::new(0.0, -2.0, 1.0);
+
+    affine_tests!(
+        Affine3,
+        Matrix3,
+        Vector3,
+        transform_point3,
+        transform_vector3,
+        to_matrix4
     );
 }

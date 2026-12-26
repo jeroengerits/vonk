@@ -42,7 +42,9 @@ fn diagonal_scaling_requires_nonzero_factors_for_inversion() {
 #[test]
 fn transposed_affine_aliases_place_translation_in_the_last_row() {
     let x: Matrix3x2 = Matrix2x3::from(Affine2::IDENTITY).transpose();
+    let y: Matrix4x3 = Matrix3x4::from(Affine3::IDENTITY).transpose();
     assert_eq!(x[2], [0.; 2]);
+    assert_eq!(y[3], [0.; 3]);
     let moved: Matrix3x2 = Matrix2x3::from(Affine2::new(Matrix2::IDENTITY, Vector2::Y)).transpose();
     assert_eq!(moved[2], [0., 1.]);
 }
@@ -81,6 +83,19 @@ macro_rules! structured {
         }
     };
 }
+mod three {
+    //! Nonzero XY and YZ coefficients induce an extra XZ term in the inverse.
+
+    use super::*;
+    structured!(
+        Translation3,
+        Vector3,
+        Point3,
+        Shear3::new(2., 3., 4.),
+        Vector3::new(6., 5., 1.)
+    );
+}
+
 mod two {
     //! A unit Y component exposes the full horizontal shear coefficient in X.
 

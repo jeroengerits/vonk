@@ -1,12 +1,42 @@
 //! Coincident paths and overlapping segments exercise the distinction between
 //! a unique crossing and an intersection with positive extent.
+//!
+//! A nonzero plane distance can narrow to signed zero. Side tests therefore
+//! check the sign before narrowing, including at the extremes of a box.
 
 use vonk_geometry::{
-    BoundingVolume, Centroid, Distance, GeometryError, Intersection, Intersects, Line2,
-    LineIntersection, LineSegment2, Ray2, RayCast, SegmentIntersection, SupportMap, Transformable,
-    simplify_polyline2,
+    Aabb3, BoundingVolume, Centroid, ClosestPoint, Distance, GeometryError, Intersection,
+    Intersects, Line2, Line3, LineIntersection, LineSegment2, LineSegment3, Plane,
+    PlaneIntersection, Ray2, Ray3, RayCast, RayPlaneIntersection, SegmentIntersection,
+    SignedDistance, SupportMap, Transformable, simplify_polyline2, simplify_polyline3,
 };
-use vonk_math::{Isometry2, Point2, UnitVector2, Vector2};
+use vonk_math::{Isometry3, Point2, Point3, Rotation3, UnitVector2, UnitVector3, Vector2, Vector3};
+
+const TOLERANCE: f64 = 4. * f64::EPSILON;
+
+/// Checks plane-side classification when signed distance narrows to a subnormal value.
+#[test]
+fn plane_distances_keep_subnormal_signs_and_extreme_corners() {
+    let plane = Plane::try_new(Point3::ORIGIN, Vector3::new(f32::MAX, 1., 0.)).unwrap();
+    let p = Point3::new(0., -f32::from_bits(1), 0.);
+    assert_eq!(plane.signed_distance(p), 0.);
+    let d = plane.signed_distance_f64(p);
+    assert!(d < 0.);
+    assert_eq!(
+        plane.signed_distance_range(Aabb3::try_new(p, Point3::ORIGIN).unwrap()),
+        [d, 0.]
+    );
+    assert!(
+        plane
+            .signed_distance_f64(Point3::new(f32::NAN, 0., 0.))
+            .is_nan()
+    );
+    let plane = Plane::try_new(Point3::ORIGIN, Vector3::new(3., -4., 0.)).unwrap();
+    let b = Aabb3::try_new(Point3::ORIGIN, Point3::new(5., 5., 1.)).unwrap();
+    let [min, max] = plane.signed_distance_range(b);
+    assert!((min + 4.).abs() <= TOLERANCE);
+    assert!((max - 3.).abs() <= TOLERANCE);
+}
 
 /// Uses a straight polyline to distinguish projection roundoff from geometric deviation.
 #[test]
@@ -16,9 +46,14 @@ fn zero_tolerance_ignores_roundoff_on_a_straight_chord() {
     let c = Point2::new(49., 0.);
     assert_eq!(LineSegment2::try_new(a, c).unwrap().distance(b), 0.);
     assert_eq!(simplify_polyline2(&[a, b, c], 0.).unwrap(), [0, 2]);
-    let off = Point2::new(1., 2_f32.powi(-60));
-    assert_eq!(simplify_polyline2(&[a, off, c], 0.).unwrap(), [0, 1, 2]);
-    assert_eq!(simplify_polyline2(&[a, off, c], off.y).unwrap(), [0, 2]);
+    let a = Point3::ORIGIN;
+    let b = Point3::new(1., 0., 1.);
+    let c = Point3::new(49., 0., 49.);
+    assert_eq!(LineSegment3::try_new(a, c).unwrap().distance(b), 0.);
+    assert_eq!(simplify_polyline3(&[a, b, c], 0.).unwrap(), [0, 2]);
+    let off = Point3::new(1., 2_f32.powi(-60), 1.);
+    assert_eq!(simplify_polyline3(&[a, off, c], 0.).unwrap(), [0, 1, 2]);
+    assert_eq!(simplify_polyline3(&[a, off, c], off.y).unwrap(), [0, 2]);
 }
 
 /// Checks original endpoint indices and deterministic choice among equally distant corners.
@@ -60,11 +95,12 @@ fn finite_chord_simplification_keeps_earliest_ties_and_endpoints() {
         }};
     }
     cases!(Point2, Vector2, LineSegment2, simplify_polyline2);
+    cases!(Point3, Vector3, LineSegment3, simplify_polyline3);
     let zigzag: Vec<_> = (0..1024)
-        .map(|i| Point2::new(i as f32, (i % 2) as f32))
+        .map(|i| Point3::new(i as f32, 0., (i % 2) as f32))
         .collect();
     assert!(
-        simplify_polyline2(&zigzag, 0.)
+        simplify_polyline3(&zigzag, 0.)
             .unwrap()
             .into_iter()
             .eq(0..zigzag.len())
@@ -117,15 +153,52 @@ fn full_line_and_segment_geometry() {
     assert!(!point.intersects_with(&LineSegment2::try_new(o, o).unwrap()));
 }
 
+/// Reverses the planes to check symmetry of the returned intersection geometry.
+#[test]
+fn plane_pair_geometry_in_both_orders() {
+    let o = Point3::ORIGIN;
+    let z = Plane::try_new(o, Vector3::Z).unwrap();
+    let a = Plane::try_new(o, -Vector3::Z).unwrap();
+    assert_eq!(z.intersection_with(&a), Some(PlaneIntersection::Plane(z)));
+    let above = Plane::try_new(Point3::new(0., 0., 1.), Vector3::Z).unwrap();
+    assert!(!z.intersects_with(&above));
+    let x = Plane::try_new(Point3::new(2., 0., 0.), Vector3::X).unwrap();
+    for (a, b) in [(x, above), (above, x)] {
+        let Some(PlaneIntersection::Line(l)) = a.intersection_with(&b) else {
+            panic!()
+        };
+        assert_eq!(l.distance(Point3::new(2., 3., 1.)), 0.);
+    }
+    for (v, expected) in [
+        (Vector3::X, None),
+        (
+            Vector3::Z,
+            Some(RayPlaneIntersection::Point(Point3::new(0., 0., 1.))),
+        ),
+        (-Vector3::Z, None),
+    ] {
+        let r = Ray3::try_new(o, v).unwrap();
+        assert_eq!(r.intersection_with(&above), expected);
+        assert_eq!(above.intersection_with(&r), expected);
+        assert_eq!(r.intersects_with(&above), expected.is_some());
+        assert_eq!(above.intersects_with(&r), expected.is_some());
+        if v == Vector3::X {
+            assert_eq!(r.intersection_with(&z), Some(RayPlaneIntersection::Ray(r)));
+            assert_eq!(z.intersection_with(&r), r.intersection_with(&z));
+            assert_eq!(z.ray_cast(r), None);
+        }
+    }
+}
+
 /// Exercises the point-like limit of a zero-length segment.
 #[test]
 fn collapsed_segment_properties() {
-    let p = Point2::new(f32::MAX, 0.);
-    let s = LineSegment2::try_new(p, p).unwrap();
+    let p = Point3::new(f32::MAX, 0., 0.);
+    let s = LineSegment3::try_new(p, p).unwrap();
     assert_eq!(s.centroid(), p);
     assert_eq!(s.bounding_volume().unwrap().max(), p);
     assert_eq!(
-        s.support_point(UnitVector2::try_new(Vector2::Y).unwrap()),
+        s.support_point(UnitVector3::try_new(Vector3::Z).unwrap()),
         Some(p)
     );
     let s = LineSegment2::try_new(Point2::ORIGIN, Point2::new(0., 2.)).unwrap();
@@ -139,10 +212,18 @@ fn collapsed_segment_properties() {
 /// Compares query adapters while preserving distinct line, ray and segment parameter domains.
 #[test]
 fn path_adapters_keep_domains() {
+    let p = Point3::new(0., 0., -2.);
+    let plane = Plane::try_new(Point3::ORIGIN, Vector3::Z).unwrap();
+    let ray = Ray3::try_new(p, Vector3::Z).unwrap();
+    assert_eq!(SignedDistance::signed_distance(&plane, p), -2.);
+    assert_eq!(plane.distance_to(&p), 2.);
+    assert_eq!(ClosestPoint::closest_point(&plane, p), Point3::ORIGIN);
+    assert_eq!(plane.try_transform(&Isometry3::IDENTITY), Some(plane));
     let segment = LineSegment2::try_new(Point2::ORIGIN, Point2::new(0., 2.)).unwrap();
     let across = Ray2::try_new(Point2::new(-1., 1.), Vector2::X).unwrap();
     assert_eq!(segment.ray_cast(across), Some(1.));
-    assert_eq!(across.try_transform(&Isometry2::IDENTITY), Some(across));
+    assert_eq!(plane.ray_cast(ray), plane.ray_intersection(ray));
+    assert_eq!(ray.try_transform(&Isometry3::IDENTITY), Some(ray));
     assert_eq!(
         Line2::try_new(Point2::ORIGIN, Vector2::X)
             .unwrap()
@@ -207,12 +288,36 @@ fn projection_respects_parameter_domains() {
 /// Uses finite extreme coordinates and a collapsed segment as valid construction inputs.
 #[test]
 fn coincident_and_extreme_endpoints_are_valid() {
-    let o = Point2::ORIGIN;
-    let p = Point2::new(f32::MAX, 0.);
-    let s = LineSegment2::try_new(Point2::new(-f32::MAX, 0.), p).unwrap();
+    let o = Point3::ORIGIN;
+    let p = Point3::new(f32::MAX, 0., 0.);
+    let s = LineSegment3::try_new(Point3::new(-f32::MAX, 0., 0.), p).unwrap();
     assert_eq!(s.closest_point(o), o);
-    assert_eq!(LineSegment2::try_new(o, o).unwrap().closest_point(p), o);
-    assert!(Ray2::try_new(p, Vector2::ZERO).is_none());
-    assert!(Line2::try_new(p, Vector2::splat(f32::NAN)).is_none());
+    assert_eq!(LineSegment3::try_new(o, o).unwrap().closest_point(p), o);
+    assert!(Ray3::try_new(p, Vector3::ZERO).is_none());
+    assert!(Line3::try_new(p, Vector3::splat(f32::NAN)).is_none());
     assert!(LineSegment2::try_new(Point2::ORIGIN, Point2::new(0., f32::INFINITY)).is_none());
+}
+
+/// Separates intersections in front of the ray from parallel and backward cases.
+#[test]
+fn plane_distinguishes_forward_parallel_and_backward_hits() {
+    let plane = Plane::try_new(Point3::new(0., 0., -2.), Vector3::Z).unwrap();
+    let ray = |v| Ray3::try_new(Point3::ORIGIN, v).unwrap();
+    assert_eq!(plane.ray_intersection(ray(-Vector3::Z)), Some(2.));
+    assert_eq!(plane.ray_intersection(ray(Vector3::Z)), None);
+    assert_eq!(plane.ray_intersection(ray(Vector3::X)), None);
+    assert_eq!(plane.signed_distance(Point3::ORIGIN), 2.);
+    assert_eq!(
+        plane.closest_point(Point3::ORIGIN),
+        Point3::new(0., 0., -2.)
+    );
+    assert!(Plane::try_new(Point3::ORIGIN, Vector3::ZERO).is_none());
+    let pose = Isometry3::new(Vector3::Z, Rotation3::IDENTITY);
+    assert_eq!(
+        plane
+            .transformed(pose)
+            .unwrap()
+            .signed_distance(Point3::ORIGIN),
+        1.
+    );
 }

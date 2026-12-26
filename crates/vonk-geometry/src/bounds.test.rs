@@ -1,5 +1,7 @@
 //! Closed boxes include grazing hits and stationary axes on a face.
 //! Sweep fixtures distinguish exact endpoint contact from a miss rounded to one.
+//!
+//! Frustum tests use depths zero and one for the near and far planes.
 
 /// Checks that adjacent sweep times remain distinguishable before conversion to a unit fraction.
 #[test]
@@ -11,11 +13,14 @@ fn wide_box_cast_preserves_nearby_times() {
 }
 
 use vonk_geometry::{
-    Aabb2, BoundingVolume, Centroid, Contains, Distance, Intersection, Intersects, Obb2, Ray2,
-    RayCast, Rectangle, SampleInterior, SampleSurface, ShapeCast, SignedDistance, SupportMap,
-    Transformable,
+    Aabb2, Aabb3, BoundingVolume, Centroid, Contains, Distance, Frustum, Intersection, Intersects,
+    Obb2, Obb3, Ray2, Ray3, RayCast, Rectangle, SampleInterior, SampleSurface, ShapeCast,
+    SignedDistance, Sphere, SupportMap, SurfaceArea, Transformable, Volume,
 };
-use vonk_math::{Isometry2, Point2, Radians, Rotation2, UnitInterval, UnitVector2, Vector2};
+use vonk_math::{
+    Isometry2, Isometry3, Matrix4, Point2, Point3, Projection3, Radians, Rotation2, Rotation3,
+    UnitInterval, UnitVector2, UnitVector3, Vector2, Vector3,
+};
 
 macro_rules! box_queries {
     ($module:ident, $box:ident, $point:ident, $vector:ident, $ray:ident, $d:literal) => {
@@ -42,14 +47,14 @@ macro_rules! box_queries {
             /// Checks both extrema of each axis after rounding an expanded box.
             #[test]
             fn expansion_rounds_outward_on_every_face() {
-                let square = |x: f32| {
+                let cube = |x: f32| {
                     $box::try_new($point::from_array([-x; $d]), $point::from_array([x; $d]))
                         .unwrap()
                 };
-                let b = square(1.);
+                let b = cube(1.);
                 assert_eq!(b.try_expanded(0.), Some(b));
-                assert_eq!(b.try_expanded(f64::EPSILON), Some(square(1_f32.next_up())));
-                assert_eq!(square(f32::MAX).try_expanded(1.), None);
+                assert_eq!(b.try_expanded(f64::EPSILON), Some(cube(1_f32.next_up())));
+                assert_eq!(cube(f32::MAX).try_expanded(1.), None);
                 for padding in [-1., f64::NAN, f64::INFINITY, f64::MAX] {
                     assert_eq!(b.try_expanded(padding), None);
                 }
@@ -58,6 +63,7 @@ macro_rules! box_queries {
     };
 }
 box_queries!(box2, Aabb2, Point2, Vector2, Ray2, 2);
+box_queries!(box3, Aabb3, Point3, Vector3, Ray3, 3);
 
 /// Uses a contact just outside the sweep to detect acceptance after narrowing time.
 #[test]
@@ -68,9 +74,9 @@ fn sweep_rejects_miss_that_rounds_to_one() {
     assert_eq!(a.shape_cast(&b, Vector2::X), None);
 }
 
-/// Compares sample counts with the relative lengths of rectangle edges.
+/// Compares surface sample allocation with the relative lengths or areas of box features.
 #[test]
-fn unequal_edges_are_weighted_by_length() {
+fn unequal_edges_and_faces_are_weighted_by_measure() {
     let u = |x| UnitInterval::try_new(x).unwrap();
     let b = Rectangle::try_new(Point2::ORIGIN, Point2::new(1., 3.)).unwrap();
     let horizontal = (0..80)
@@ -82,6 +88,28 @@ fn unequal_edges_are_weighted_by_length() {
         .count();
     assert_eq!(horizontal, 20);
     assert_eq!(b.sample_interior([u(1.), u(0.)]), Some(Point2::new(1., 0.)));
+    let a = Aabb3::try_new(Point3::ORIGIN, Point3::new(1., 2., 4.)).unwrap();
+    let mut counts = [0; 3];
+    for i in 0..280 {
+        let p = a
+            .sample_surface([u((i as f32 + 0.5) / 280.), u(0.5)])
+            .unwrap();
+        assert!(a.contains(p));
+        if p.x == 0. || p.x == 1. {
+            counts[0] += 1
+        } else if p.y == 0. || p.y == 2. {
+            counts[1] += 1
+        } else {
+            assert!(p.z == 0. || p.z == 4.);
+            counts[2] += 1
+        }
+    }
+    assert_eq!(counts, [160, 80, 40]);
+    assert_eq!(a.sample_interior([u(0.5); 3]), Some(a.center()));
+    assert!(a.contains(a.sample_surface([u(1.); 2]).unwrap()));
+    let flat = Aabb3::try_new(Point3::ORIGIN, Point3::new(0., 1., 1.)).unwrap();
+    assert!(flat.sample_surface([u(1.); 2]).is_some());
+    assert_eq!(flat.sample_interior([u(0.); 3]), None);
     let point = Rectangle::try_new(Point2::ORIGIN, Point2::ORIGIN).unwrap();
     assert_eq!(point.sample_surface(u(0.)), None);
     assert_eq!(point.sample_interior([u(0.); 2]), None);
@@ -110,6 +138,7 @@ fn closed_slab_sweeps() {
         };
     }
     sweep!(Aabb2, Point2, Vector2);
+    sweep!(Aabb3, Point3, Vector3);
 }
 
 /// Checks closed containment and overlap for pairs of boxes.
@@ -137,21 +166,26 @@ fn closed_box_pairs() {
         };
     }
     pairs!(Aabb2, Point2, Vector2);
+    pairs!(Aabb3, Point3, Vector3);
 }
 
 /// Exercises support endpoints alongside distances on each side of the boundary.
 #[test]
 fn box_extrema_and_boundary_distance() {
-    let b = Aabb2::try_new(Point2::ORIGIN, Point2::new(2., 4.)).unwrap();
+    let b = Aabb3::try_new(Point3::ORIGIN, Point3::new(2., 4., 6.)).unwrap();
     assert_eq!(b.bounding_volume(), Some(b));
-    assert_eq!(b.centroid(), Point2::new(1., 2.));
+    assert_eq!(b.centroid(), Point3::new(1., 2., 3.));
     assert_eq!(b.signed_distance(b.center()), -1.);
-    assert_eq!(b.signed_distance(Point2::new(5., 8.)), 5.);
-    let o = b.transformed(Isometry2::IDENTITY).unwrap();
+    assert_eq!(b.signed_distance(Point3::new(5., 8., 6.)), 5.);
+    let o = b.transformed(Isometry3::IDENTITY).unwrap();
     assert_eq!(o.signed_distance(o.center()), -1.);
-    let d = UnitVector2::try_new(Vector2::new(1., -2.)).unwrap();
+    assert_eq!(
+        (o.surface_area(), b.volume(), b.surface_area(), o.volume()),
+        (88., 48., 88., 48.)
+    );
+    let d = UnitVector3::try_new(Vector3::new(1., -2., 1.)).unwrap();
     for p in [o.support_point(d), b.support_point(d)] {
-        assert_eq!(p, Some(Point2::new(2., 0.)));
+        assert_eq!(p, Some(Point3::new(2., 0., 6.)));
     }
     let flat = Rectangle::try_new(Point2::ORIGIN, Point2::new(0., 4.)).unwrap();
     assert_eq!(flat.signed_distance(flat.center()), 0.);
@@ -172,29 +206,49 @@ fn box_extrema_and_boundary_distance() {
 /// Checks projections when the query coordinate is much larger than the box.
 #[test]
 fn distant_queries_still_project_onto_the_box() {
-    let b = Obb2::try_new(Point2::ORIGIN, Vector2::ONE, Rotation2::IDENTITY).unwrap();
+    let b = Obb3::try_new(Point3::ORIGIN, Vector3::ONE, Rotation3::IDENTITY).unwrap();
     assert_eq!(
-        b.closest_point(Point2::new(f32::MAX, 0.)),
-        Point2::new(1., 0.)
+        b.closest_point(Point3::new(f32::MAX, 0., 0.)),
+        Point3::new(1., 0., 0.)
     );
+}
+
+/// Distinguishes an infinite projection from a representable bounded frustum.
+#[test]
+fn missing_far_plane_prevents_finite_frustum_construction() {
+    let camera = Projection3::perspective(Radians::from_degrees(90.), 1., 1., 1e12).unwrap();
+    assert!(Frustum::try_new(camera.to_matrix4()).is_none());
+}
+
+/// Translates the camera to check that the frustum moves in world space.
+#[test]
+fn perspective_frustum_tracks_camera_translation() {
+    let camera = Projection3::perspective(Radians::from_degrees(90.), 1., 1., 10.).unwrap();
+    let view = Matrix4::from_translation(Vector3::new(-5., 0., 0.));
+    let f = Frustum::try_new(camera.to_matrix4() * view).unwrap();
+    assert_eq!(f.planes().len(), 6);
+    assert!(f.contains(Point3::new(5., 0., -2.)));
+    assert!(!f.contains(Point3::new(0., 0., -2.)));
+    assert!(!f.contains(Point3::new(5., 0., -11.)));
+    assert!(!f.contains(Point3::new(5., 0., 1.)));
 }
 
 /// Compares transformed box geometry with its enclosing axis-aligned bounds.
 #[test]
 fn enclosing_bounds_and_rigid_transforms() {
     assert!(Aabb2::from_points(&[Point2::ORIGIN, Point2::new(0., f32::NAN)]).is_none());
-    let a = Point2::new(-1., 3.);
-    let b = Point2::new(1., -1.);
-    assert!(Aabb2::from_points(&[]).is_none());
-    let bounds = Aabb2::from_points(&[a, b]).unwrap();
-    assert_eq!(bounds.center(), Point2::new(0., 1.));
-    assert_eq!(bounds.half_extents(), Vector2::new(1., 2.));
-    let pose = Isometry2::new(Vector2::X, Rotation2::IDENTITY);
+    let a = Point3::new(-1., 3., 1.);
+    let b = Point3::new(1., -1., -3.);
+    assert!(Aabb3::from_points(&[]).is_none());
+    let bounds = Aabb3::from_points(&[a, b]).unwrap();
+    assert_eq!(bounds.center(), Point3::new(0., 1., -1.));
+    assert_eq!(bounds.half_extents(), Vector3::new(1., 2., 2.));
+    let pose = Isometry3::new(Vector3::X, Rotation3::IDENTITY);
     let moved = bounds.transformed(pose).unwrap();
     assert_eq!(bounds.try_transform(&pose), Some(moved));
-    assert_eq!(moved.try_transform(&Isometry2::IDENTITY), Some(moved));
+    assert_eq!(moved.try_transform(&Isometry3::IDENTITY), Some(moved));
     assert!(moved.contains(pose * a));
-    let ray = Ray2::try_new(Point2::new(1., 4.), -Vector2::Y).unwrap();
+    let ray = Ray3::try_new(Point3::new(1., 1., 2.), -Vector3::Z).unwrap();
     assert_eq!(moved.ray_intersection(ray), Some(1.));
 }
 
@@ -229,6 +283,7 @@ fn box_slab_boundaries_and_parallel_rays() {
         }};
     }
     closed!(Point2, Vector2, Rectangle, Ray2, Isometry2);
+    closed!(Point3, Vector3, Aabb3, Ray3, Isometry3);
     let b = Rectangle::try_new(Point2::ORIGIN, Point2::new(2., 2.)).unwrap();
     let ray = |x, y| Ray2::try_new(Point2::new(x, y), Vector2::new(-0., 1.)).unwrap();
     assert_eq!(b.ray_intersection(ray(0., -1.)), Some(1.));
@@ -247,7 +302,25 @@ fn oriented_bounds_use_local_coordinates() {
     let b = Obb2::try_new(Point2::new(1., 0.), Vector2::new(2., 0.5), r).unwrap();
     assert!(b.contains(Point2::new(1., 1.)));
     assert!(!b.contains(Point2::new(2., 0.)));
-    let square = Obb2::try_new(Point2::ORIGIN, Vector2::ONE, Rotation2::IDENTITY).unwrap();
-    assert_eq!(square.distance(Point2::new(3., 0.)), 2.);
-    assert!(Obb2::try_new(Point2::ORIGIN, -Vector2::ONE, Rotation2::IDENTITY).is_none());
+    let cube = Obb3::try_new(Point3::ORIGIN, Vector3::ONE, Rotation3::IDENTITY).unwrap();
+    assert_eq!(cube.distance(Point3::new(3., 0., 0.)), 2.);
+    assert!(Obb3::try_new(Point3::ORIGIN, -Vector3::ONE, Rotation3::IDENTITY).is_none());
+}
+
+/// Checks the near and far limits for the workspace's projection depth convention.
+#[test]
+fn frustum_uses_zero_to_one_depth() {
+    let f = Frustum::try_new(
+        Projection3::orthographic(-1., 1., -1., 1., 1., 2.)
+            .unwrap()
+            .to_matrix4(),
+    )
+    .unwrap();
+    for z in [-1., -2.] {
+        assert!(f.contains(Point3::new(1., 1., z)));
+    }
+    assert!(!f.contains(Point3::new(0., 0., -0.5)));
+    assert!(!f.intersects_aabb(Aabb3::try_new(Point3::ORIGIN, Point3::new(1., 1., 1.)).unwrap()));
+    assert!(f.intersects_sphere(Sphere::try_new(Point3::ORIGIN, 1.).unwrap()));
+    assert!(Frustum::try_new(Matrix4::ZERO).is_none());
 }

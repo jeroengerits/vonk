@@ -4,8 +4,8 @@
 //! from a missing ID before deciding whether to correct a query or insert a new
 //! object.
 
-use crate::{Bvh, DynamicAabbTree, QuadTree, RTree, SpatialHash};
-use vonk_geometry::Aabb2;
+use crate::{BspTree, Bvh, DynamicAabbTree, Octree, QuadTree, RTree, SpatialHash};
+use vonk_geometry::{Aabb2, Aabb3};
 
 /// Searches closed bounding boxes independently of the index implementation.
 ///
@@ -89,6 +89,8 @@ macro_rules! mutable_indexes {
 }
 
 searchable!(Bvh<2>, Aabb2);
+searchable!(Bvh<3>, Aabb3);
+searchable!(BspTree, Aabb3);
 mutable_indexes!(
     Aabb2,
     QuadTree,
@@ -96,6 +98,7 @@ mutable_indexes!(
     RTree<2>,
     SpatialHash<2>
 );
+mutable_indexes!(Aabb3, Octree, DynamicAabbTree<3>, RTree<3>, SpatialHash<3>);
 
 /// A spatial operation failed without changing the index.
 ///
@@ -113,13 +116,13 @@ mutable_indexes!(
 /// ```
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SpatialError {
-    /// Invalid configuration, nonfinite point or invalid radius.
+    /// Invalid configuration, partition, nonfinite point or invalid radius.
     InvalidInput,
     /// A coordinate or box lies outside the supported domain.
     OutOfDomain,
     /// A storage or address calculation would overflow.
     SizeOverflow,
-    /// An ID is already in use in this index.
+    /// An ID is already in use in this index or partition.
     DuplicateId,
     /// No entry has the requested ID.
     MissingId,
@@ -139,7 +142,3 @@ impl std::fmt::Display for SpatialError {
 }
 
 impl std::error::Error for SpatialError {}
-
-/// Restricts const-generic indexes to the plane.
-pub trait Planar {}
-impl Planar for [(); 2] {}

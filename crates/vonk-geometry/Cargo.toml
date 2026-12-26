@@ -37,12 +37,20 @@ name = "polygons"
 path = "src/polygons.test.rs"
 
 [[test]]
+name = "meshes"
+path = "src/meshes.test.rs"
+
+[[test]]
 name = "traits"
 path = "src/traits.test.rs"
 
 [[test]]
 name = "traversal"
 path = "src/traversal.test.rs"
+
+[[test]]
+name = "hulls"
+path = "src/hulls.test.rs"
 
 [[test]]
 name = "contours"

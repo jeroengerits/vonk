@@ -91,13 +91,19 @@ macro_rules! compact {
         }
     };
 }
-mod three {
+mod four {
+    //! Four-component conversions retain the homogeneous coordinate as ordinary data.
+
     use super::*;
-    #[test]
-    fn homogeneous_matrix_round_trip() {
-        let m: Matrix<f32, 3, 3> = Matrix3::IDENTITY.into();
-        assert_eq!(Matrix3::from(m), Matrix3::IDENTITY);
-    }
+    conversion!(Vector4, Matrix4, 4);
+}
+
+mod three {
+    //! The compact spatial map omits the constant last row of its 4×4 embedding.
+
+    use super::*;
+    conversion!(Vector3, Matrix3, 3);
+    compact!(Affine3, Matrix3x4, Matrix3, Vector3, to_matrix4, 3);
 }
 
 mod two {
@@ -116,12 +122,9 @@ fn symmetry_and_products() {
         s.to_matrix3().to_array(),
         [[1., 2., 3.], [2., 4., 5.], [3., 5., 6.]]
     );
-    assert_eq!(
-        s * VectorN::from_array([1.; 3]),
-        VectorN::from_array([6., 11., 14.])
-    );
-    assert_eq!((s * s).rows[0], VectorN::from_array([14., 25., 31.]));
+    assert_eq!(s * Vector3::ONE, Vector3::new(6., 11., 14.));
+    assert_eq!((s * s).rows[0], Vector3::new(14., 25., 31.));
     let mut m = s.to_matrix3();
-    m.rows[1][0] = 0.;
+    m.rows[1].x = 0.;
     assert!(SymmetricMatrix3::try_from_matrix3(m).is_none());
 }

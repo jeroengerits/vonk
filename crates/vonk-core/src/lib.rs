@@ -37,13 +37,21 @@ pub use vonk_tilemap as tilemap;
 pub use vonk_app as app;
 pub use vonk_asset as asset;
 pub use vonk_audio as audio;
+#[cfg(feature = "render3d")]
+pub use vonk_collision as collision;
 pub use vonk_config as config;
 pub use vonk_event as event;
+#[cfg(feature = "render3d")]
+pub use vonk_geometry as geometry;
 pub use vonk_id as id;
 pub use vonk_input as input;
+#[cfg(feature = "render3d")]
+pub use vonk_math as math;
 pub use vonk_random as random;
 pub use vonk_render as render;
 pub use vonk_serialization as serialization;
+#[cfg(feature = "render3d")]
+pub use vonk_spatial as spatial;
 pub use vonk_state as state;
 pub use vonk_text as text;
 pub use vonk_time as time;

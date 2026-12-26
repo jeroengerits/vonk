@@ -6,12 +6,14 @@
 
 use vonk_math::Scalar;
 
-/// Uniform sampling by boundary length.
+/// Uniform sampling by boundary length or surface area.
 ///
 /// Supply independent, uniformly distributed [`vonk_math::UnitInterval`] values
 /// for a uniform distribution. Reusing an input reproduces the same point.
-/// A circle takes one turn fraction. A box selects an edge in proportion
-/// to its length.
+/// A circle takes one turn fraction. A sphere takes a north-to-south fraction
+/// and an azimuth. A triangle takes an area fraction from the first vertex
+/// and a fraction along the opposite edge. Boxes select edges or faces in
+/// proportion to their measure.
 ///
 /// # Examples
 ///
@@ -25,7 +27,7 @@ use vonk_math::Scalar;
 /// # Ok::<(), &'static str>(())
 /// ```
 pub trait SampleSurface {
-    /// One unit coordinate along the boundary.
+    /// One unit coordinate in 2D or a pair in 3D.
     type Sample;
     /// Position on the boundary, subject to coordinate rounding.
     type Point;
@@ -35,11 +37,12 @@ pub trait SampleSurface {
     fn sample_surface(&self, sample: Self::Sample) -> Option<Self::Point>;
 }
 
-/// Uniform sampling by enclosed area.
+/// Uniform sampling by enclosed area or volume.
 ///
 /// Boxes take independent [`vonk_math::UnitInterval`] values in axis order.
-/// For a disk, append an area fraction to the [`SampleSurface`] coordinate.
-/// The radius scales with the square root of that fraction.
+/// For a disk or ball, append a measure fraction to the [`SampleSurface`]
+/// coordinates. The radius scales with its square root in 2D or cube root
+/// in 3D. A fraction of zero selects the center and one reaches the boundary.
 ///
 /// # Examples
 ///
@@ -108,18 +111,18 @@ pub(crate) fn cast_entry<const D: usize>(
 
 /// Extremal points of a bounded convex shape.
 ///
-/// Use [`vonk_math::UnitVector2`] to validate the search
+/// Use [`vonk_math::UnitVector2`] or [`vonk_math::UnitVector3`] to validate the search
 /// direction. Multiple points can maximize the projection along a face.
 ///
 /// # Examples
 ///
 /// ```
-/// use vonk_math::{Point2, UnitVector2, Vector2};
-/// use vonk_geometry::{Circle, SupportMap};
+/// use vonk_math::{Point3, UnitVector3, Vector3};
+/// use vonk_geometry::{Sphere, SupportMap};
 ///
-/// let ball = Circle::try_new(Point2::ORIGIN, 3.0).ok_or("radius")?;
-/// let up = UnitVector2::try_new(Vector2::Y).ok_or("direction")?;
-/// assert_eq!(ball.support_point(up), Some(Point2::new(0.0, 3.0)));
+/// let ball = Sphere::try_new(Point3::ORIGIN, 3.0).ok_or("radius")?;
+/// let up = UnitVector3::try_new(Vector3::Y).ok_or("direction")?;
+/// assert_eq!(ball.support_point(up), Some(Point3::new(0.0, 3.0, 0.0)));
 /// # Ok::<(), &'static str>(())
 /// ```
 pub trait SupportMap {
@@ -144,9 +147,11 @@ pub trait BoundingVolume {
     fn bounding_volume(&self) -> Option<Self::Bounds>;
 }
 
-/// Center of uniform length or area, according to the shape.
+/// Center of uniform length, area or volume, according to the shape.
 ///
-/// The centroid of a concave polygon can lie outside its perimeter.
+/// Triangles in a [`crate::TriangleMesh`] contribute in proportion to area,
+/// including repeated faces. A [`crate::ConvexPolyhedron`] uses the enclosed
+/// volume. The centroid of a concave polygon can lie outside its perimeter.
 pub trait Centroid {
     /// Position in the coordinate space of the shape.
     type Point;
@@ -187,18 +192,27 @@ pub(crate) use vertices;
 
 /// Tests whether the whole operand belongs to a closed region.
 ///
-/// Specify the operand in generic bounds: `Contains<Point2>` asks about a
-/// position, while `Contains<Circle>` asks about the entire ball.
+/// Specify the operand in generic bounds: `Contains<Point3>` asks about a
+/// position, while `Contains<Sphere>` asks about the entire ball.
 ///
 /// # Examples
 ///
 /// ```
-/// use vonk_geometry::{Contains, Circle};
-/// use vonk_math::Point2;
-/// fn covers<S: Contains<Point2>>(s: &S) -> bool { s.contains_target(&Point2::ORIGIN) }
-/// let ball = Circle::try_new(Point2::ORIGIN, 1.).ok_or("radius")?;
+/// use vonk_geometry::{Contains, Sphere};
+/// use vonk_math::Point3;
+/// fn covers<S: Contains<Point3>>(s: &S) -> bool { s.contains_target(&Point3::ORIGIN) }
+/// let ball = Sphere::try_new(Point3::ORIGIN, 1.).ok_or("radius")?;
 /// assert!(covers(&ball));
 /// # Ok::<(), &'static str>(())
+/// ```
+///
+/// A spatial sphere cannot accept a planar point:
+///
+/// ```compile_fail,E0277
+/// use vonk_geometry::{Contains, Sphere};
+/// use vonk_math::Point2;
+/// fn planar<S: Contains<Point2>>() {}
+/// planar::<Sphere>();
 /// ```
 pub trait Contains<Rhs: ?Sized> {
     /// Boundary contact is allowed.
@@ -246,6 +260,10 @@ pub trait Intersection<Rhs: ?Sized> {
 }
 
 /// Projects a point onto a surface or filled region.
+///
+/// For a [`crate::TriangleMesh`], the result lies on a face even when the
+/// mesh surrounds the point. Use a [`crate::ConvexPolyhedron`] to include
+/// the enclosed region of a closed convex mesh.
 pub trait ClosestPoint {
     /// Position in the coordinate space of the shape.
     type Point;
@@ -262,16 +280,16 @@ pub trait Distance<Rhs: ?Sized> {
     fn distance_to(&self, rhs: &Rhs) -> Scalar;
 }
 
-/// Oriented distance to a boundary.
+/// Oriented distance to a boundary or plane.
 ///
 /// # Examples
 ///
 /// ```
-/// use vonk_geometry::{Distance, SignedDistance, Circle};
-/// use vonk_math::Point2;
+/// use vonk_geometry::{Distance, SignedDistance, Sphere};
+/// use vonk_math::Point3;
 ///
-/// let ball = Circle::try_new(Point2::ORIGIN, 2.0).ok_or("radius")?;
-/// let p = Point2::new(0.0, 1.0);
+/// let ball = Sphere::try_new(Point3::ORIGIN, 2.0).ok_or("radius")?;
+/// let p = Point3::new(0.0, 1.0, 0.0);
 /// assert_eq!(ball.distance_to(&p), 0.0);
 /// assert_eq!(ball.signed_distance(p), -1.0);
 /// # Ok::<(), &'static str>(())
@@ -279,26 +297,26 @@ pub trait Distance<Rhs: ?Sized> {
 pub trait SignedDistance {
     /// Position in the coordinate space of the shape.
     type Point;
-    /// Negative inside a filled region, zero on its boundary.
+    /// Negative inside a solid or behind a plane, zero on its boundary.
     fn signed_distance(&self, point: Self::Point) -> Scalar;
 }
 
 /// First forward ray hit in world units.
 ///
-/// Use [`crate::Ray2::at`] to recover the hit point.
+/// Use [`crate::Ray2::at`] or [`crate::Ray3::at`] to recover the hit point.
 /// For translation over a finite displacement, see [`ShapeCast`].
 ///
 /// # Examples
 ///
 /// ```
-/// use vonk_math::{Point2, Vector2};
-/// use vonk_geometry::{Ray2, RayCast, Circle};
+/// use vonk_math::{Point3, Vector3};
+/// use vonk_geometry::{Ray3, RayCast, Sphere};
 ///
-/// let ray = Ray2::try_new(Point2::ORIGIN, 4.0 * Vector2::X).ok_or("direction")?;
-/// let ball = Circle::try_new(Point2::new(5.0, 0.0), 1.0).ok_or("radius")?;
+/// let ray = Ray3::try_new(Point3::ORIGIN, 4.0 * Vector3::X).ok_or("direction")?;
+/// let ball = Sphere::try_new(Point3::new(5.0, 0.0, 0.0), 1.0).ok_or("radius")?;
 /// let distance = ball.ray_cast(ray).ok_or("miss")?;
 /// assert_eq!(distance, 4.0);
-/// assert_eq!(ray.at(distance), Some(Point2::new(4.0, 0.0)));
+/// assert_eq!(ray.at(distance), Some(Point3::new(4.0, 0.0, 0.0)));
 /// # Ok::<(), &'static str>(())
 /// ```
 pub trait RayCast {
@@ -306,8 +324,41 @@ pub trait RayCast {
     type Ray;
     /// Returns zero when the ray starts in a filled region.
     ///
-    /// Returns `None` for misses or unrepresentable distances.
+    /// Returns `None` for misses, unrepresentable distances and rays parallel
+    /// to a plane or 3D triangle. A coplanar ray can be recovered with
+    /// [`Intersection`] on the plane.
     fn ray_cast(&self, ray: Self::Ray) -> Option<Scalar>;
+}
+
+/// Area of a three-dimensional surface, including open meshes.
+///
+/// The planar area of a filled 2D shape is available through its `area` method.
+pub trait SurfaceArea {
+    /// Returns square units, counting each mesh face separately.
+    fn surface_area(&self) -> Scalar;
+}
+
+/// Unsigned volume enclosed by a solid.
+///
+/// # Examples
+///
+/// ```
+/// use vonk_geometry::{Sphere, Volume};
+/// fn solid<S: Volume>() {}
+/// solid::<Sphere>();
+/// ```
+///
+/// A triangle mesh can have open boundaries. Validate a closed convex mesh
+/// with [`crate::ConvexPolyhedron::try_new`] before asking for its volume.
+///
+/// ```compile_fail,E0277
+/// use vonk_geometry::{TriangleMesh, Volume};
+/// fn solid<S: Volume>() {}
+/// solid::<TriangleMesh>();
+/// ```
+pub trait Volume {
+    /// Returns cubic units, independent of surface winding.
+    fn volume(&self) -> Scalar;
 }
 
 /// Applies a spatial map while preserving the original operand.
@@ -394,6 +445,22 @@ macro_rules! adapt {
             }
         }
     };
+    (@ $mode:ident $shape:ty, area()) => {
+        impl $crate::SurfaceArea for $shape {
+            /// Reports the area of the represented surface in squared coordinate units.
+            fn surface_area(&self) -> f32 {
+                Self::area($crate::traits::adapt!($mode self))
+            }
+        }
+    };
+    (@ $mode:ident $shape:ty, volume()) => {
+        impl $crate::Volume for $shape {
+            /// Reports enclosed volume in cubed coordinate units.
+            fn volume(&self) -> f32 {
+                Self::volume($crate::traits::adapt!($mode self))
+            }
+        }
+    };
     (@ $mode:ident $shape:ty, intersects()) => {
         impl $crate::Intersects<Self> for $shape {
             /// Uses the closed intersection predicate of the concrete shape.
@@ -406,8 +473,8 @@ macro_rules! adapt {
 pub(crate) use adapt;
 
 mod points {
-    use crate::{Aabb2, BoundingVolume, Centroid, SupportMap, Transformable};
-    use vonk_math::{Isometry2, Point2, UnitVector2};
+    use crate::{Aabb2, Aabb3, BoundingVolume, Centroid, SupportMap, Transformable};
+    use vonk_math::{Isometry2, Isometry3, Point2, Point3, UnitVector2, UnitVector3};
 
     macro_rules! point_capabilities {
     ($p:ty,$t:ty,$b:ty,$u:ty) => {
@@ -445,6 +512,7 @@ mod points {
     };
 }
     point_capabilities!(Point2, Isometry2, Aabb2, UnitVector2);
+    point_capabilities!(Point3, Isometry3, Aabb3, UnitVector3);
 }
 
 mod numbers {
@@ -502,7 +570,9 @@ mod numbers {
 }
 
 mod vectors {
-    use vonk_math::Vector2;
+    use vonk_math::{Vector2, Vector3, Vector4};
 
     crate::traits::adapt!(copy Vector2,distance(Vector2));
+    crate::traits::adapt!(copy Vector3,distance(Vector3));
+    crate::traits::adapt!(copy Vector4,distance(Vector4));
 }

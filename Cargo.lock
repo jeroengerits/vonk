@@ -863,6 +863,7 @@ name = "vonk-render"
 version = "0.1.0"
 dependencies = [
  "vonk-animation",
+ "vonk-math",
 ]
 
 [[package]]

@@ -23,12 +23,12 @@
 //! coordinates and dimensions. Scalar measures can overflow to infinity.
 //!
 //! ```
-//! use vonk_math::{Point2, Vector2};
-//! use vonk_geometry::{Ray2, Circle};
-//! let ray = Ray2::try_new(Point2::ORIGIN, -Vector2::Y).ok_or("direction")?;
-//! let ball = Circle::try_new(Point2::new(0., -5.), 2.).ok_or("radius")?;
+//! use vonk_math::{Point3, Vector3};
+//! use vonk_geometry::{Ray3, Sphere};
+//! let ray = Ray3::try_new(Point3::ORIGIN, -Vector3::Z).ok_or("direction")?;
+//! let ball = Sphere::try_new(Point3::new(0., 0., -5.), 2.).ok_or("radius")?;
 //! let distance = ball.ray_intersection(ray).ok_or("miss")?;
-//! assert_eq!(ray.at(distance), Some(Point2::new(0., -3.)));
+//! assert_eq!(ray.at(distance), Some(Point3::new(0., 0., -3.)));
 //! # Ok::<(), &'static str>(())
 //! ```
 //!
@@ -36,19 +36,23 @@
 //!
 //! - [`Contains`] tests the entire operand. [`Intersects`] tests for any
 //!   contact. [`Intersection`] also constructs the shared geometry.
-//! - [`SignedDistance`] measures depth inside a filled region.
+//! - [`ClosestPoint`] and [`Distance`] treat a [`TriangleMesh`] as a surface
+//!   and a [`ConvexPolyhedron`] as a filled solid. [`SignedDistance`] measures
+//!   depth inside a solid or position relative to an oriented plane.
 //! - [`RayCast`] returns a distance. [`ShapeCast`] returns a fraction of a
 //!   displacement. Both include first contact at the start of the motion.
 //! - [`BoundingVolume`] encloses a shape in an axis-aligned box.
 //!   [`SupportMap`] finds an extreme point along a unit direction.
 //!   [`Transformable`] can change the shape's representation.
-//! - [`Centroid`] locates the center of a shape with
+//! - [`Centroid`], [`SurfaceArea`] and [`Volume`] describe geometry with
 //!   uniform density. [`SampleSurface`] and [`SampleInterior`] map supplied
 //!   unit coordinates to points on the boundary or in the region.
 //!
 //! # Geometry algorithms
 //!
-//! [`delaunay2`] returns an empty list when the sites lie on a line.
+//! Choose the output dimension you need. [`delaunay2`] returns an empty
+//! list when the sites lie on a line. Constructing a closed 3D hull with
+//! [`ConvexPolyhedron::try_from_points`] requires points spanning a volume.
 //!
 //! ```
 //! use vonk_geometry::delaunay2;
@@ -71,6 +75,31 @@
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 //!
+//! For a three-dimensional ray, use `dda3` even if one axis is stationary:
+//!
+//! ```
+//! use vonk_geometry::{dda3, Ray3};
+//! use vonk_math::{Point3, Vector3};
+//! let ray = Ray3::try_new(Point3::ORIGIN, Vector3::X).ok_or("direction")?;
+//! assert_eq!(dda3(ray, [3, 2, 1])?.count(), 3);
+//! # Ok::<(), Box<dyn std::error::Error>>(())
+//! ```
+//!
+//! ```compile_fail,E0308
+//! use vonk_geometry::{dda2, Ray3};
+//! use vonk_math::{Point3, Vector3};
+//! let ray = Ray3::try_new(Point3::ORIGIN, Vector3::X).unwrap();
+//! let _ = dda2(ray, [3, 2]);
+//! ```
+//!
+//! ```
+//! use vonk_math::prelude::*;
+//! use vonk_geometry::simplify_polyline3;
+//! let samples = [Point3::ORIGIN, Point3::new(1., 0., 0.)];
+//! assert_eq!(simplify_polyline3(&samples, 0.)?, [0, 1]);
+//! # Ok::<(), vonk_geometry::GeometryError>(())
+//! ```
+//!
 //! ```
 //! use vonk_math::Point2;
 //! use vonk_geometry::simplify_polyline2;
@@ -78,25 +107,31 @@
 //! # Ok::<(), vonk_geometry::GeometryError>(())
 //! ```
 //!
+//! ```compile_fail,E0308
+//! use vonk_math::Point2;
+//! use vonk_geometry::simplify_polyline3;
+//! let _ = simplify_polyline3(&[Point2::ORIGIN], 0.);
+//! ```
+//!
 //! # Generic queries
 //!
-//! A generic query can borrow a small shape or a polygon. Specify the
-//! point type on each trait:
+//! A generic query can borrow either a small shape or a mesh. Specify the
+//! point type on each trait so that all operations use the same dimension:
 //!
 //! ```
-//! use vonk_geometry::{ClosestPoint, Distance, Circle};
-//! use vonk_math::{Point2, Scalar};
+//! use vonk_geometry::{ClosestPoint, Distance, Sphere};
+//! use vonk_math::{Point3, Scalar};
 //!
-//! fn nearest<S>(shape: &S, p: Point2) -> (Point2, Scalar)
+//! fn nearest<S>(shape: &S, p: Point3) -> (Point3, Scalar)
 //! where
-//!     S: ClosestPoint<Point = Point2> + Distance<Point2>,
+//!     S: ClosestPoint<Point = Point3> + Distance<Point3>,
 //! {
 //!     (shape.closest_point(p), shape.distance_to(&p))
 //! }
 //!
-//! let ball = Circle::try_new(Point2::ORIGIN, 2.0).ok_or("invalid ball")?;
-//! let query = Point2::new(5.0, 0.0);
-//! assert_eq!(nearest(&ball, query), (Point2::new(2.0, 0.0), 3.0));
+//! let ball = Sphere::try_new(Point3::ORIGIN, 2.0).ok_or("invalid ball")?;
+//! let query = Point3::new(5.0, 0.0, 0.0);
+//! assert_eq!(nearest(&ball, query), (Point3::new(2.0, 0.0, 0.0), 3.0));
 //! # Ok::<(), &'static str>(())
 //! ```
 
@@ -104,6 +139,8 @@ mod algorithms;
 mod bounds;
 mod contours;
 mod faces;
+mod hulls;
+mod meshes;
 mod paths;
 mod polygons;
 mod solids;
@@ -128,17 +165,19 @@ pub mod prelude {
         ShapeCast, SignedDistance, Transformable,
     };
 }
-pub use bounds::{Aabb2, Obb2, Rectangle};
-pub use contours::marching_squares;
-pub use faces::{Quad2, Triangle2};
-pub use paths::simplify_polyline2;
-pub use paths::{Line2, LineSegment2, Ray2};
-pub use paths::{LineIntersection, SegmentIntersection};
+pub use bounds::{Aabb2, Aabb3, Frustum, Obb2, Obb3, Rectangle};
+pub use contours::{marching_cubes, marching_squares};
+pub use faces::{Quad2, Quad3, Triangle2, Triangle3};
+pub use meshes::{ConvexPolyhedron, HeightField, TriangleMesh};
+pub use paths::{Line2, Line3, LineSegment2, LineSegment3, Plane, Ray2, Ray3};
+pub use paths::{LineIntersection, PlaneIntersection, RayPlaneIntersection, SegmentIntersection};
+pub use paths::{simplify_polyline2, simplify_polyline3};
 pub use polygons::{ConvexPolygon, Polygon};
-pub use solids::{Capsule2, Circle, Ellipse};
+pub use solids::{Capsule2, Capsule3, Circle, Cone, Cylinder, Ellipse, Ellipsoid, Sphere};
 pub use subdivisions::{delaunay2, voronoi2};
 pub use traits::{
     BoundingVolume, Centroid, ClosestPoint, Contains, Distance, Intersection, Intersects, RayCast,
-    SampleInterior, SampleSurface, ShapeCast, SignedDistance, SupportMap, Transformable,
+    SampleInterior, SampleSurface, ShapeCast, SignedDistance, SupportMap, SurfaceArea,
+    Transformable, Volume,
 };
-pub use traversal::{bresenham, dda2};
+pub use traversal::{bresenham, dda2, dda3};

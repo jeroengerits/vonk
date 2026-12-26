@@ -1,4 +1,4 @@
-use vonk_collision::Query;
+use vonk_collision::SpatialQuery as Query;
 use vonk_geometry::{Aabb2, Circle};
 use vonk_math::Point2;
 

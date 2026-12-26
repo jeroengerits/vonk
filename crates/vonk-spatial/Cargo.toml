@@ -34,6 +34,10 @@ name = "bvh"
 path = "src/bvh.test.rs"
 
 [[test]]
+name = "bsp_tree"
+path = "src/bsp_tree.test.rs"
+
+[[test]]
 name = "kd_tree"
 path = "src/kd_tree.test.rs"
 
@@ -44,6 +48,10 @@ path = "src/grids.test.rs"
 [[test]]
 name = "spatial_hash"
 path = "src/spatial_hash.test.rs"
+
+[[test]]
+name = "voxels"
+path = "src/voxels.test.rs"
 
 [[test]]
 name = "spatial"

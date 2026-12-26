@@ -4,10 +4,21 @@ version.workspace = true
 edition.workspace = true
 repository.workspace = true
 rust-version.workspace = true
-description = "Software RGB canvas for 2D games"
+description = "Software RGB canvas and optional depth-tested 3D rendering"
 
 [lints]
 workspace = true
+
+[features]
+render3d = ["dep:vonk-math"]
+
+[dependencies]
+vonk-math = { workspace = true, optional = true }
+
+[[test]]
+name = "raster"
+path = "src/raster.test.rs"
+required-features = ["render3d"]
 
 [dev-dependencies]
 vonk-animation.workspace = true

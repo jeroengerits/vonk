@@ -10,6 +10,7 @@ const TOLERANCE: f32 = 1e-6;
 
 #[test]
 fn triangular_inverses_match_back_substitution_across_scales() {
+    use vonk_math::{Matrix2, Matrix3};
     for i in 0..10_000 {
         let a = (i % 100 - 50) as f32 / 16.;
         let b = (i / 100 - 50) as f32 / 16.;
@@ -36,13 +37,19 @@ fn triangular_inverses_match_back_substitution_across_scales() {
 }
 
 #[test]
-fn typed_rotations_turn_counterclockwise() {
-    use vonk_math::{Matrix2, Matrix3, Radians, Vector2};
+fn typed_rotations_follow_the_right_hand_rule() {
+    use vonk_math::{Matrix2, Matrix3, Matrix4, Radians, Vector2, Vector3, Vector4};
     let a = Radians::from_degrees(90.);
     assert!((Matrix2::from_angle(a) * Vector2::X - Vector2::Y).length() < TOLERANCE);
-    assert!(
-        (Matrix3::from_angle(a).transform_vector2(Vector2::X) - Vector2::Y).length() < TOLERANCE
-    );
+    assert!((Matrix3::from_angle_x(a) * Vector3::Y - Vector3::Z).length() < TOLERANCE);
+    assert!((Matrix3::from_angle_y(a) * Vector3::Z - Vector3::X).length() < TOLERANCE);
+    assert!((Matrix3::from_angle_z(a) * Vector3::X - Vector3::Y).length() < TOLERANCE);
+    let x = Vector4::new(1., 0., 0., 1.);
+    let y = Vector4::new(0., 1., 0., 1.);
+    let z = Vector4::new(0., 0., 1., 1.);
+    assert!((Matrix4::from_angle_x(a) * y - z).length() < TOLERANCE);
+    assert!((Matrix4::from_angle_y(a) * z - x).length() < TOLERANCE);
+    assert!((Matrix4::from_angle_z(a) * x - y).length() < TOLERANCE);
 }
 
 macro_rules! component_tests {
@@ -76,12 +83,12 @@ macro_rules! component_tests {
         #[test]
         fn diagonal_scales_corresponding_axes() {
             assert_eq!(
-                $matrix::from_diagonal($vector::from_array([1.; $size])),
+                $matrix::from_diagonal($vector::splat(1.0)),
                 $matrix::IDENTITY
             );
             assert_eq!(
                 $matrix::from_diagonal(INPUT) * INPUT,
-                $vector::from_array(INPUT.to_array().map(|x| x * x))
+                INPUT.component_mul(INPUT)
             );
         }
 
@@ -188,9 +195,9 @@ macro_rules! matrix_tests {
         #[test]
         fn products_keep_wide_intermediates() {
             let mut matrix = $matrix::ZERO;
-            matrix.rows[0] = ($matrix::IDENTITY.rows[0] - $matrix::IDENTITY.rows[1]) * 2.;
-            let input = $matrix::splat(f32::MAX).rows[0];
-            assert_eq!(matrix * input, $matrix::ZERO.rows[0]);
+            matrix.rows[0] = ($vector::X - $vector::Y) * 2.0;
+            let input = $vector::splat(f32::MAX);
+            assert_eq!(matrix * input, $vector::ZERO);
             assert_eq!(matrix * $matrix::splat(f32::MAX), $matrix::ZERO);
         }
     };
@@ -233,11 +240,11 @@ macro_rules! inverse_tests {
         /// Uses a large shear to distinguish cancellation from genuine singularity.
         #[test]
         fn inverse_preserves_large_shears() {
-            let mut rows = $matrix::IDENTITY.to_array();
-            rows[0][1] = 1e30;
-            let shear = $matrix::from_array(rows);
-            rows[0][1] = -1e30;
-            assert_eq!(shear.try_inverse(), Some($matrix::from_array(rows)));
+            let mut shear = $matrix::IDENTITY;
+            shear.rows[0].y = 1e30;
+            let mut expected = $matrix::IDENTITY;
+            expected.rows[0].y = -1e30;
+            assert_eq!(shear.try_inverse(), Some(expected));
         }
 
         /// Checks singular inputs, nonfinite coefficients and unrepresentable inverses.
@@ -296,14 +303,14 @@ mod matrix2 {
 }
 
 mod matrix3 {
-    use vonk_math::{Matrix3, Vector2, VectorN};
-    type Row = VectorN<f32, 3>;
+    use std::f32::consts::FRAC_PI_2;
+    use vonk_math::{Matrix3, Vector2, Vector3};
 
     const ROWS: [[f32; 3]; 3] = [[0.0, 2.0, -1.0], [3.0, 1.0, 2.0], [1.0, -2.0, 4.0]];
     const A: Matrix3 = Matrix3::new(
-        VectorN::from_array([0.0, 2.0, -1.0]),
-        VectorN::from_array([3.0, 1.0, 2.0]),
-        VectorN::from_array([1.0, -2.0, 4.0]),
+        Vector3::new(0.0, 2.0, -1.0),
+        Vector3::new(3.0, 1.0, 2.0),
+        Vector3::new(1.0, -2.0, 4.0),
     );
     const B: Matrix3 = Matrix3::from_array([[1.0, -2.0, 1.0], [2.0, 3.0, 1.0], [4.0, 1.0, 2.0]]);
     const SUM: Matrix3 = Matrix3::from_array([[1.0, 0.0, 0.0], [5.0, 4.0, 3.0], [5.0, -1.0, 6.0]]);
@@ -314,11 +321,11 @@ mod matrix3 {
     const TRANSPOSE: Matrix3 =
         Matrix3::from_array([[0.0, 3.0, 1.0], [2.0, 1.0, -2.0], [-1.0, 2.0, 4.0]]);
     const DETERMINANT: f32 = -13.0;
-    const INPUT: Row = VectorN::from_array([2.0, -1.0, 3.0]);
-    const OUTPUT: Row = VectorN::from_array([-5.0, 11.0, 16.0]);
+    const INPUT: Vector3 = Vector3::new(2.0, -1.0, 3.0);
+    const OUTPUT: Vector3 = Vector3::new(-5.0, 11.0, 16.0);
 
-    matrix_tests!(Matrix3, Row);
-    component_tests!(Matrix3, Row, 3);
+    matrix_tests!(Matrix3, Vector3);
+    component_tests!(Matrix3, Vector3, 3);
     inverse_tests!(Matrix3);
 
     // Fractional entries can leave a rounding residual in the determinant
@@ -326,9 +333,20 @@ mod matrix3 {
     /// Uses proportional fractional rows to expose cancellation at singularity.
     #[test]
     fn inverse_rejects_duplicate_fractional_rows() {
-        let row = VectorN::from_array([0.1, 0.2, 0.33]);
-        let singular = Matrix3::new(row, row, VectorN::from_array([0.776, 2.4, -3.1]));
+        let row = Vector3::new(0.1, 0.2, 0.33);
+        let singular = Matrix3::new(row, row, Vector3::new(0.776, 2.4, -3.1));
         assert_eq!(singular.try_inverse(), None);
+    }
+
+    /// Checks positive rotations against the orientation of each spatial basis pair.
+    #[test]
+    fn axis_rotations_are_right_handed() {
+        let x = Matrix3::from_rotation_x(FRAC_PI_2);
+        let y = Matrix3::from_rotation_y(FRAC_PI_2);
+        let z = Matrix3::from_rotation_z(FRAC_PI_2);
+        assert!((x * Vector3::Y).abs_diff_eq(Vector3::Z, super::TOLERANCE));
+        assert!((y * Vector3::Z).abs_diff_eq(Vector3::X, super::TOLERANCE));
+        assert!((z * Vector3::X).abs_diff_eq(Vector3::Y, super::TOLERANCE));
     }
 
     /// Checks the homogeneous weight of a direction separately from that of a position.
@@ -343,16 +361,111 @@ mod matrix3 {
     }
 }
 
-use vonk_math::{Matrix2, Matrix3, VectorN};
+mod matrix4 {
+    use std::f32::consts::FRAC_PI_2;
+    use vonk_math::{Matrix4, Vector3, Vector4};
+
+    const ROWS: [[f32; 4]; 4] = [
+        [0.0, 2.0, -1.0, 3.0],
+        [3.0, 1.0, 2.0, -1.0],
+        [1.0, -2.0, 4.0, 1.0],
+        [2.0, 1.0, -1.0, 2.0],
+    ];
+    const A: Matrix4 = Matrix4::new(
+        Vector4::new(0.0, 2.0, -1.0, 3.0),
+        Vector4::new(3.0, 1.0, 2.0, -1.0),
+        Vector4::new(1.0, -2.0, 4.0, 1.0),
+        Vector4::new(2.0, 1.0, -1.0, 2.0),
+    );
+    const B: Matrix4 = Matrix4::from_array([
+        [1.0, -2.0, 1.0, 1.0],
+        [2.0, 3.0, 1.0, -1.0],
+        [4.0, 1.0, 2.0, 1.0],
+        [1.0, -2.0, 3.0, 2.0],
+    ]);
+    const SUM: Matrix4 = Matrix4::from_array([
+        [1.0, 0.0, 0.0, 4.0],
+        [5.0, 4.0, 3.0, -2.0],
+        [5.0, -1.0, 6.0, 2.0],
+        [3.0, -1.0, 2.0, 4.0],
+    ]);
+    const DIFFERENCE: Matrix4 = Matrix4::from_array([
+        [-1.0, 4.0, -2.0, 2.0],
+        [1.0, -2.0, 1.0, 0.0],
+        [-3.0, -3.0, 2.0, 0.0],
+        [1.0, 3.0, -4.0, 0.0],
+    ]);
+    const PRODUCT: Matrix4 = Matrix4::from_array([
+        [3.0, -1.0, 9.0, 3.0],
+        [12.0, 1.0, 5.0, 2.0],
+        [14.0, -6.0, 10.0, 9.0],
+        [2.0, -6.0, 7.0, 4.0],
+    ]);
+    const TRANSPOSE: Matrix4 = Matrix4::from_array([
+        [0.0, 3.0, 1.0, 2.0],
+        [2.0, 1.0, -2.0, 1.0],
+        [-1.0, 2.0, 4.0, -1.0],
+        [3.0, -1.0, 1.0, 2.0],
+    ]);
+    const DETERMINANT: f32 = -91.0;
+    const INPUT: Vector4 = Vector4::new(2.0, -1.0, 3.0, 1.0);
+    const OUTPUT: Vector4 = Vector4::new(-2.0, 10.0, 17.0, 2.0);
+
+    matrix_tests!(Matrix4, Vector4);
+    component_tests!(Matrix4, Vector4, 4);
+    inverse_tests!(Matrix4);
+
+    // A single leading term isolates cancellation inside its 3×3 minor.
+    /// Uses dependent rows inside a minor to exercise singularity at higher dimension.
+    #[test]
+    fn inverse_rejects_duplicate_fractional_rows_in_minor() {
+        let row = Vector4::new(0.0, 0.1, 0.2, 0.33);
+        let singular = Matrix4::new(Vector4::X, row, row, Vector4::new(0.0, 0.776, 2.4, -3.1));
+        assert_eq!(singular.try_inverse(), None);
+    }
+
+    /// Checks that spatial rotations leave the homogeneous coordinate unchanged.
+    #[test]
+    fn axis_rotations_preserve_w() {
+        for (rotation, input, expected) in [
+            (Matrix4::from_rotation_x(FRAC_PI_2), Vector3::Y, Vector3::Z),
+            (Matrix4::from_rotation_y(FRAC_PI_2), Vector3::Z, Vector3::X),
+            (Matrix4::from_rotation_z(FRAC_PI_2), Vector3::X, Vector3::Y),
+        ] {
+            assert!(
+                (rotation * input.extend(1.0)).abs_diff_eq(expected.extend(1.0), super::TOLERANCE)
+            );
+        }
+    }
+
+    /// Applies a translation to both a position and a displacement in homogeneous form.
+    #[test]
+    fn affine_transform_distinguishes_points_and_directions() {
+        let offset = Vector3::new(3.0, -2.0, 5.0);
+        let transform =
+            Matrix4::from_translation(offset) * Matrix4::from_scale(Vector3::new(2.0, 3.0, 4.0));
+        let input = Vector3::new(-2.0, 1.0, 2.0);
+        assert_eq!(
+            transform.transform_point3(input),
+            Vector3::new(-1.0, 1.0, 13.0)
+        );
+        assert_eq!(
+            transform.transform_vector3(input),
+            Vector3::new(-4.0, 3.0, 8.0)
+        );
+    }
+}
+
+use vonk_math::{Matrix2, Matrix3, Matrix4, Vector3};
 
 /// Checks trace and adjugate independently of whether a matrix can be inverted.
 #[test]
 fn singular_diagonal_matrix_has_a_trace_and_nonzero_adjugate() {
-    let m = Matrix3::from_diagonal(VectorN::from_array([2., 3., 0.]));
+    let m = Matrix3::from_diagonal(Vector3::new(2., 3., 0.));
     assert_eq!(m.trace(), 5.);
     assert_eq!(
         m.adjugate(),
-        Matrix3::from_diagonal(VectorN::from_array([0., 0., 6.]))
+        Matrix3::from_diagonal(Vector3::new(0., 0., 6.))
     );
 }
 
@@ -361,4 +474,13 @@ fn singular_diagonal_matrix_has_a_trace_and_nonzero_adjugate() {
 fn adjugates_transpose_non_diagonal_cofactors_even_at_rank_deficiency() {
     let a = Matrix2::from_array([[1., 2.], [3., 6.]]);
     assert_eq!(a.adjugate().to_array(), [[6., -2.], [-3., 1.]]);
+    let b = Matrix4::from_array([
+        [2., 0., 0., 0.],
+        [0., 3., 0., 0.],
+        [0., 0., 0., 5.],
+        [0., 0., 0., 0.],
+    ]);
+    let mut expected = [[0.; 4]; 4];
+    expected[2][3] = -30.;
+    assert_eq!(b.adjugate().to_array(), expected);
 }

@@ -6,8 +6,9 @@
 [game](../crates/vonk-core/examples/replay/session.rs). Time, ID and config each have no runtime
 dependencies. Serialization and the default event build share a single
 dependency, [vonk-checksum](../crates/vonk-checksum/README.md).
-Math, geometry, spatial, collision, collection and string participate through
-development dependencies. Spatial keys remain `u64`; the game maps an
+The example uses math, geometry, spatial, collision, collection and string.
+The [optional 3D feature](3d.md) also exposes the first four through `vonk_core`.
+Spatial keys remain `u64`; the game maps an
 `Id<Body>` to its numeric key at the index boundary. Sandbox stays empty.
 
 The game owns two version-one records. Each has a 1,024-byte payload limit

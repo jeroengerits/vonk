@@ -9,6 +9,8 @@ use std::ops::Mul;
 
 /// Three rows, two columns; transpose of [`Matrix2x3`].
 pub type Matrix3x2 = Matrix<f32, 3, 2>;
+/// Four rows, three columns; transpose of [`Matrix3x4`].
+pub type Matrix4x3 = Matrix<f32, 4, 3>;
 
 /// A square matrix stored as its diagonal entries.
 ///
@@ -150,6 +152,7 @@ macro_rules! maps {
     };
 }
 maps!(Translation2, Shear2, Affine2, Matrix2, Vector2, Point2);
+maps!(Translation3, Shear3, Affine3, Matrix3, Vector3, Point3);
 
 /// A shear that adds `xy * y` to `x` and leaves `y` unchanged.
 ///
@@ -190,6 +193,52 @@ impl Mul for Shear2 {
         Self(self.0 + b.0)
     }
 }
+/// A shear that shifts X and Y while preserving Z.
+///
+/// Both `x' = x + xy*y + xz*z` and `y' = y + yz*z` use the original
+/// coordinates. Products apply the right shear first. The default is identity.
+///
+/// # Examples
+///
+/// ```
+/// use vonk_math::{Shear3, Vector3};
+///
+/// let shear = Shear3::new(0.0, 2.0, 3.0);
+/// assert_eq!(shear * Vector3::Z, Vector3::new(2.0, 3.0, 1.0));
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
+#[must_use]
+pub struct Shear3(f32, f32, f32);
+impl Shear3 {
+    /// Arbitrary coefficients. Out-of-range results follow IEEE arithmetic.
+    pub const fn new(xy: f32, xz: f32, yz: f32) -> Self {
+        Self(xy, xz, yz)
+    }
+    /// Reverses the shear including the induced XZ term.
+    pub fn inverse(self) -> Self {
+        Self(
+            -self.0,
+            (self.0 as f64 * self.2 as f64 - self.1 as f64) as f32,
+            -self.2,
+        )
+    }
+    /// Embeds without translation.
+    pub const fn to_affine(self) -> Affine3 {
+        Affine3::new(
+            Matrix3::from_array([[1., self.0, self.1], [0., 1., self.2], [0., 0., 1.]]),
+            Vector3::ZERO,
+        )
+    }
+}
+impl Mul for Shear3 {
+    type Output = Self;
+    /// Composes upper triangular spatial shears with the right operand acting first.
+    fn mul(self, b: Self) -> Self {
+        let m = self.to_affine().linear * b.to_affine().linear;
+        Self(m.rows[0].y, m.rows[0].z, m.rows[1].z)
+    }
+}
+
 /// A reduced rational with an `i64` numerator and a positive `i64` denominator.
 ///
 /// Arithmetic reduces `i128` intermediates before checking whether the

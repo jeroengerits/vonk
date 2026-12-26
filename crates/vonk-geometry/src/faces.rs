@@ -1,10 +1,27 @@
-//! Planar faces with ordered vertices and ray queries.
+//! Finite faces with ordered vertices and two-sided ray queries.
+//!
+//! Keep vertex order when interpolating attributes. Reversing the winding
+//! changes the orientation of a spatial triangle, while a ray can still hit
+//! either side.
 
-use crate::Ray2;
 use crate::paths::Widen;
-use crate::paths::{Wide, orient, perimeter_hit};
+use crate::paths::{Wide, hit, orient, perimeter_hit};
 use crate::traits::adapt;
-use vonk_math::{Isometry2, Point2};
+use crate::{Ray2, Ray3};
+use vonk_math::{Isometry2, Isometry3, Point2, Point3, Vector3};
+impl crate::SampleSurface for Triangle3 {
+    type Sample = [vonk_math::UnitInterval; 2];
+    type Point = Point3;
+    /// Maps two unit samples to an area-weighted point on the spatial triangle.
+    fn sample_surface(&self, [area, edge]: Self::Sample) -> Option<Point3> {
+        let [a, b, c] = self.0.map(Point3::wide);
+        let u = f64::from(area.get()).sqrt();
+        let v = f64::from(edge.get());
+        Some(Point3::from_array(
+            (a * (1. - u) + (b * (1. - v) + c * v) * u).narrow(),
+        ))
+    }
+}
 crate::traits::vertices!(
     Triangle2,
     Point2,
@@ -12,7 +29,15 @@ crate::traits::vertices!(
     vertices,
     vonk_math::UnitVector2
 );
+crate::traits::vertices!(
+    Triangle3,
+    Point3,
+    crate::Aabb3,
+    vertices,
+    vonk_math::UnitVector3
+);
 crate::traits::vertices!(Quad2, Point2, crate::Aabb2, corners);
+crate::traits::vertices!(Quad3, Point3, crate::Aabb3, corners);
 
 /// Computes the surface centroid from each triangle's vertex sum and relative area weight.
 pub(crate) fn surface_center<const N: usize>(
@@ -28,6 +53,8 @@ pub(crate) fn surface_center<const N: usize>(
 }
 adapt!(copy Triangle2,point(Point2),contains(Point2),cast(Ray2),pose(Isometry2,Triangle2));
 adapt!(copy Quad2,point(Point2),contains(Point2),cast(Ray2),pose(Isometry2,Quad2));
+adapt!(copy Triangle3,point(Point3),area(),cast(Ray3),pose(Isometry3,Triangle3));
+adapt!(copy Quad3,point(Point3),area(),cast(Ray3),pose(Isometry3,Quad3));
 
 /// Returns the closer candidate, preferring the first on a tie.
 pub(crate) fn nearer<const N: usize>(p: Wide<N>, a: Wide<N>, b: Wide<N>) -> Wide<N> {
@@ -95,7 +122,8 @@ macro_rules! faces {
         }
         /// A nondegenerate triangular face with either winding.
         ///
-        /// The filled triangle includes its edges and vertices.
+        /// The face includes its edges and vertices. In 2D the triangle is
+        /// filled. In 3D a ray can hit either side of the surface.
         #[derive(Clone, Copy, Debug, PartialEq)]
         #[must_use]
         pub struct $tri(pub(crate) [$p; 3]);
@@ -159,6 +187,15 @@ faces!(
     2,
     "A simple quadrilateral split along an interior diagonal."
 );
+faces!(
+    Triangle3,
+    Quad3,
+    Point3,
+    Ray3,
+    Isometry3,
+    3,
+    "Two triangular faces sharing the first-to-third diagonal, possibly nonplanar."
+);
 
 impl Triangle2 {
     /// Returns unsigned twice-area regardless of planar winding.
@@ -216,5 +253,106 @@ impl Quad2 {
     /// Includes the perimeter and internal diagonal.
     pub fn contains(self, p: Point2) -> bool {
         self.0.iter().any(|t| t.contains(p))
+    }
+}
+impl Triangle3 {
+    /// Returns the winding-oriented area vector with magnitude equal to twice the triangle area.
+    pub(crate) fn cross(self) -> Wide<3> {
+        let vertices = self.0.map(Point3::wide);
+        Wide([(1, 2), (2, 0), (0, 1)].map(|(i, j)| {
+            let [a, b, c] = vertices.map(|p| [p.0[i], p.0[j]]);
+            crate::algorithms::orient_wide(a, b, c)
+        }))
+    }
+    /// Returns twice the spatial triangle area in working precision.
+    pub(crate) fn double_area(self) -> f64 {
+        self.cross().length()
+    }
+    /// Unit normal following the right-hand winding rule.
+    ///
+    /// # Examples
+    ///
+    /// Reversing the vertex order flips the normal and preserves the area.
+    ///
+    /// ```
+    /// use vonk_math::{Point3, Vector3};
+    /// use vonk_geometry::Triangle3;
+    ///
+    /// let a = Point3::ORIGIN;
+    /// let b = a + Vector3::X;
+    /// let c = a + Vector3::Y;
+    /// let front = Triangle3::try_new(a, b, c).ok_or("triangle")?;
+    /// let back = Triangle3::try_new(a, c, b).ok_or("triangle")?;
+    /// assert_eq!(front.normal(), Vector3::Z);
+    /// assert_eq!(back.normal(), -front.normal());
+    /// assert_eq!(front.area(), back.area());
+    /// # Ok::<(), &'static str>(())
+    /// ```
+    pub fn normal(self) -> Vector3 {
+        let n = self.cross();
+        Vector3::from_array((n * (1. / n.length())).narrow())
+    }
+    /// Projects onto the closed triangle, including its edges and vertices.
+    pub(crate) fn closest(self, p: Point3) -> Wide<3> {
+        let [a, b, c] = self.0.map(Point3::wide);
+        let p = p.wide();
+        let n = self.cross();
+        if [(a, b), (b, c), (c, a)]
+            .into_iter()
+            .all(|(u, v)| (v - u).cross(p - u).dot(n) >= 0.)
+        {
+            p - n * ((p - a).dot(n) / n.dot(n))
+        } else {
+            boundary(p, [a, b, c])
+        }
+    }
+    /// Returns the first transverse hit on either side, including edges.
+    ///
+    /// Returns `None` for a miss, an unrepresentable distance or a ray
+    /// parallel to the face, including one lying in its plane.
+    pub fn ray_intersection(self, ray: Ray3) -> Option<f32> {
+        self.ray_hit(ray).map(|(distance, _)| distance)
+    }
+
+    /// Returns transverse hit distance and weights in [`Self::vertices`] order.
+    ///
+    /// Either winding includes edges and the ray origin. Parallel or coplanar
+    /// rays, misses and distances outside the finite scalar range return `None`.
+    /// Each weight rounds independently. Uses constant time and storage.
+    pub fn ray_hit(self, ray: Ray3) -> Option<(vonk_math::Scalar, vonk_math::Barycentric)> {
+        use crate::algorithms::{orient3, projected_area};
+        let o = ray.origin();
+        let d = ray.direction().wide();
+        let [a, b, c] = self.0;
+        let denom = projected_area(a, b, c, d);
+        if denom == 0. {
+            return None;
+        }
+        // Evaluate all three Möller–Trumbore numerators relative to the ray.
+        // Reversing a shared edge then negates the same determinant, even if
+        // subtracting the first two weights from one would erase the third.
+        let signs = [(b, c), (c, a), (a, b)].map(|(p, q)| projected_area(o, p, q, d));
+        if signs.iter().any(|&v| v * denom < 0.) {
+            return None;
+        }
+        let distance = hit(-orient3(a, b, c, o) / denom)?;
+        Some((
+            distance,
+            vonk_math::Barycentric::try_from_signed_areas(signs, denom)?,
+        ))
+    }
+}
+impl Quad3 {
+    /// Splits `abcd` into `abc` and `acd`; both must be valid triangles.
+    pub fn try_new(a: Point3, b: Point3, c: Point3, d: Point3) -> Option<Self> {
+        if b == d {
+            return None;
+        }
+        let left = Triangle3::try_new(a, b, c)?;
+        let right = Triangle3::try_new(a, c, d)?;
+        if left.cross().dot(d.wide() - a.wide()) == 0. && left.cross().dot(right.cross()) < 0. {
+            return None;
+        }
+        Some(Self([left, right]))
     }
 }

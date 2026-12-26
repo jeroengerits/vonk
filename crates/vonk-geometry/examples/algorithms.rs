@@ -1,8 +1,13 @@
-//! Build enclosing geometry, subdivide a box and query a contour.
+//! Build enclosing geometry, subdivide a box and query a sampled surface.
+//!
+//! The planar sites define a convex hull and a subdivision of the box.
+//! A separate 3D grid supplies the scalar samples for the surface. The ray
+//! query operates on triangles extracted from that grid.
 
-use vonk_geometry::{Aabb2, ConvexPolygon, Ray2, delaunay2, marching_squares, voronoi2};
-use vonk_math::{Point2, Vector2};
+use vonk_geometry::{Aabb2, ConvexPolygon, Ray3, delaunay2, marching_cubes, voronoi2};
+use vonk_math::{Point2, Point3, Vector3};
 
+/// Subdivides planar sites and queries a mesh extracted from a spatial scalar field.
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let sites = [
         Point2::ORIGIN,
@@ -29,9 +34,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         assert!(cell.as_ref().is_some_and(|p| p.contains(site)));
     }
 
-    let samples = [0., 1., 0., 1.];
-    let segments = marching_squares(&samples, [2; 2], 0.5)?;
-    let ray = Ray2::try_new(Point2::new(-1., 0.25), Vector2::X).ok_or("ray")?;
-    assert_eq!(segments[0].ray_intersection(ray), Some(1.5));
+    let samples = [0., 1., 0., 1., 0., 1., 0., 1.];
+    let mesh = marching_cubes(&samples, [2; 3], 0.5)?.ok_or("missing plane")?;
+    let ray = Ray3::try_new(Point3::new(-1., 0.25, 0.5), Vector3::X).ok_or("ray")?;
+    assert_eq!(mesh.ray_intersection(ray), Some(1.5));
     Ok(())
 }

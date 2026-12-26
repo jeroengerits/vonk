@@ -10,6 +10,8 @@
 use std::ops::{Add, AddAssign, Div, DivAssign, Mul, MulAssign, Neg, Sub, SubAssign};
 
 pub use vector2::Vector2;
+pub use vector3::Vector3;
+pub use vector4::Vector4;
 
 /// Implements the same arithmetic for each vector dimension.
 /// Assignment delegates to the corresponding binary operator.
@@ -476,10 +478,19 @@ macro_rules! impl_vector_math {
 impl_vector_ops!(Vector2, x, y);
 impl_vector_components!(Vector2, 2, x, y);
 impl_vector_math!(Vector2, x, y);
+
+impl_vector_ops!(Vector3, x, y, z);
+impl_vector_components!(Vector3, 3, x, y, z);
+impl_vector_math!(Vector3, x, y, z);
+
+impl_vector_ops!(Vector4, x, y, z, w);
+impl_vector_components!(Vector4, 4, x, y, z, w);
+impl_vector_math!(Vector4, x, y, z, w);
+
 mod vector2 {
     //! Planar vectors, oriented areas and counterclockwise rotations.
 
-    use crate::VectorN;
+    use super::Vector3;
 
     /// A two-dimensional `f32` vector. Defaults to [`Vector2::ZERO`].
     ///
@@ -587,9 +598,192 @@ mod vector2 {
             Self::new(self.x * cos - self.y * sin, self.x * sin + self.y * cos)
         }
 
-        /// Appends a homogeneous weight or a translation coefficient.
-        pub const fn extend(self, weight: f32) -> VectorN<f32, 3> {
-            VectorN::from_array([self.x, self.y, weight])
+        /// Appends a z-component to form a three-dimensional vector.
+        pub const fn extend(self, z: f32) -> Vector3 {
+            Vector3::new(self.x, self.y, z)
+        }
+    }
+}
+
+mod vector3 {
+    //! Spatial vectors and the right-handed cross product.
+
+    use super::{Vector2, Vector4};
+
+    /// A three-dimensional `f32` vector. Defaults to [`Vector3::ZERO`].
+    ///
+    /// Add and subtract vectors component by component. Multiply or divide by an
+    /// `f32` to scale all three components.
+    /// Multiply a [`crate::UnitQuaternion`] by a vector to rotate it.
+    /// Use [`crate::Transform3::transform_point3`] for positions and
+    /// [`crate::Transform3::transform_vector3`] for directions.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use vonk_math::Vector3;
+    ///
+    /// let mut position = Vector3::new(1.0, -2.0, 3.0);
+    /// position -= Vector3::Z / 2.0;
+    /// assert_eq!((position.x, position.y, position.z), (1.0, -2.0, 2.5));
+    /// ```
+    #[derive(Debug, Clone, Copy, Default, PartialEq)]
+    #[must_use]
+    pub struct Vector3 {
+        /// Component along the x-axis.
+        pub x: f32,
+        /// Component along the y-axis.
+        pub y: f32,
+        /// Component along the z-axis.
+        pub z: f32,
+    }
+
+    impl Vector3 {
+        /// Refracts an incident ray through a facing normal at a positive index ratio.
+        /// Invalid directions and total internal reflection return `None`.
+        pub fn refract(self, normal: Self, ratio: f32) -> Option<Self> {
+            if !ratio.is_finite() || ratio <= 0. || self.dot_wide(normal) > 0. {
+                return None;
+            }
+            let unit = |v: Self| {
+                let length = v.dot_wide(v).sqrt();
+                v.to_array().map(|x| f64::from(x) / length)
+            };
+            let i = unit(self);
+            let n = unit(normal);
+            let dot = (0..3).map(|k| i[k] * n[k]).sum::<f64>();
+            let tangent: [f64; 3] = std::array::from_fn(|k| f64::from(ratio) * (i[k] - dot * n[k]));
+            let cosine = (1. - tangent.iter().map(|x| x * x).sum::<f64>()).sqrt();
+            Self::from_array(std::array::from_fn(|k| (tangent[k] - cosine * n[k]) as f32))
+                .try_normalize()
+        }
+        /// The zero vector.
+        pub const ZERO: Self = Self::new(0.0, 0.0, 0.0);
+        /// Unit vector along the positive x-axis.
+        pub const X: Self = Self::new(1.0, 0.0, 0.0);
+        /// Unit vector along the positive y-axis.
+        pub const Y: Self = Self::new(0.0, 1.0, 0.0);
+        /// Unit vector along the positive z-axis.
+        pub const Z: Self = Self::new(0.0, 0.0, 1.0);
+        /// Unit vector along the negative x-axis.
+        pub const NEG_X: Self = Self::new(-1.0, 0.0, 0.0);
+        /// Unit vector along the negative y-axis.
+        pub const NEG_Y: Self = Self::new(0.0, -1.0, 0.0);
+        /// Unit vector along the negative z-axis.
+        pub const NEG_Z: Self = Self::new(0.0, 0.0, -1.0);
+
+        /// Creates a vector from its Cartesian components.
+        pub const fn new(x: f32, y: f32, z: f32) -> Self {
+            Self { x, y, z }
+        }
+
+        /// Returns the right-handed cross product, perpendicular to both vectors.
+        ///
+        /// Its length is the area of the spanned parallelogram. For a unit
+        /// surface normal, use [`Self::try_normalize`] to handle collinear edges.
+        ///
+        /// # Examples
+        ///
+        /// ```
+        /// use vonk_math::Vector3;
+        ///
+        /// let area = (2.0 * Vector3::X).cross(3.0 * Vector3::Y);
+        /// assert_eq!(area, 6.0 * Vector3::Z);
+        /// assert_eq!(area.try_normalize(), Some(Vector3::Z));
+        /// ```
+        pub fn cross(self, other: Self) -> Self {
+            let a = self.to_array().map(f64::from);
+            let b = other.to_array().map(f64::from);
+            Self::from_array(Self::cross_f64(a, b).map(|v| v as f32))
+        }
+
+        /// Returns the right-handed cross product without narrowing either operand or result.
+        ///
+        /// Use this for intermediate geometry calculations that already use `f64`.
+        /// [`Self::cross`] rounds its final components to `f32`.
+        #[must_use]
+        #[inline]
+        pub fn cross_f64([x, y, z]: [f64; 3], [u, v, w]: [f64; 3]) -> [f64; 3] {
+            [y * w - z * v, z * u - x * w, x * v - y * u]
+        }
+
+        /// Appends a w-component to form a four-dimensional vector.
+        pub const fn extend(self, w: f32) -> Vector4 {
+            Vector4::new(self.x, self.y, self.z, w)
+        }
+
+        /// Discards the z-component, preserving x and y.
+        pub const fn truncate(self) -> Vector2 {
+            Vector2::new(self.x, self.y)
+        }
+    }
+}
+
+mod vector4 {
+    //! Four-component vectors, including homogeneous coordinates before division.
+
+    use super::Vector3;
+
+    /// A four-dimensional `f32` vector. Defaults to [`Vector4::ZERO`].
+    ///
+    /// Add and subtract vectors component by component. Multiply or divide by an
+    /// `f32` to scale all four components.
+    /// In homogeneous coordinates, use `w = 1` for points and `w = 0` for
+    /// directions. [`crate::Affine3`] handles this distinction for 3D inputs.
+    /// For quaternion multiplication in `[x, y, z, w]` order, use [`crate::Quaternion`].
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use vonk_math::{Vector3, Vector4};
+    ///
+    /// let mut point = Vector3::new(1.0, -2.0, 3.0).extend(1.0);
+    /// point += Vector4::X * 3.0;
+    /// assert_eq!(point.to_array(), [4.0, -2.0, 3.0, 1.0]);
+    /// ```
+    #[derive(Debug, Clone, Copy, Default, PartialEq)]
+    #[must_use]
+    pub struct Vector4 {
+        /// Component along the x-axis.
+        pub x: f32,
+        /// Component along the y-axis.
+        pub y: f32,
+        /// Component along the z-axis.
+        pub z: f32,
+        /// Component along the w-axis.
+        pub w: f32,
+    }
+
+    impl Vector4 {
+        /// The zero vector.
+        pub const ZERO: Self = Self::new(0.0, 0.0, 0.0, 0.0);
+        /// Unit vector along the positive x-axis.
+        pub const X: Self = Self::new(1.0, 0.0, 0.0, 0.0);
+        /// Unit vector along the positive y-axis.
+        pub const Y: Self = Self::new(0.0, 1.0, 0.0, 0.0);
+        /// Unit vector along the positive z-axis.
+        pub const Z: Self = Self::new(0.0, 0.0, 1.0, 0.0);
+        /// Unit vector along the positive w-axis.
+        pub const W: Self = Self::new(0.0, 0.0, 0.0, 1.0);
+        /// Unit vector along the negative x-axis.
+        pub const NEG_X: Self = Self::new(-1.0, 0.0, 0.0, 0.0);
+        /// Unit vector along the negative y-axis.
+        pub const NEG_Y: Self = Self::new(0.0, -1.0, 0.0, 0.0);
+        /// Unit vector along the negative z-axis.
+        pub const NEG_Z: Self = Self::new(0.0, 0.0, -1.0, 0.0);
+        /// Unit vector along the negative w-axis.
+        pub const NEG_W: Self = Self::new(0.0, 0.0, 0.0, -1.0);
+
+        /// Creates a vector from its Cartesian components.
+        pub const fn new(x: f32, y: f32, z: f32, w: f32) -> Self {
+            Self { x, y, z, w }
+        }
+
+        /// Discards `w` and preserves the first three components unchanged.
+        ///
+        /// For perspective division use [`crate::Homogeneous3::try_point`].
+        pub const fn truncate(self) -> Vector3 {
+            Vector3::new(self.x, self.y, self.z)
         }
     }
 }

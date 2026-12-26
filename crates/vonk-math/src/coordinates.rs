@@ -1,6 +1,6 @@
 //! Angular, homogeneous and barycentric representations of Cartesian positions.
 //!
-//! Use polar coordinates for directions, homogeneous coordinates
+//! Use polar or spherical coordinates for directions, homogeneous coordinates
 //! to distinguish points from directions during projection, and barycentric
 //! weights to interpolate vertex data.
 
@@ -56,8 +56,119 @@ impl Polar {
         self.1
     }
 }
+/// A polar position in the XY plane with a signed height along +Z.
+///
+/// # Examples
+///
+/// ```
+/// use vonk_math::{Cylindrical, Vector3};
+///
+/// let p = Cylindrical::from_cartesian(-Vector3::Z).ok_or("invalid position")?;
+/// assert_eq!(p.height(), -1.0);
+/// # Ok::<(), &'static str>(())
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[must_use]
+pub struct Cylindrical(Polar, f32);
+impl Cylindrical {
+    /// Requires finite height.
+    pub fn try_new(xy: Polar, z: f32) -> Option<Self> {
+        z.is_finite().then_some(Self(xy, z))
+    }
+    /// Rejects unrepresentable or nonfinite coordinates.
+    pub fn from_cartesian(v: Vector3) -> Option<Self> {
+        Self::try_new(Polar::from_cartesian(Vector2::new(v.x, v.y))?, v.z)
+    }
+    /// XYZ position.
+    pub fn to_cartesian(self) -> Vector3 {
+        let p = self.0.to_cartesian();
+        Vector3::new(p.x, p.y, self.1)
+    }
+    /// Planar projection.
+    pub const fn planar(self) -> Polar {
+        self.0
+    }
+    /// Signed Z component.
+    pub const fn height(self) -> f32 {
+        self.1
+    }
+}
+/// A position specified by distance, azimuth and elevation above the XY plane.
+///
+/// Azimuth follows [`Polar`]. Elevation increases toward +Z.
+///
+/// # Examples
+///
+/// ```
+/// use vonk_math::{Radians, Spherical, Vector3};
+///
+/// let pole = Spherical::from_cartesian(Vector3::Z).ok_or("invalid position")?;
+/// assert_eq!(pole.azimuth(), Radians::ZERO);
+/// assert_eq!(pole.to_cartesian(), Vector3::Z);
+/// # Ok::<(), &'static str>(())
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[must_use]
+pub struct Spherical(Polar, Radians);
+impl Spherical {
+    /// Requires finite nonnegative radius, finite azimuth and elevation
+    /// in `[-π/2,π/2]`. Azimuth is zero at poles; both angles vanish at zero.
+    pub fn try_new(radius: f32, azimuth: Radians, elevation: Radians) -> Option<Self> {
+        let mut p = Polar::try_new(radius, azimuth)?;
+        let e = elevation.to_radians().abs();
+        if !e.is_finite() || e > PI / 2. {
+            return None;
+        }
+        if e == PI / 2. {
+            p.1 = Radians::ZERO
+        }
+        Some(Self(
+            p,
+            if radius == 0. {
+                Radians::ZERO
+            } else {
+                elevation
+            },
+        ))
+    }
+    /// Rejects nonfinite or overflowing radii.
+    pub fn from_cartesian(v: Vector3) -> Option<Self> {
+        let [x, y, z] = v.to_array().map(f64::from);
+        Self::try_new(
+            v.length(),
+            Radians::new(v.y.atan2(v.x)),
+            Radians::new(z.atan2(x.hypot(y)) as f32),
+        )
+    }
+    /// XYZ position, with exact axial poles.
+    pub fn to_cartesian(self) -> Vector3 {
+        let xy = self.0.to_cartesian();
+        let (s, c) = self.1.sin_cos();
+        // The rounded value of π/2 has a nonzero cosine. At a pole that
+        // residual would become a spurious XY offset proportional to radius.
+        let c = if self.1.to_radians().abs() == PI / 2. {
+            0.
+        } else {
+            c
+        };
+        Vector3::new(xy.x * c, xy.y * c, self.radius() * s)
+    }
+    /// Distance to origin.
+    pub const fn radius(self) -> f32 {
+        self.0.radius()
+    }
+    /// Principal planar angle.
+    pub const fn azimuth(self) -> Radians {
+        self.0.angle()
+    }
+    /// Signed elevation.
+    pub const fn elevation(self) -> Radians {
+        self.1
+    }
+}
+
 macro_rules! homogeneous{
- ($h:ident,$v:ident,$p:ident,$m:ident)=>{
+ ($h:ident,$v:ident,$p:ident,$w:ident,$m:ident,$($axis:ident),+)=>{
  /// Homogeneous coordinates with a vector numerator and a trailing weight.
  ///
  /// A zero weight represents a direction. For a point, [`Self::try_point`]
@@ -91,17 +202,18 @@ macro_rules! homogeneous{
  v.is_finite().then(||$p::from_vector(v))
  }
  /// Coordinates including weight.
- pub const fn to_vector(self)->VectorN<f32,3>{self.0.extend(self.1)}
+ pub const fn to_vector(self)->$w{$w::new($(self.0.$axis,)+self.1)}
  }
  impl std::ops::Mul<$h> for $m{
  type Output=$h;
  /// Multiplies the full homogeneous column, preserving its computed weight without perspective division.
- fn mul(self,h:$h)->$h{let [x,y,w]=(self*h.to_vector()).to_array();$h($v::new(x,y),w)}
+ fn mul(self,h:$h)->$h{let v=self*h.to_vector();$h($v::new($(v.$axis),+),v.to_array()[$v::ZERO.to_array().len()])}
  }
  crate::comparison::compare!($h,|x:$h|x.to_vector().to_array());
  };
 }
-homogeneous!(Homogeneous2, Vector2, Point2, Matrix3);
+homogeneous!(Homogeneous2, Vector2, Point2, Vector3, Matrix3, x, y);
+homogeneous!(Homogeneous3, Vector3, Point3, Vector4, Matrix4, x, y, z);
 
 /// Barycentric weights for the three vertices of a triangle, in vertex order.
 ///

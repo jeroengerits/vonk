@@ -1,5 +1,10 @@
 # vonk-geometry
 
+For [3D scenes](../../docs/3d.md), use `Ray3`, `Plane`, `Triangle3`, `Aabb3`,
+`Obb3`, `Sphere` and `Capsule3`. `Frustum` supports visibility tests.
+`TriangleMesh` describes a surface; use `ConvexPolyhedron` for a closed convex
+solid. See [mesh queries](src/meshes.test.rs) and [bounds tests](src/bounds.test.rs).
+
 Use `vonk_geometry::prelude::*` alongside `vonk_math::prelude::*` to bring common
 query traits into scope. Import shapes directly, such as `vonk_geometry::Circle`.
 See the [query guide](src/lib.rs) for a task-to-trait reference.

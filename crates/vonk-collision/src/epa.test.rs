@@ -1,6 +1,6 @@
-use vonk_collision::Query;
-use vonk_geometry::{Aabb2, Circle};
-use vonk_math::Point2;
+use vonk_collision::SpatialQuery as Query;
+use vonk_geometry::{Aabb2, Aabb3, Circle, Sphere};
+use vonk_math::{Point2, Point3};
 
 /// Distinguishes tolerance-level contact from an inconclusive expansion at zero tolerance.
 #[test]
@@ -58,16 +58,17 @@ fn ellipse_contacts_distinguish_tangency_from_interior_and_budget_exhaustion() {
 
 /// Uses simpler shapes with known penetration as independent depth oracles.
 #[test]
-fn mixed_support_depth_matches_analytic_circles_and_sat_boxes() {
-    use vonk_geometry::{Capsule2, LineSegment2};
+fn mixed_support_depth_matches_analytic_spheres_and_sat_boxes() {
+    use vonk_geometry::{Capsule3, LineSegment3};
     let q = Query::default();
-    let axis = LineSegment2::try_new(Point2::new(0., -0.5), Point2::new(0., 0.5)).unwrap();
-    let capsule = Capsule2::try_new(axis, 1.).unwrap();
-    let square = Aabb2::try_new(Point2::from_array([-1.; 2]), Point2::from_array([1.; 2])).unwrap();
+    let axis = LineSegment3::try_new(Point3::new(0., -0.5, 0.), Point3::new(0., 0.5, 0.)).unwrap();
+    let capsule = Capsule3::try_new(axis, 1.).unwrap();
+    let cube = Aabb3::try_new(Point3::from_array([-1.; 3]), Point3::from_array([1.; 3])).unwrap();
     for x in [1.25, 1.5, 1.75, 2.] {
-        let ball = Circle::try_new(Point2::new(x, 0.), 1.).unwrap();
-        let other = Aabb2::try_new(Point2::new(x - 1., -1.), Point2::new(x + 1., 1.)).unwrap();
-        let sat = q.penetration(&square, &other).unwrap().unwrap();
+        let ball = Sphere::try_new(Point3::new(x, 0., 0.), 1.).unwrap();
+        let other =
+            Aabb3::try_new(Point3::new(x - 1., -1., -1.), Point3::new(x + 1., 1., 1.)).unwrap();
+        let sat = q.penetration(&cube, &other).unwrap().unwrap();
         let p = q.penetration(&capsule, &ball).unwrap().unwrap();
         assert!((sat.depth - p.depth).abs() < 1e-5);
         assert!((p.depth - f64::from(2. - x)).abs() < 1e-5);
@@ -92,10 +93,15 @@ fn coincident_mixed_centers_and_exhaustion_are_not_misses() {
     );
 }
 
+/// Checks face penetration for both planar and spatial support simplices.
 #[test]
-fn expanding_simplex_finds_face_depth() {
+fn expanding_simplex_finds_face_depth_in_both_dimensions() {
     let q = Query::default();
     let a = Aabb2::try_new(Point2::from_array([-1.; 2]), Point2::from_array([1.; 2])).unwrap();
     let b = Circle::try_new(Point2::new(1.5, 0.), 1.).unwrap();
+    let c = Aabb3::try_new(Point3::from_array([-1.; 3]), Point3::from_array([1.; 3])).unwrap();
+    let d = Sphere::try_new(Point3::new(1.5, 0., 0.), 1.).unwrap();
     assert!((q.penetration(&a, &b).unwrap().unwrap().depth - 0.5).abs() < 1e-5);
+    assert!((q.penetration(&c, &d).unwrap().unwrap().depth - 0.5).abs() < 1e-5);
+    assert_eq!(q.penetration(&d, &d).unwrap().unwrap().depth, 2.);
 }

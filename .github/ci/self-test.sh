@@ -32,7 +32,7 @@ engine() {
     jq -cn --args '$ARGS.positional | sort' "${games[@]}" vonk-core vonk-sandbox "${@/#/vonk-}"
 }
 check_scope "$(engine checksum debug ecs event hierarchy prefab score serialization session)" crates/vonk-checksum/src/lib.rs
-check_scope "$(engine collision debug ecs geometry hierarchy math physics prefab spatial)" crates/vonk-math/src/vectors.rs
+check_scope "$(engine collision debug ecs geometry hierarchy math physics prefab render runtime spatial text window)" crates/vonk-math/src/vectors.rs
 check_scope "$(engine collision debug ecs hierarchy physics prefab spatial)" crates/vonk-spatial/src/bvh.rs
 check_scope "$(engine)" crates/vonk-core/src/lib.rs
 check_scope "$(engine collection string)" crates/vonk-string/src/words.rs crates/vonk-collection/src/lib.rs

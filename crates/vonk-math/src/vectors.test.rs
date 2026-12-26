@@ -1,4 +1,4 @@
-//! Component arithmetic, geometric operations and batch updates in 2D.
+//! Component arithmetic, geometric operations and batch updates in 2D through 4D.
 //!
 //! Arithmetic fixtures use exactly representable inputs and independent
 //! expectations. Rounded geometric results use a small absolute tolerance.
@@ -85,6 +85,8 @@ fn spherical_interpolation_normalizes_both_endpoints() {
         }};
     }
     endpoints!(Vector2);
+    endpoints!(Vector3);
+    endpoints!(Vector4);
 }
 
 /// Checks a positive typed angle against the orientation of the planar basis.
@@ -534,8 +536,8 @@ mod vector2 {
     /// Adds a third coordinate without changing the existing planar pair.
     #[test]
     fn extend_preserves_xy() {
-        const EXTENDED: vonk_math::VectorN<f32, 3> = A.extend(7.);
-        assert_eq!(EXTENDED.to_array(), [3., -5., 7.]);
+        const EXTENDED: vonk_math::Vector3 = A.extend(7.0);
+        assert_eq!(EXTENDED, vonk_math::Vector3::new(3.0, -5.0, 7.0));
     }
 
     /// Checks lengths and signs of the positive planar basis constants.
@@ -556,14 +558,228 @@ mod vector2 {
     }
 }
 
-use vonk_math::{ApproxEq, PI, Vector2};
+mod vector3 {
+    use vonk_math::Vector3;
+
+    const A: Vector3 = Vector3::new(3.0, -5.0, 7.0);
+    const B: Vector3 = Vector3::new(-2.0, 4.0, 6.0);
+    const SUM: Vector3 = Vector3::new(1.0, -1.0, 13.0);
+    const DIFFERENCE: Vector3 = Vector3::new(5.0, -9.0, 1.0);
+    const PRODUCT: Vector3 = Vector3::new(-6.0, 10.0, -14.0);
+    const QUOTIENT: Vector3 = Vector3::new(1.5, -2.5, 3.5);
+    const NEGATED: Vector3 = Vector3::new(-3.0, 5.0, -7.0);
+
+    const SAMPLE: Vector3 = Vector3::new(2.0, -3.0, 6.0);
+    const UNIT: Vector3 = Vector3::new(2.0 / 7.0, -3.0 / 7.0, 6.0 / 7.0);
+    const LENGTH: f32 = 7.0;
+    const DOT: f32 = 16.0;
+    const DISTANCE_SQUARED: f32 = 107.0;
+    const MIDPOINT: Vector3 = Vector3::new(0.5, -0.5, 6.5);
+    const ABSOLUTE: Vector3 = Vector3::new(3.0, 5.0, 7.0);
+    const MINIMUM: Vector3 = Vector3::new(-2.0, -5.0, 6.0);
+    const MAXIMUM: Vector3 = Vector3::new(3.0, 4.0, 7.0);
+    const CLAMPED: Vector3 = Vector3::new(3.0, -3.0, 4.0);
+    const PAIR_PRODUCT: Vector3 = Vector3::new(-6.0, -20.0, 42.0);
+    const FLOOR: Vector3 = Vector3::new(1.0, -3.0, 3.0);
+    const CEIL: Vector3 = Vector3::new(2.0, -2.0, 4.0);
+    const ROUND: Vector3 = Vector3::new(2.0, -3.0, 4.0);
+
+    vector_tests!(Vector3);
+    component_tests!(Vector3, 3, [3.0, -5.0, 7.0]);
+    geometry_tests!(Vector3, 3);
+
+    /// Checks the signs and lengths of the negative spatial basis directions.
+    #[test]
+    fn negative_axes_are_unit_vectors() {
+        assert_eq!(Vector3::NEG_X, Vector3::new(-1.0, 0.0, 0.0));
+        assert_eq!(Vector3::NEG_Y, Vector3::new(0.0, -1.0, 0.0));
+        assert_eq!(Vector3::NEG_Z, Vector3::new(0.0, 0.0, -1.0));
+    }
+
+    /// Exercises the orientation change when the operands of a spatial cross product are exchanged.
+    #[test]
+    fn cross_is_right_handed() {
+        assert_eq!(Vector3::X.cross(Vector3::Y), Vector3::Z);
+        assert_eq!(A.cross(B), Vector3::new(-58.0, -32.0, 2.0));
+        assert_eq!(A.cross(A), Vector3::ZERO);
+    }
+
+    #[test]
+    fn cross_f64_preserves_wide_coordinates_and_cancellation() {
+        let a = [1., 1., 1.];
+        let b = [1., 1. + f64::EPSILON, 1.];
+        let e = f64::EPSILON;
+        assert_eq!(Vector3::cross_f64(a, b), [-e, 0., e]);
+        assert_eq!(Vector3::cross_f64(b, a), [e, 0., -e]);
+        assert_eq!(
+            Vector3::cross_f64([1e80, 0., 0.], [0., 1., 0.]),
+            [0., 0., 1e80]
+        );
+    }
+
+    // Evaluating the products in f32 would turn exact cancellation into infinity minus infinity.
+    /// Uses large parallel inputs whose intermediate products exceed single precision.
+    #[test]
+    fn parallel_extreme_vectors_have_zero_cross_product() {
+        let large = Vector3::splat(f32::MAX);
+        assert_eq!(large.cross(large), Vector3::ZERO);
+    }
+
+    /// Drops depth without changing the retained planar components.
+    #[test]
+    fn truncate_preserves_xy() {
+        const TRUNCATED: vonk_math::Vector2 = A.truncate();
+        assert_eq!(TRUNCATED, vonk_math::Vector2::new(3.0, -5.0));
+    }
+
+    // Ordinary equality cannot detect a lost sign bit on zero.
+    /// Checks preserved bits when extending and truncating spatial coordinates.
+    #[test]
+    fn depth_round_trip_preserves_component_bits() {
+        for vector in [A, B, Vector3::new(-0.0, 0.0, -0.0)] {
+            let restored = vector.truncate().extend(vector.z);
+            assert_eq!(
+                restored.to_array().map(f32::to_bits),
+                vector.to_array().map(f32::to_bits)
+            );
+        }
+    }
+
+    /// Checks all spatial basis constants, including the depth axis.
+    #[test]
+    fn axes_are_positive_unit_vectors() {
+        assert_eq!(Vector3::X, Vector3::new(1.0, 0.0, 0.0));
+        assert_eq!(Vector3::Y, Vector3::new(0.0, 1.0, 0.0));
+        assert_eq!(Vector3::Z, Vector3::new(0.0, 0.0, 1.0));
+    }
+
+    /// Chains spatial subtraction and addition to check operand order.
+    #[test]
+    fn chained_operators_subtract_then_add() {
+        let a = Vector3::new(5.0, -3.0, 2.0);
+        let b = Vector3::new(2.0, 4.0, -6.0);
+        let c = Vector3::new(-1.0, 3.0, 1.0);
+
+        assert_eq!(a - b + c, Vector3::new(2.0, -4.0, 9.0));
+    }
+}
+
+mod vector4 {
+    use vonk_math::{Vector3, Vector4};
+
+    const A: Vector4 = Vector4::new(3.0, -5.0, 7.0, -9.0);
+    const B: Vector4 = Vector4::new(-2.0, 4.0, 6.0, 8.0);
+    const SUM: Vector4 = Vector4::new(1.0, -1.0, 13.0, -1.0);
+    const DIFFERENCE: Vector4 = Vector4::new(5.0, -9.0, 1.0, -17.0);
+    const PRODUCT: Vector4 = Vector4::new(-6.0, 10.0, -14.0, 18.0);
+    const QUOTIENT: Vector4 = Vector4::new(1.5, -2.5, 3.5, -4.5);
+    const NEGATED: Vector4 = Vector4::new(-3.0, 5.0, -7.0, 9.0);
+
+    const SAMPLE: Vector4 = Vector4::new(1.0, -2.0, 4.0, -10.0);
+    const UNIT: Vector4 = Vector4::new(1.0 / 11.0, -2.0 / 11.0, 4.0 / 11.0, -10.0 / 11.0);
+    const LENGTH: f32 = 11.0;
+    const DOT: f32 = -56.0;
+    const DISTANCE_SQUARED: f32 = 396.0;
+    const MIDPOINT: Vector4 = Vector4::new(0.5, -0.5, 6.5, -0.5);
+    const ABSOLUTE: Vector4 = Vector4::new(3.0, 5.0, 7.0, 9.0);
+    const MINIMUM: Vector4 = Vector4::new(-2.0, -5.0, 6.0, -9.0);
+    const MAXIMUM: Vector4 = Vector4::new(3.0, 4.0, 7.0, 8.0);
+    const CLAMPED: Vector4 = Vector4::new(3.0, -3.0, 4.0, -3.0);
+    const PAIR_PRODUCT: Vector4 = Vector4::new(-6.0, -20.0, 42.0, -72.0);
+    const FLOOR: Vector4 = Vector4::new(1.0, -3.0, 3.0, -5.0);
+    const CEIL: Vector4 = Vector4::new(2.0, -2.0, 4.0, -4.0);
+    const ROUND: Vector4 = Vector4::new(2.0, -3.0, 4.0, -5.0);
+
+    vector_tests!(Vector4);
+    component_tests!(Vector4, 4, [3.0, -5.0, 7.0, -9.0]);
+    geometry_tests!(Vector4, 4);
+
+    // The dot product with (½, ½, ½, ½) is twice f32::MAX, but multiplying
+    // back by each axis component brings the projection into range.
+    /// Uses extreme coordinates to check unit-direction operations before final rounding.
+    #[test]
+    fn unit_operations_keep_wide_intermediates() {
+        let large = Vector4::splat(f32::MAX);
+        let axis = Vector4::splat(0.5);
+        assert_eq!(large.project_onto_unit(axis), large);
+        assert_eq!(large.reflect_unit(axis), -large);
+    }
+
+    /// Uses distinguishable values for all four constructor arguments.
+    #[test]
+    fn new_preserves_xyzw() {
+        assert_eq!((A.x, A.y, A.z, A.w), (3.0, -5.0, 7.0, -9.0));
+    }
+
+    /// Checks the positive four-dimensional basis, including the fourth axis.
+    #[test]
+    fn axes_are_positive_unit_vectors() {
+        assert_eq!(Vector4::X, Vector4::new(1.0, 0.0, 0.0, 0.0));
+        assert_eq!(Vector4::Y, Vector4::new(0.0, 1.0, 0.0, 0.0));
+        assert_eq!(Vector4::Z, Vector4::new(0.0, 0.0, 1.0, 0.0));
+        assert_eq!(Vector4::W, Vector4::new(0.0, 0.0, 0.0, 1.0));
+    }
+
+    /// Checks the sign of each negative four-dimensional basis constant.
+    #[test]
+    fn negative_axes_are_unit_vectors() {
+        assert_eq!(Vector4::NEG_X, Vector4::new(-1.0, 0.0, 0.0, 0.0));
+        assert_eq!(Vector4::NEG_Y, Vector4::new(0.0, -1.0, 0.0, 0.0));
+        assert_eq!(Vector4::NEG_Z, Vector4::new(0.0, 0.0, -1.0, 0.0));
+        assert_eq!(Vector4::NEG_W, Vector4::new(0.0, 0.0, 0.0, -1.0));
+    }
+
+    /// Changes only the fourth coordinate to detect truncated equality comparisons.
+    #[test]
+    fn equality_includes_w() {
+        let near = Vector4::new(3.0, -5.0, 7.0, -8.75);
+        assert_ne!(A, near);
+        assert!(A.abs_diff_eq(near, 0.25));
+        assert!(!A.abs_diff_eq(near, 0.125));
+    }
+
+    /// Extends a spatial vector while preserving its three original coordinates.
+    #[test]
+    fn extend_preserves_xyz() {
+        const EXTENDED: Vector4 = Vector3::new(3.0, -5.0, 7.0).extend(-9.0);
+        assert_eq!(EXTENDED, A);
+    }
+
+    /// Drops the fourth component without permuting the retained spatial triple.
+    #[test]
+    fn truncate_preserves_xyz() {
+        const TRUNCATED: Vector3 = A.truncate();
+        assert_eq!(TRUNCATED, Vector3::new(3.0, -5.0, 7.0));
+    }
+
+    // Comparing bits distinguishes positive and negative zero after the round trip.
+    /// Checks bit preservation across the spatial and four-dimensional representations.
+    #[test]
+    fn w_round_trip_preserves_component_bits() {
+        for vector in [A, B, Vector4::new(-0.0, 0.0, -0.0, -0.0)] {
+            let restored = vector.truncate().extend(vector.w);
+            assert_eq!(
+                restored.to_array().map(f32::to_bits),
+                vector.to_array().map(f32::to_bits)
+            );
+        }
+    }
+
+    /// Exercises chained four-component operations with distinct operands.
+    #[test]
+    fn chained_operators_add_then_subtract() {
+        assert_eq!(A + B - Vector4::W, Vector4::new(1.0, -1.0, 13.0, -2.0));
+    }
+}
+
+use vonk_math::{ApproxEq, PI, Vector2, Vector3, Vector4};
 
 /// Combines signed and exceptional values to verify componentwise behavior at numeric limits.
 #[test]
 fn component_operations_preserve_signs_and_ieee_limits() {
     assert_eq!(
-        Vector2::new(4., f32::INFINITY).rsqrt(),
-        Vector2::new(0.5, 0.)
+        Vector3::new(1., 4., f32::INFINITY).rsqrt(),
+        Vector3::new(1., 0.5, 0.)
     );
     assert_eq!(Vector2::new(-2.25, 3.75).fract(), Vector2::new(-0.25, 0.75));
     assert_eq!(Vector2::new(-2., 4.).recip(), Vector2::new(-0.5, 0.25));
@@ -572,28 +788,29 @@ fn component_operations_preserve_signs_and_ieee_limits() {
 /// Checks the near-zero predicate with a non-negligible component on individual axes.
 #[test]
 fn near_zero_checks_every_component() {
-    assert!(Vector2::splat(-TOLERANCE).is_near_zero(TOLERANCE));
-    assert!(!(Vector2::Y * (2. * TOLERANCE)).is_near_zero(TOLERANCE));
+    assert!(Vector4::splat(-TOLERANCE).is_near_zero(TOLERANCE));
+    assert!(!(Vector4::W * (2. * TOLERANCE)).is_near_zero(TOLERANCE));
 }
 
 /// Compares orthogonal unit directions against a known quarter turn.
 #[test]
 fn perpendicular_directions_have_a_right_angle() {
-    assert_eq!(Vector2::ONE.reject(Vector2::X), Vector2::Y);
+    assert_eq!(Vector3::ONE.reject(Vector3::X), Vector3::new(0., 1., 1.));
     assert!(
-        Vector2::X
-            .angle_between(Vector2::Y)
+        Vector3::X
+            .angle_between(Vector3::Y)
             .unwrap()
             .to_radians()
             .approx_eq(PI / 2.)
     );
-    assert!(Vector2::X.angle_between(Vector2::ZERO).is_none());
+    assert!(Vector3::X.angle_between(Vector3::ZERO).is_none());
+    assert!(Vector3::ONE.orthogonal().unwrap().dot(Vector3::ONE).abs() < TOLERANCE);
 }
 
 /// Scales input directions to distinguish normalization from magnitude interpolation.
 #[test]
 fn direction_interpolation_and_orthonormalization_ignore_magnitude() {
-    assert!(Vector2::X.slerp(-Vector2::X, 0.5).is_none());
+    assert!(Vector4::X.slerp(-Vector4::X, 0.5).is_none());
     assert!(
         Vector2::X
             .nlerp(Vector2::Y, 0.5)
@@ -601,13 +818,13 @@ fn direction_interpolation_and_orthonormalization_ignore_magnitude() {
             .length()
             .approx_eq(1.)
     );
-    let a = Vector2::X * f32::MAX;
-    let b = Vector2::Y * f32::from_bits(1);
-    assert_eq!(a.orthonormalize(b), Some([Vector2::X, Vector2::Y]));
+    let a = Vector4::X * f32::MAX;
+    let b = Vector4::Y * f32::from_bits(1);
+    assert_eq!(a.orthonormalize(b), Some([Vector4::X, Vector4::Y]));
     assert!(a.orthonormalize(-a).is_none());
     assert!(a.nlerp(-a, 0.5).is_none());
-    assert!(a.slerp(b, 2.).unwrap().abs_diff_eq(-Vector2::X, TOLERANCE));
-    let expected = Vector2::new(3.0_f32.sqrt() / 2., 0.5);
+    assert!(a.slerp(b, 2.).unwrap().abs_diff_eq(-Vector4::X, TOLERANCE));
+    let expected = Vector4::new(3.0_f32.sqrt() / 2., 0.5, 0., 0.);
     assert!(
         a.slerp(b, 1. / 3.)
             .unwrap()
@@ -629,15 +846,22 @@ fn refraction_scales_the_tangential_component() {
     );
     assert!(incident.refract(-Vector2::Y, 1.).is_none());
     assert!(incident.refract(Vector2::Y, 0.).is_none());
-    assert_eq!((-Vector2::Y).refract(Vector2::Y, 1.5), Some(-Vector2::Y));
+    assert_eq!((-Vector3::Z).refract(Vector3::Z, 1.5), Some(-Vector3::Z));
 }
 
 /// Uses nearly dependent inputs to exercise reorthogonalization of the resulting frame.
 #[test]
 fn near_dependent_frames_remain_orthogonal() {
-    assert!(Vector2::gram_schmidt([Vector2::ONE, Vector2::ONE]).is_none());
-    let a = Vector2::new(1., 2.);
-    let [x, y] = Vector2::gram_schmidt([a, a + Vector2::X * 0.0001]).unwrap();
-    assert!(x.dot(y).abs() <= TOLERANCE);
-    assert!(Vector2::gram_schmidt([a, Vector2::X, Vector2::Y]).is_none());
+    assert!(Vector3::gram_schmidt([Vector3::ONE, Vector3::ONE]).is_none());
+    let a = Vector3::new(1., 2., 3.);
+    let [x, y, z] = Vector3::gram_schmidt([a, a + Vector3::X * 0.0001, Vector3::Y]).unwrap();
+    for (u, v) in [(x, y), (x, z), (y, z)] {
+        assert!(u.dot(v).abs() <= TOLERANCE, "{u:?} {v:?}");
+    }
+    assert!(Vector3::gram_schmidt([a, Vector3::Y, Vector3::Z, Vector3::X]).is_none());
+    for i in 1..16 {
+        let b = Vector3::new(-1., 1., i as f32);
+        let [x, y, z] = Vector3::gram_schmidt([a, b, a + b + Vector3::X * 0.001]).unwrap();
+        assert!(x.dot(z).abs() <= TOLERANCE && y.dot(z).abs() <= TOLERANCE);
+    }
 }

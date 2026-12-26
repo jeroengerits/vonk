@@ -4,7 +4,7 @@
 
 **Small spark. Infinite worlds.**
 
-Vonk is a modular Rust engine for 2D games. Start with `vonk-core` for a game
+Vonk is a modular Rust engine for 2D and 3D games. Start with `vonk-core` for a game
 loop, input and rendering, or use individual crates for tasks such as collision
 detection, pathfinding and replay.
 
@@ -24,6 +24,16 @@ cargo run --locked -p emberfall --no-default-features -- --headless
 To play, choose a [desktop game](#games). To build your own, follow
 [Reuse the game systems](#reuse-the-game-systems) or use
 [Vonk Console](crates/vonk-console/README.md) to generate a project with `vonk create`.
+
+## Render a 3D scene
+
+```sh
+cargo run --locked -p vonk-core --features render3d --example cube -- cube.ppm
+```
+
+This writes a textured cube to a new RGB image without opening a window. Omit
+the output path for a headless check. The [3D guide](docs/3d.md) covers the
+camera, depth testing, texture coordinates, collision queries and 2D overlays.
 
 ## Packages
 
@@ -52,9 +62,9 @@ Cargo package names use hyphens (`vonk-collection`). Rust imports use underscore
 
 | Package | Purpose |
 |---|---|
-| [vonk-geometry](crates/vonk-geometry/README.md) | Planar shapes, ray queries, polygon operations and grid traversal. |
+| [vonk-geometry](crates/vonk-geometry/README.md) | Planar and solid shapes, meshes, frusta, rays and grid traversal. |
 | [vonk-spatial](crates/vonk-spatial/README.md) | Grids and indexes using `vonk_math` and `vonk_geometry`. |
-| [vonk-collision](crates/vonk-collision/README.md) | 2D convex collision queries and linear casts. |
+| [vonk-collision](crates/vonk-collision/README.md) | 2D and 3D convex collision queries and linear casts. |
 | [vonk-physics](crates/vonk-physics/src/lib.rs) | Fixed-step gravity, forces, impulses and contact response for circles and axis-aligned boxes. |
 
 ### Simulation
@@ -95,7 +105,7 @@ Cargo package names use hyphens (`vonk-collection`). Rust imports use underscore
 | [vonk-animation](crates/vonk-animation/src/lib.rs) | Frame selection, looping and scalar easing. |
 | [vonk-audio](crates/vonk-audio/src/lib.rs) | Bounded mono mixer, configurable sweeps, noise and tones. |
 | [vonk-particle](crates/vonk-particle/src/lib.rs) | Tick-based motion, expiry and recycling for pixel effects. |
-| [vonk-render](crates/vonk-render/src/lib.rs) | RGB24 canvas, RGBA textures, sprite atlases, cameras and layered scenes. |
+| [vonk-render](crates/vonk-render/src/lib.rs) | RGB24 canvas, RGBA textures, sprites, layered scenes and optional depth-tested 3D triangles. |
 | [vonk-text](crates/vonk-text/src/lib.rs) | Bitmap font decoding, measurement and drawing. |
 | [vonk-ui](crates/vonk-ui/src/lib.rs) | Menu selection, navigation, vertical layouts and hit testing. |
 
@@ -254,6 +264,10 @@ for common query traits. Import concrete shapes and indexes explicitly.
 | Save data | `vonk_serialization` | `Encoder`, `Decoder`, `encode`, `decode`, `Migration` |
 | Engine imports | `vonk_core` | `time`, `id`, `config`, `event`, `serialization` |
 | Sprites and scenes | `vonk_render` | `Canvas`, `Texture`, `Atlas`, `Camera`, `Scene` |
+| 3D frames (`render3d`) | `vonk_render` | `Canvas3`, `Vertex3`, `Texture` |
+| 3D transforms | `vonk_math` | `Point3`, `Vector3`, `UnitQuaternion`, `Transform3`, `Matrix4`, `Projection3` |
+| 3D shapes and picking | `vonk_geometry` | `Sphere`, `Aabb3`, `Ray3`, `TriangleMesh`, `Frustum` |
+| 3D candidates and contacts | `vonk_spatial`, `vonk_collision` | `Bvh<3>`, `Octree`, `SpatialQuery` |
 | Debugging and replay | `vonk_debug` | `Controls`, `DrawList`, `Metrics`, `Inspector` |
 | Entities and systems | `vonk_ecs` | `World`, `Entity`, `Commands`, `Phase`, `Schedule` |
 | Core types, functions and prelude | `vonk_math` | `Scalar`, `Point2`, `Vector2`, `Matrix2`, `Transform2`, `Isometry2`, `Interval`, `ApproxEq` |
@@ -311,6 +325,7 @@ cargo run --locked -p vonk-collision --example contacts
 |---|---|---|
 | `vonk-collision` | [contacts](crates/vonk-collision/examples/contacts.rs) | Separate overlapping boxes and find the earliest hit during a sweep. |
 | `vonk-math` | [coordinates](crates/vonk-math/examples/coordinates.rs) | Interpolate over a triangle and convert the sample position to polar coordinates. |
+| `vonk-core` | [cube](crates/vonk-core/examples/cube.rs) | Render a textured cube with `--features render3d`. |
 | `vonk-math` | [least_squares](crates/vonk-math/examples/least_squares.rs) | Fit a line and check the rank of the design matrix. |
 | `vonk-geometry` | [geometry](crates/vonk-geometry/examples/geometry.rs) | Query shapes in the plane. |
 | `vonk-geometry` | [algorithms](crates/vonk-geometry/examples/algorithms.rs) | Build a convex hull and partition a rectangle. |

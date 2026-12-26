@@ -82,7 +82,12 @@ acts first. Translation moves points only. Specialized vectors and matrices
 default to zero. Rotations, rigid maps, scales,
 similarities, transforms and affine maps default to identity.
 
-`Scalar` is `f32`. `Matrix3` uses `VectorN<f32, 3>` rows for homogeneous 2D transforms.
+`Scalar` is `f32`. `Matrix3` uses `Vector3` rows for homogeneous 2D transforms
+and 3D linear maps. `Vector2::extend` also returns `Vector3`. Code using explicit
+`VectorN<f32, 3>` rows can convert in either direction with `.into()`.
+Use `Matrix4` for homogeneous 3D transforms. `UnitQuaternion` represents
+right-handed rotations and `Projection3` supports perspective and orthographic
+cameras. See the [3D guide](../../docs/3d.md) and [rotation tests](src/quaternions.test.rs).
 Wide products and sums reduce intermediate overflow, but
 do not give exact arithmetic. Cancellation can still lose small terms.
 Final conversion can round to a subnormal, zero or infinity. Unrestricted

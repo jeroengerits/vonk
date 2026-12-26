@@ -1,4 +1,4 @@
-//! Basis orientation and scale factors exercise
+//! Basis orientation, equivalent quaternion signs and scale factors exercise
 //! the effect of a mapping independently of its stored representation.
 //!
 //! Extreme coordinates separate a representable scaled result from intermediate
@@ -18,6 +18,22 @@ fn planar_basis_preserves_orientation_and_maps_local_axes_to_world_axes() {
     assert!(rotated.to_world(Vector2::X).approx_eq(Vector2::Y));
     assert!(f.to_local(Vector2::Y).approx_eq(Vector2::X));
     assert!(OrthonormalBasis2::try_new(Vector2::X, -Vector2::Y).is_none());
+}
+
+/// Exercises validity of rigid transforms and equivalent representatives of a rotation.
+#[test]
+fn rigid_validation_and_equivalent_signs() {
+    let r = Rotation3::from_rotation_z(Radians::new(PI / 2.));
+    let i = Isometry3::new(Vector3::Y, r);
+    let d = DualQuaternion::try_from_isometry(i).unwrap();
+    let e = DualQuaternion::try_new(-d.real(), -d.dual()).unwrap();
+    let p = Point3::from_vector(Vector3::X);
+    assert!((e * Vector3::X).approx_eq(Vector3::Y));
+    assert!(d.to_isometry().translation.approx_eq(Vector3::Y));
+    assert!((e * p).approx_eq(Point3::new(0., 2., 0.)));
+    assert!((d.inverse().unwrap() * (d * p)).approx_eq(p));
+    assert!((d.try_compose(e).unwrap() * p).approx_eq(i * (i * p)));
+    assert!(DualQuaternion::try_new(d.real(), d.real()).is_none());
 }
 
 macro_rules! scaling {
@@ -55,15 +71,31 @@ mod plane {
     );
 }
 
+mod space {
+    //! Rotation about Y mixes the X and Z components while preserving the Y axis.
+
+    use super::*;
+    scaling!(
+        Similarity3,
+        Scale3,
+        Vector3,
+        Point3,
+        Rotation3::from_rotation_y(Radians::new(0.5))
+    );
+}
+
 /// Uses intermediate magnitudes too large for single precision but a representable final mapped point.
 #[test]
 fn uniform_scaling_only_rounds_the_final_rotated_coordinates() {
     let theta = Radians::new(PI / 4.);
     let large = 0.6 * f32::MAX;
     let a = Similarity2::new(Vector2::ZERO, Rotation2::try_new(theta).unwrap(), 2.);
+    let b = Similarity3::new(Vector3::ZERO, Rotation3::from_rotation_z(theta), 2.);
     let expected = 0.6 * std::f32::consts::SQRT_2;
     let xy = a * Vector2::new(large, 0.);
+    let xyz = b * Vector3::new(large, 0., 0.);
     assert!((xy / f32::MAX).approx_eq(Vector2::splat(expected)));
+    assert!((xyz / f32::MAX).approx_eq(Vector3::new(expected, expected, 0.)));
 
     let inverse = Similarity2::new(Vector2::splat(f32::MAX), a.rotation, 2.)
         .try_inverse()

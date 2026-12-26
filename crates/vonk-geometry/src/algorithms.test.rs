@@ -31,6 +31,19 @@ fn an_incircle_perturbation_smaller_than_one_wide_ulp_changes_the_diagonal() {
     assert!(input.iter().all(|&p| hull.contains(p)));
 }
 
+/// Uses a remote apex to expose cancellation in a tetrahedral orientation test.
+#[test]
+fn distant_apex_does_not_flatten_a_unit_base() {
+    use vonk_geometry::ConvexPolyhedron;
+    use vonk_math::{Point3, Vector3};
+    let m = 2_f32.powi(60);
+    let a = Point3::ORIGIN;
+    let points = [a, a + Vector3::X, a + Vector3::Y, Point3::new(-m, -m, -m)];
+    let hull = ConvexPolyhedron::try_from_points(&points).unwrap();
+    assert_eq!(hull.volume(), m / 6.);
+    assert!(points.into_iter().all(|p| hull.contains(p)));
+}
+
 /// Checks that geometry errors identify the violated input or result contract.
 #[test]
 fn errors_explain_the_failed_contract() {

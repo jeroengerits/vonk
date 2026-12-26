@@ -4,7 +4,7 @@ use crate::{
     storage::{Erased, Storage},
 };
 use std::{
-    any::{Any, TypeId},
+    any::TypeId,
     collections::HashMap,
     sync::atomic::{AtomicU64, Ordering},
 };
@@ -93,10 +93,7 @@ impl World {
             .stores
             .entry(TypeId::of::<T>())
             .or_insert_with(|| Box::new(Storage::<T>::new()));
-        Ok((s.as_mut() as &mut dyn Any)
-            .downcast_mut::<Storage<T>>()
-            .expect("store keyed by component type")
-            .insert(e, v))
+        Ok(s.typed_mut::<T>().insert(e, v))
     }
     /// Detaches a component if present.
     /// # Errors
@@ -108,10 +105,10 @@ impl World {
         Ok(self.store_mut::<T>().and_then(|s| s.remove(e)))
     }
     pub(crate) fn store<T: 'static>(&self) -> Option<&Storage<T>> {
-        (self.stores.get(&TypeId::of::<T>())?.as_ref() as &dyn Any).downcast_ref()
+        Some(self.stores.get(&TypeId::of::<T>())?.typed())
     }
     fn store_mut<T: 'static>(&mut self) -> Option<&mut Storage<T>> {
-        (self.stores.get_mut(&TypeId::of::<T>())?.as_mut() as &mut dyn Any).downcast_mut()
+        Some(self.stores.get_mut(&TypeId::of::<T>())?.typed_mut())
     }
     /// Returns `None` for missing components, foreign or released entities.
     pub fn get<T: 'static>(&self, e: Entity) -> Option<&T> {

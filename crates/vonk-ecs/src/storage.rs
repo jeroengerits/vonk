@@ -3,6 +3,21 @@ use std::any::Any;
 pub(crate) trait Erased: Any {
     fn erase(&mut self, e: Entity);
 }
+
+impl dyn Erased {
+    pub(crate) fn typed<T: 'static>(&self) -> &Storage<T> {
+        (self as &dyn Any)
+            .downcast_ref()
+            .expect("component TypeId must match its storage")
+    }
+
+    pub(crate) fn typed_mut<T: 'static>(&mut self) -> &mut Storage<T> {
+        (self as &mut dyn Any)
+            .downcast_mut()
+            .expect("component TypeId must match its storage")
+    }
+}
+
 pub(crate) struct Storage<T> {
     rows: Vec<(Entity, T)>,
     indices: Vec<Option<usize>>,

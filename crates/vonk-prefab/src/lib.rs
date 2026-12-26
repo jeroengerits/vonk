@@ -49,34 +49,35 @@ impl Prefab {
     /// created entities. Allocator generations can still advance.
     pub fn spawn(&self, world: &mut World) -> Result<Entity, Error> {
         let mut spawned = Vec::new();
-        let mut pending = vec![(self, None)];
-        while let Some((template, parent)) = pending.pop() {
-            let result = world.spawn().and_then(|entity| {
-                spawned.push(entity);
-                for insert in &template.components {
-                    insert(world, entity)?;
-                }
-                if parent.is_some() && !reparent(world, entity, parent) {
-                    return Err(Error::Stale);
-                }
-                Ok(entity)
-            });
-            match result {
-                Ok(entity) => pending.extend(
-                    template
-                        .children
-                        .iter()
-                        .rev()
-                        .map(|child| (child, Some(entity))),
-                ),
-                Err(error) => {
-                    for entity in spawned.into_iter().rev() {
-                        let _ = world.despawn(entity);
-                    }
-                    return Err(error);
-                }
+        let result = self.instantiate(world, &mut spawned);
+        if result.is_err() {
+            for entity in spawned.into_iter().rev() {
+                let _ = world.despawn(entity);
             }
         }
-        Ok(spawned[0])
+        result
+    }
+
+    fn instantiate(&self, world: &mut World, spawned: &mut Vec<Entity>) -> Result<Entity, Error> {
+        let root = self.spawn_node(world, spawned)?;
+        let mut pending = Vec::new();
+        pending.extend(self.children.iter().rev().map(|child| (child, root)));
+        while let Some((template, parent)) = pending.pop() {
+            let entity = template.spawn_node(world, spawned)?;
+            if !reparent(world, entity, Some(parent)) {
+                return Err(Error::Stale);
+            }
+            pending.extend(template.children.iter().rev().map(|child| (child, entity)));
+        }
+        Ok(root)
+    }
+
+    fn spawn_node(&self, world: &mut World, spawned: &mut Vec<Entity>) -> Result<Entity, Error> {
+        let entity = world.spawn()?;
+        spawned.push(entity);
+        for insert in &self.components {
+            insert(world, entity)?;
+        }
+        Ok(entity)
     }
 }

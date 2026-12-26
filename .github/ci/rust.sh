@@ -31,10 +31,14 @@ fi
 cargo check "${args[@]}" --examples
 examples=$(jq -r --argjson selected "$selected" '
     .packages[] | .name as $pkg | select($selected | index($pkg)) |
-    .targets[] | select(.kind | index("example")) | [$pkg,.name] | @tsv' <<<"$metadata" | tr -d '\r')
+    .targets[] | select(.kind | index("example")) |
+    [$pkg,.name,((."required-features" // []) | join(","))] | @tsv' <<<"$metadata" | tr -d '\r')
 if [[ -n $examples ]]; then
-    while IFS=$'\t' read -r package example; do
+    while IFS=$'\t' read -r package example required; do
         run=(cargo run --locked -p "$package" --example "$example" ${features[@]+"${features[@]}"})
+        if [[ -n $required && $mode != all ]]; then
+            run+=(--features "$required")
+        fi
         if [[ $package == vonk-event && $example == save_load ]]; then
             "${run[@]}" -- memory
             if [[ $mode == all ]]; then "${run[@]}" -- sqlite; fi

@@ -57,34 +57,38 @@ impl<S> SceneStack<S> {
     /// Popping an empty stack does nothing. Replacing an empty stack loads the
     /// first scene. Apply `Clear` before shutdown if explicit unload hooks are needed.
     pub fn apply(&mut self, action: Transition<S>, mut notify: impl FnMut(&mut S, Event)) {
-        match action {
-            Transition::Push(mut scene) => {
+        let mut incoming = match action {
+            Transition::Push(scene) => {
                 if let Some(old) = self.active() {
                     notify(old, Event::Pause);
                 }
-                notify(&mut scene, Event::Load);
-                self.0.push(scene);
+                scene
             }
-            Transition::Replace(mut scene) => {
-                if let Some(mut old) = self.0.pop() {
-                    notify(&mut old, Event::Unload);
-                }
-                notify(&mut scene, Event::Load);
-                self.0.push(scene);
+            Transition::Replace(scene) => {
+                self.unload(&mut notify);
+                scene
             }
             Transition::Pop => {
-                if let Some(mut old) = self.0.pop() {
-                    notify(&mut old, Event::Unload);
-                }
+                self.unload(&mut notify);
                 if let Some(next) = self.active() {
                     notify(next, Event::Resume);
                 }
+                return;
             }
             Transition::Clear => {
                 while let Some(mut old) = self.0.pop() {
                     notify(&mut old, Event::Unload);
                 }
+                return;
             }
+        };
+        notify(&mut incoming, Event::Load);
+        self.0.push(incoming);
+    }
+
+    fn unload(&mut self, notify: &mut impl FnMut(&mut S, Event)) {
+        if let Some(mut old) = self.0.pop() {
+            notify(&mut old, Event::Unload);
         }
     }
 }

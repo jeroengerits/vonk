@@ -1,5 +1,5 @@
-use crate::{Entity, Error, World, storage::Storage};
-use std::any::{Any, TypeId};
+use crate::{Entity, Error, World};
+use std::any::TypeId;
 impl World {
     /// Visits all entities with `T` in ascending slot order.
     pub fn query<T: 'static>(&self) -> impl Iterator<Item = (Entity, &T)> {
@@ -29,12 +29,8 @@ impl World {
         let [Some(a), Some(b)] = self.stores.get_disjoint_mut([&a, &b]) else {
             return Ok(());
         };
-        let a = (a.as_mut() as &mut dyn Any)
-            .downcast_mut::<Storage<A>>()
-            .expect("store keyed by A");
-        let b = (b.as_ref() as &dyn Any)
-            .downcast_ref::<Storage<B>>()
-            .expect("store keyed by B");
+        let a = a.typed_mut::<A>();
+        let b = b.typed::<B>();
         for &e in self.live.iter().flatten() {
             if let (Some(x), Some(y)) = (a.get_mut(e), b.get(e)) {
                 visit(e, x, y);

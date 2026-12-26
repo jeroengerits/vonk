@@ -121,7 +121,8 @@ impl Body {
 
 fn resolve(a: &mut Body, b: &mut Body, query: &Query) -> Result<bool, CollisionError> {
     let (ia, ib) = (a.inverse_mass(), b.inverse_mass());
-    if ia + ib == 0. {
+    let inverse_mass_sum = ia + ib;
+    if inverse_mass_sum == 0. {
         return Ok(false);
     }
     let Some(hit) = query.penetration(a.geometry()?.shape(), b.geometry()?.shape())? else {
@@ -132,13 +133,21 @@ fn resolve(a: &mut Body, b: &mut Body, query: &Query) -> Result<bool, CollisionE
         + (f64::from(b.velocity.y) - f64::from(a.velocity.y)) * y;
     let bounce = 1. + f64::from(a.restitution.min(b.restitution));
     for (body, weight) in [(a, -ia), (b, ib)] {
-        let along = |amount: f64| {
-            let distance = amount * (weight / (ia + ib));
-            Vector2::new((x * distance) as f32, (y * distance) as f32)
-        };
-        body.position = body.position + along(hit.depth);
+        if weight == 0. {
+            continue;
+        }
+        let share = weight / inverse_mass_sum;
+        let distance = hit.depth * share;
+        body.position = Point2::new(
+            (f64::from(body.position.x) + x * distance) as f32,
+            (f64::from(body.position.y) + y * distance) as f32,
+        );
         if speed < 0. {
-            body.velocity += along(-speed * bounce);
+            let change = -speed * bounce * share;
+            body.velocity = Vector2::new(
+                (f64::from(body.velocity.x) + x * change) as f32,
+                (f64::from(body.velocity.y) + y * change) as f32,
+            );
         }
         if !finite(body.velocity) {
             return Err(CollisionError::Unrepresentable);
@@ -168,11 +177,12 @@ pub fn step(bodies: &mut [Body], gravity: Vector2, dt: f32) -> Result<usize, Col
     }
     let query = Query::default();
     let mut contacts = 0;
-    for i in 0..next.len() {
-        let (before, after) = next.split_at_mut(i + 1);
-        for b in after {
-            contacts += usize::from(resolve(&mut before[i], b, &query)?);
+    let mut remaining = next.as_mut_slice();
+    while let Some((a, rest)) = remaining.split_first_mut() {
+        for b in &mut *rest {
+            contacts += usize::from(resolve(a, b, &query)?);
         }
+        remaining = rest;
     }
     bodies.copy_from_slice(&next);
     Ok(contacts)

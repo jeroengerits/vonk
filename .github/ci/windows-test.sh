@@ -15,7 +15,7 @@ set -eu
 if [[ $1 == metadata ]]; then
     printf '%s\r\n' '{"packages":[
         {"name":"demo","dependencies":[],"targets":[{"kind":["lib"]},
-            {"kind":["example"],"name":"first"},{"kind":["example"],"name":"second"}]},
+            {"kind":["example"],"name":"first"},{"kind":["example"],"name":"second","required-features":["ecs","debug"]}]},
         {"name":"app","dependencies":[{"name":"demo","path":"C:\\demo"}],"targets":[{"kind":["bin"]}]},
         {"name":"other","dependencies":[],"targets":[{"kind":["lib"]}]}
     ]}'
@@ -40,6 +40,6 @@ test --locked -p app -p demo --bins --tests
 test --locked -p demo --doc
 check --locked -p app -p demo --examples
 run --locked -p demo --example first
-run --locked -p demo --example second
+run --locked -p demo --example second --features ecs,debug
 EOF
 echo "CRLF: reverse dependency selection, library doctests and both example commands passed."

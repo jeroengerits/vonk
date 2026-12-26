@@ -1,11 +1,17 @@
 ---
 name: vonk-integration
-description: Verify Vonk engine re-exports, optional desktop and debug features, sandbox linkage, debug overlays and replay controls, or console game creation and restart behavior.
+description: Verify Vonk consumer imports, minimal builds, desktop and GPU platform compatibility, debug tools, sandbox linkage and console game creation or restart. Use for missing exports or feature-specific build failures.
 ---
 
 # Verify the application boundary
 
 Identify the consumer and its enabled features. Compare its manifest with the owning crate's public exports. Exercise the smallest consumer that can observe the issue.
+
+From the root isolate the failed configuration:
+
+1. Check `cargo check --locked -p vonk-core --no-default-features`, then add the consumer's exact feature list. Compare against defaults. Check `required-features` before interpreting a skipped target. For example, `cargo test --locked -p vonk-core --no-default-features --features session,data --test lib` exercises the gated exports.
+2. Test `render3d` and `queries` separately when debugging drawing versus geometry imports. Compare `ecs`, `hierarchy` and `prefab` incrementally for missing entity APIs. Route changes to dependency ownership or feature defaults to `vonk-architecture`.
+3. For platform issues compare headless, `desktop` and `gpu` builds on the reported OS. Follow feature forwarding through `vonk-runtime` and `vonk-window`. Record SDL initialization, video/audio availability and first presentation separately; compilation alone cannot verify a working window.
 
 - **vonk-core:** Check `src/lib.rs` and `src/lib.test.rs` through the engine import path. Keep clock creation, environment access and persistence policy with the game. Compare default builds with the relevant `debug-tools` or `desktop` feature enabled. Check the leaf crate independently so feature unification cannot hide a missing dependency.
 - **vonk-sandbox:** Preserve the empty entry point and sole `vonk-core` dependency. Use `cargo check --locked -p vonk-sandbox` for linkage-facing changes and put behavior tests in the owning library.

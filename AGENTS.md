@@ -40,14 +40,19 @@ Choose by behavior. Load the matching project skill before diagnosing, changing 
 
 | Task | Skill |
 |---|---|
-| Shape queries, spatial candidates or collision results | `vonk-query-contracts` |
+| 2D or 3D shape queries, spatial candidates, ray casts or raw contacts | `vonk-query-contracts` |
+| Body integration, forces, impulses, bounces or contact resolution | `vonk-physics` |
+| Parent links, world transforms, prefab spawning or scene stack callbacks | `vonk-world` |
 | Numeric precision, transforms, iterator semantics or UTF-8 helpers | `vonk-foundations` |
 | Frame timing, input delivery, focus, window events or menu selection | `vonk-frame-loop` |
-| Entity lifetime, scheduling, event order, randomness or replay divergence | `vonk-simulation` |
-| Settings, named assets, record formats, checksums, saves or scores | `vonk-data` |
+| Entity lifetime, scheduling, event order, randomness, snapshots or replay reconciliation | `vonk-simulation` |
+| Settings, assets, record formats, checksums, migrations, SQLite recovery or scores | `vonk-data` |
 | Board placement, row removal, routing or guarded state transitions | `vonk-game-rules` |
-| Pixels, bitmap text, animation, particles or mixed audio samples | `vonk-presentation` |
-| Engine exports, feature wiring, debugging tools, game creation or restart | `vonk-integration` |
+| 2D pixels, tilemaps, atlases, layers, bitmap text, animation, particles or audio | `vonk-presentation` |
+| 3D camera setup, projection, clipping, textured triangles or depth testing | `vonk-3d` |
+| Consumer imports, minimal builds, desktop features, debugging tools or console restart | `vonk-integration` |
+| Package boundaries, dependency direction, public API ownership or feature design | `vonk-architecture` |
+| Release preparation, changelog coverage, versioning or compatibility checks | `vonk-release` |
 
 Skip these skills for routine imports, formatting and prose fixes. If a skill is unavailable, read `.opencode/skills/<skill>/SKILL.md` directly. If missing, inspect the public API and tests and report any unverified assumptions.
 

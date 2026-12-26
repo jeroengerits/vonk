@@ -1,9 +1,14 @@
 ---
 name: vonk-presentation
-description: Diagnose Vonk software rendering, camera and sprite clipping, bitmap font layout, animation frames, particle lifetimes and mono audio mixing.
+description: Diagnose Vonk 2D rendering, tilemaps, autotiling, sprite atlases, layered scenes, camera clipping, bitmap text, animation, particles and mono audio mixing. Route depth-tested triangles to vonk-3d.
 ---
 
 # Compare output at a fixed instant
+
+For a wrong tile or layer, trace the first mismatch from cell to pixel:
+
+1. In `vonk-tilemap`, fix `(layer, x, y, tick)` and compare `TileMap::frame` before and after editing one orthogonal neighbor. Include a row boundary and a matching tile on another layer. Check animation wrap and empty frames. Run `cargo test --locked -p vonk-tilemap --test lib`.
+2. In `vonk-render`, give adjacent atlas frames contrasting edge colors to expose bleed. Draw two translucent sprites with equal layers, then change one layer. Move the camera and verify that the HUD stays fixed. Run `cargo test --locked -p vonk-render --test atlas --test scene` from the root. Scene stack callbacks belong to `vonk-world`.
 
 Freeze the scene, tick and destination buffer. Inspect generated pixels or samples before opening a desktop device. Use distinct sentinel values to expose unwritten regions and accidental writes.
 

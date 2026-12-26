@@ -24,4 +24,4 @@ Default to a small single-player 2D keyboard desktop game. Choose minor names, p
 - Improve: establish a baseline and preserve unrelated rules and working features. Review alone: rank findings with evidence and stop before edits.
 - Maintained games belong in `games/<name>/`. The [console](../../../crates/vonk-console/README.md) owns isolated single-file projects and provider consent. Never launch generation implicitly.
 
-For focused work load only the matching guide: `vonk-foundations` (precision/transforms), `vonk-query-contracts` (contacts), `vonk-frame-loop` (input/time), `vonk-simulation` (replay/ECS), `vonk-game-rules` (boards/routes/transitions), `vonk-presentation` (pixels/mixing), `vonk-data` (storage), `vonk-integration` (features/console). Check [evaluation cases](evals/README.md) when changing this workflow.
+For focused work select the [maintenance skill](../../../AGENTS.md#maintenance-skills) for the observed failure. For example, distinguish a missed contact from an incorrect bounce, and a scene transition from a rendering layer. Check [evaluation cases](evals/README.md) when changing this workflow.

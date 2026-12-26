@@ -1,9 +1,15 @@
 ---
 name: vonk-data
-description: Check Vonk settings precedence, asset byte limits, serialized record compatibility, CRC-32C, storage updates and personal score records.
+description: Check Vonk settings, asset limits, CRC-32C, schema migrations, transactional file updates, SQLite recovery and personal score records. Use for corrupted saves, failed writes or incompatible versions.
 ---
 
 # Check data before and after failure
+
+For persistence failures use an isolated directory and capture the last committed bytes, version and revision. Run these checks from the workspace root as applicable:
+
+- **Migrations:** Compare a contiguous upgrade with a missing step, malformed source and oversized result. Check that the source version and bytes survive rejection. Run `cargo test --locked -p vonk-serialization --test migration`.
+- **Replacement:** In `vonk-storage`, distinguish locking in `update` from staging in `replace_checked`. Reject the second validation before rename and check the destination and unrelated files. After rename, a sync failure can leave the replacement visible; inspect the file before retrying. Run `cargo test --locked -p vonk-storage --test lib`.
+- **SQLite:** Reopen a temporary recording database and compare batches, snapshots and named replays. Test rejected versions and failed migrations without resetting the database. Run `cargo test --locked -p vonk-recording --features sqlite --test sqlite_recovery`. For identical bytes with divergent playback, follow `vonk-simulation`.
 
 Save the original value or bytes. Run one valid operation and one rejected operation against equivalent initial state. Compare the returned error and the state visible to the next reader.
 

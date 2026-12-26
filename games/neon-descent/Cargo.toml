@@ -11,7 +11,7 @@ publish = false
 workspace = true
 
 [dependencies]
-vonk-core = { path = "../../crates/vonk-core", default-features = false, features = ["desktop", "render3d", "foundation", "audio", "rules", "data"] }
+vonk-core = { path = "../../crates/vonk-core", version = "0.1.0", default-features = false, features = ["desktop", "render3d", "foundation", "audio", "rules", "data"] }
 
 [[test]]
 name = "game"

@@ -211,7 +211,7 @@ fn upload(
                 .max(target.size().saturating_add(target.size() / 4))
                 .next_multiple_of(65536)
                 .min(if target.usage().contains(BufferUsages::STORAGE) {
-                    u64::from(device.limits().max_storage_buffer_binding_size)
+                    device.limits().max_storage_buffer_binding_size
                 } else {
                     device.limits().max_buffer_size
                 }),
@@ -527,7 +527,7 @@ impl FilmRenderer {
     ) -> Result<Vec<u8>, GpuError> {
         let limits = self.device.limits();
         let limit = if self.triangles.is_some() {
-            u64::from(limits.max_storage_buffer_binding_size)
+            limits.max_storage_buffer_binding_size
         } else {
             limits.max_buffer_size
         };

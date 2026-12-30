@@ -100,8 +100,6 @@
 
 - Updated the optional GPU backend to wgpu 31 and pollster 1. Film uploads use write-only staging buffers, and mapped readback errors propagate to the caller. The glTF importer uses base64 0.23.
 
-- Updated GPU pipelines, validation scopes and readback for wgpu 31. Updated pollster and the optional base64 decoder used by the glTF importer.
-
 - Film geometry buffers grow in 64 KiB increments with 25% headroom on
   incremental growth, reducing unused space for large meshes.
 

@@ -6,10 +6,6 @@
 
 - Updated package compression and bounded decompression to miniz_oxide 0.9.1 while retaining the zlib archive format.
 
-### Changed
-
-- Updated the package compression dependency to miniz_oxide 0.9.1. The archive format is unchanged.
-
 ### Added
 
 - `FileWatch` debounces file edits, deletions and recovery. `Catalog::reload_files`

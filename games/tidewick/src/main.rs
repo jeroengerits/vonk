@@ -1,5 +1,3 @@
-//! Grow a riverside settlement into a city of 240 residents.
-
 #[path = "game.rs"]
 pub(crate) mod game;
 #[path = "render.rs"]

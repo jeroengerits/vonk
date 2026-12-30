@@ -1,4 +1,5 @@
 [package]
+autobins = false
 name = "tidewick"
 version.workspace = true
 edition.workspace = true
@@ -6,6 +7,10 @@ repository.workspace = true
 rust-version.workspace = true
 description = "Grow a riverside town around a connected street network"
 publish = false
+
+[[bin]]
+name = "tidewick"
+path = "src/main/desktop.rs"
 
 [lints]
 workspace = true

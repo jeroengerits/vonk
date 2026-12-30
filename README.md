@@ -200,27 +200,31 @@ trips. Add `flow` to allocate capacity on the same roads.
 ### Games
 
 All games and the showcase can be [built from source](#build-from-source).
-The [games-6dd1301 release](https://github.com/jeroengerits/vonk/releases/tag/games-6dd1301)
-includes six of them. Build [Col d'Or](games/col-dor/README.md), [Neon Descent](#render-a-3d-scene),
-[Plons!](games/plons/README.md), [Reed Patrol](games/reed-patrol/README.md), [Second Hand](games/second-hand/README.md) and
-[Tidewick](games/tidewick/README.md) from source.
 
 #### Downloads
 
-Download a game for **macOS 11+ (Apple Silicon)**, **Linux (x86-64, glibc 2.34+)**
-or **Windows (x86-64)**. Extract the whole archive and run the executable inside.
+The [Vonk 0.2.0 release](https://github.com/jeroengerits/vonk/releases/tag/v0.2.0) includes all 13 games and the showcase.
+Choose Apple Silicon for macOS or x86-64 for Linux and Windows.
+Extract the whole archive and keep the executable and libraries together.
 Lantern runs in the terminal. The other games include [SDL2](crates/vonk-window/NOTICES.md).
-Select a game's name for controls. The release notes include launch instructions
-and checksums.
+Select a game's name for controls. The release includes SHA-256 checksums.
 
 | Game | macOS | Linux | Windows |
 |---|---|---|---|
-| [Abyss](games/abyss/README.md) | [tar.gz](https://github.com/jeroengerits/vonk/releases/download/games-6dd1301/abyss-macos-arm64.tar.gz) | [tar.gz](https://github.com/jeroengerits/vonk/releases/download/games-6dd1301/abyss-linux-x64.tar.gz) | [zip](https://github.com/jeroengerits/vonk/releases/download/games-6dd1301/abyss-windows-x64.zip) |
-| [Emberfall](games/emberfall/README.md) | [tar.gz](https://github.com/jeroengerits/vonk/releases/download/games-6dd1301/emberfall-macos-arm64.tar.gz) | [tar.gz](https://github.com/jeroengerits/vonk/releases/download/games-6dd1301/emberfall-linux-x64.tar.gz) | [zip](https://github.com/jeroengerits/vonk/releases/download/games-6dd1301/emberfall-windows-x64.zip) |
-| [Lantern](games/lantern/README.md) | [tar.gz](https://github.com/jeroengerits/vonk/releases/download/games-6dd1301/lantern-macos-arm64.tar.gz) | [tar.gz](https://github.com/jeroengerits/vonk/releases/download/games-6dd1301/lantern-linux-x64.tar.gz) | [zip](https://github.com/jeroengerits/vonk/releases/download/games-6dd1301/lantern-windows-x64.zip) |
-| [Night Relay](games/relay/README.md) | [tar.gz](https://github.com/jeroengerits/vonk/releases/download/games-6dd1301/relay-macos-arm64.tar.gz) | [tar.gz](https://github.com/jeroengerits/vonk/releases/download/games-6dd1301/relay-linux-x64.tar.gz) | [zip](https://github.com/jeroengerits/vonk/releases/download/games-6dd1301/relay-windows-x64.zip) |
-| [Ricochet](games/ricochet/README.md) | [tar.gz](https://github.com/jeroengerits/vonk/releases/download/games-6dd1301/ricochet-macos-arm64.tar.gz) | [tar.gz](https://github.com/jeroengerits/vonk/releases/download/games-6dd1301/ricochet-linux-x64.tar.gz) | [zip](https://github.com/jeroengerits/vonk/releases/download/games-6dd1301/ricochet-windows-x64.zip) |
-| [Starbounder](games/starbounder/README.md) | [tar.gz](https://github.com/jeroengerits/vonk/releases/download/games-6dd1301/starbounder-macos-arm64.tar.gz) | [tar.gz](https://github.com/jeroengerits/vonk/releases/download/games-6dd1301/starbounder-linux-x64.tar.gz) | [zip](https://github.com/jeroengerits/vonk/releases/download/games-6dd1301/starbounder-windows-x64.zip) |
+| [Abyss](games/abyss/README.md) | [tar.gz](https://github.com/jeroengerits/vonk/releases/download/v0.2.0/abyss-macos-arm64.tar.gz) | [tar.gz](https://github.com/jeroengerits/vonk/releases/download/v0.2.0/abyss-linux-x64.tar.gz) | [zip](https://github.com/jeroengerits/vonk/releases/download/v0.2.0/abyss-windows-x64.zip) |
+| [Col d'Or](games/col-dor/README.md) | [tar.gz](https://github.com/jeroengerits/vonk/releases/download/v0.2.0/col-dor-macos-arm64.tar.gz) | [tar.gz](https://github.com/jeroengerits/vonk/releases/download/v0.2.0/col-dor-linux-x64.tar.gz) | [zip](https://github.com/jeroengerits/vonk/releases/download/v0.2.0/col-dor-windows-x64.zip) |
+| [Emberfall](games/emberfall/README.md) | [tar.gz](https://github.com/jeroengerits/vonk/releases/download/v0.2.0/emberfall-macos-arm64.tar.gz) | [tar.gz](https://github.com/jeroengerits/vonk/releases/download/v0.2.0/emberfall-linux-x64.tar.gz) | [zip](https://github.com/jeroengerits/vonk/releases/download/v0.2.0/emberfall-windows-x64.zip) |
+| [Emberfall 2](games/emberfall2/README.md) | [tar.gz](https://github.com/jeroengerits/vonk/releases/download/v0.2.0/emberfall2-macos-arm64.tar.gz) | [tar.gz](https://github.com/jeroengerits/vonk/releases/download/v0.2.0/emberfall2-linux-x64.tar.gz) | [zip](https://github.com/jeroengerits/vonk/releases/download/v0.2.0/emberfall2-windows-x64.zip) |
+| [Lantern](games/lantern/README.md) | [tar.gz](https://github.com/jeroengerits/vonk/releases/download/v0.2.0/lantern-macos-arm64.tar.gz) | [tar.gz](https://github.com/jeroengerits/vonk/releases/download/v0.2.0/lantern-linux-x64.tar.gz) | [zip](https://github.com/jeroengerits/vonk/releases/download/v0.2.0/lantern-windows-x64.zip) |
+| [Neon Descent](games/neon-descent/README.md) | [tar.gz](https://github.com/jeroengerits/vonk/releases/download/v0.2.0/neon-descent-macos-arm64.tar.gz) | [tar.gz](https://github.com/jeroengerits/vonk/releases/download/v0.2.0/neon-descent-linux-x64.tar.gz) | [zip](https://github.com/jeroengerits/vonk/releases/download/v0.2.0/neon-descent-windows-x64.zip) |
+| [Plons!](games/plons/README.md) | [tar.gz](https://github.com/jeroengerits/vonk/releases/download/v0.2.0/plons-macos-arm64.tar.gz) | [tar.gz](https://github.com/jeroengerits/vonk/releases/download/v0.2.0/plons-linux-x64.tar.gz) | [zip](https://github.com/jeroengerits/vonk/releases/download/v0.2.0/plons-windows-x64.zip) |
+| [Reed Patrol](games/reed-patrol/README.md) | [tar.gz](https://github.com/jeroengerits/vonk/releases/download/v0.2.0/reed-patrol-macos-arm64.tar.gz) | [tar.gz](https://github.com/jeroengerits/vonk/releases/download/v0.2.0/reed-patrol-linux-x64.tar.gz) | [zip](https://github.com/jeroengerits/vonk/releases/download/v0.2.0/reed-patrol-windows-x64.zip) |
+| [Night Relay](games/relay/README.md) | [tar.gz](https://github.com/jeroengerits/vonk/releases/download/v0.2.0/relay-macos-arm64.tar.gz) | [tar.gz](https://github.com/jeroengerits/vonk/releases/download/v0.2.0/relay-linux-x64.tar.gz) | [zip](https://github.com/jeroengerits/vonk/releases/download/v0.2.0/relay-windows-x64.zip) |
+| [Ricochet](games/ricochet/README.md) | [tar.gz](https://github.com/jeroengerits/vonk/releases/download/v0.2.0/ricochet-macos-arm64.tar.gz) | [tar.gz](https://github.com/jeroengerits/vonk/releases/download/v0.2.0/ricochet-linux-x64.tar.gz) | [zip](https://github.com/jeroengerits/vonk/releases/download/v0.2.0/ricochet-windows-x64.zip) |
+| [Second Hand](games/second-hand/README.md) | [tar.gz](https://github.com/jeroengerits/vonk/releases/download/v0.2.0/second-hand-macos-arm64.tar.gz) | [tar.gz](https://github.com/jeroengerits/vonk/releases/download/v0.2.0/second-hand-linux-x64.tar.gz) | [zip](https://github.com/jeroengerits/vonk/releases/download/v0.2.0/second-hand-windows-x64.zip) |
+| [Starbounder](games/starbounder/README.md) | [tar.gz](https://github.com/jeroengerits/vonk/releases/download/v0.2.0/starbounder-macos-arm64.tar.gz) | [tar.gz](https://github.com/jeroengerits/vonk/releases/download/v0.2.0/starbounder-linux-x64.tar.gz) | [zip](https://github.com/jeroengerits/vonk/releases/download/v0.2.0/starbounder-windows-x64.zip) |
+| [Tidewick](games/tidewick/README.md) | [tar.gz](https://github.com/jeroengerits/vonk/releases/download/v0.2.0/tidewick-macos-arm64.tar.gz) | [tar.gz](https://github.com/jeroengerits/vonk/releases/download/v0.2.0/tidewick-linux-x64.tar.gz) | [zip](https://github.com/jeroengerits/vonk/releases/download/v0.2.0/tidewick-windows-x64.zip) |
+| [Vonk Showcase](games/vonk-showcase/README.md) | [tar.gz](https://github.com/jeroengerits/vonk/releases/download/v0.2.0/vonk-showcase-macos-arm64.tar.gz) | [tar.gz](https://github.com/jeroengerits/vonk/releases/download/v0.2.0/vonk-showcase-linux-x64.tar.gz) | [zip](https://github.com/jeroengerits/vonk/releases/download/v0.2.0/vonk-showcase-windows-x64.zip) |
 
 #### Build from source
 
@@ -578,7 +582,7 @@ in the sidebar or open `target/doc/<crate>/index.html`, for example
 ## Verify changes
 
 See the [engine recommendation review](docs/engine-roadmap.md) for feature evidence and open gaps.
-For a package-by-package checklist, see the [crate review](PLANS/standardize-crates.md).
+See the [operation review](docs/operation-review.md) for benchmark coverage and the tests that distinguish correct results.
 The [math](crates/vonk-math/BENCHMARKS.md), [collection](crates/vonk-collection/BENCHMARKS.md)
 and [session](crates/vonk-session/BENCHMARKS.md) guides explain how the benchmark
 fixtures separate setup from the operations under measurement.

@@ -1,4 +1,5 @@
 [package]
+autobins = false
 name = "vonk-showcase"
 version.workspace = true
 edition.workspace = true
@@ -6,6 +7,10 @@ repository.workspace = true
 rust-version.workspace = true
 description = "Interactive Vonk lighting and camera showcase"
 publish = false
+
+[[bin]]
+name = "vonk-showcase"
+path = "src/main/desktop.rs"
 
 [lints]
 workspace = true

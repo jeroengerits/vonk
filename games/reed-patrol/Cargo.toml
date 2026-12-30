@@ -1,4 +1,5 @@
 [package]
+autobins = false
 name = "reed-patrol"
 version.workspace = true
 edition.workspace = true
@@ -6,6 +7,10 @@ repository.workspace = true
 rust-version.workspace = true
 description = "A real-time squad expedition through a flooded radio network"
 publish = false
+
+[[bin]]
+name = "reed-patrol"
+path = "src/main/desktop.rs"
 
 [lints]
 workspace = true

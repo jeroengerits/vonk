@@ -1,5 +1,3 @@
-//! Lead three rangers across flooded islands, disable the relays and reach extraction.
-
 mod game;
 mod view;
 use game::{Cue, Game, Phase, Point};

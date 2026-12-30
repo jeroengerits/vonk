@@ -11,7 +11,13 @@ DOC = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target")) / "doc"
 
 
 def operations(folder):
-    for page in folder.rglob("*.html"):
+    pages = list(folder.rglob("*.html"))
+    owners = {}
+    for page in pages:
+        if page.stem.partition(".")[0] in {"trait", "struct", "enum", "union"}:
+            if 'http-equiv="refresh"' not in page.read_text()[:1000].lower():
+                owners.setdefault(page.stem, set()).add(page.parent)
+    for page in pages:
         kind, _, owner = page.stem.partition(".")
         if kind not in {"fn", "trait", "struct", "enum", "union"}:
             continue
@@ -24,6 +30,8 @@ def operations(folder):
         if kind == "fn":
             yield "::".join((*page.relative_to(folder).parts[:-1], owner))
             continue
+        if len(owners[page.stem]) > 1:
+            owner = "::".join((*page.relative_to(folder).parts[:-1], owner))
         declarations = {}
         for match in re.finditer(r'id="(?:tymethod|method)\.(\w+)(?:-\d+)?" ', text):
             header = text[match.end():text.index("</h4>", match.end())]
@@ -83,9 +91,12 @@ def cases(path):
         timed = list(arguments(body, timing.end()))[int(timing[1] in {"_batched", "_batched_ref"})]
         if timing[1] == "_custom":
             helper = re.search(r"\btime_(?:publications|merges|dependency_reads)\(", timed)
-            if not helper:
+            if helper:
+                timed = list(arguments(timed, helper.end()))[1]
+            elif (interval := re.search(r"let (\w+) = std::time::Instant::now\(\);(.*?)elapsed \+= \1\.elapsed\(\);", timed, re.S)):
+                timed = interval[2]
+            else:
                 raise ValueError(f"{path}: unrecognized custom timing for {label}")
-            timed = list(arguments(timed, helper.end()))[1]
         if timed.isidentifier():
             bindings = re.findall(rf"let\s+{timed}\s*=\s*(\|[^|]*\|[^;]+);", source[:case.start()])
             if bindings:

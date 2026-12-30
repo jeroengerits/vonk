@@ -2,7 +2,11 @@
 
 ## Unreleased
 
+## 0.2.0 - 2026-12-30
+
 ### Added
+
+- Documented interactive exploration and frame capture in the binary's crate documentation.
 
 - Drive from the showroom along the pier with steering, wet braking, headlights, engine audio and spray. Waterfront rain and splashes follow wind and water height with opaque depth testing.
 

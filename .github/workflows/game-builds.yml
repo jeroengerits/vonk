@@ -1,0 +1,39 @@
+name: Game builds
+on: workflow_dispatch
+permissions:
+  contents: read
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            platform: linux-x64
+          - os: windows-2025
+            platform: windows-x64
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - run: rustup toolchain install stable --profile minimal --no-self-update
+      - name: Build game binaries
+        run: |
+          set -euo pipefail
+          packages=()
+          for game in games/*/Cargo.toml; do
+            name=$(basename "$(dirname "$game")")
+            if [[ $name != lantern ]]; then packages+=(-p "$name"); fi
+          done
+          cargo +stable build --release --locked --bins "${packages[@]}"
+          cargo +stable build --release --locked -p lantern
+      - name: Package games
+        run: bash scripts/package-games.sh "${{ matrix.platform }}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: games-${{ matrix.platform }}
+          path: target/game-archives/*
+          if-no-files-found: error

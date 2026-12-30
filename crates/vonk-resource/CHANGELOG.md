@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.0 - 2026-12-30
+
 ### Added
 
 - Tests cover default storage and resource identifiers in stock errors.

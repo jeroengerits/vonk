@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.0 - 2026-12-30
+
 ### Added
 
 - Guidance on choosing stack transitions for overlays and level changes.

@@ -14,11 +14,16 @@ use vonk_core::{
     runtime::{Application, Controls, Event, Result},
 };
 
+/// Fixed update interval in nanoseconds for the 60 Hz simulation.
 pub const STEP: u64 = 16_666_667;
 
+/// Live match state and input history shared across display frames.
 pub struct Cup {
+    /// Match rules and player state, including the current phase.
     pub game: Game,
+    /// Pause, quit and sound settings shared with the runtime.
     pub controls: Controls,
+    /// Animation tick that wraps every 36,000 updates.
     pub frame: i32,
     held: HashSet<Button>,
     taps: [bool; 2],
@@ -27,6 +32,10 @@ pub struct Cup {
 }
 
 impl Cup {
+    /// Prepares a fresh match with no held buttons or pending taps.
+    ///
+    /// # Errors
+    /// Returns the clock error if the fixed update settings are invalid.
     pub fn new() -> Result<Self> {
         Ok(Self {
             game: Game::default(),

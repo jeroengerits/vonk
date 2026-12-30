@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.0 - 2026-12-30
+
 ### Added
 
 - Restore three mountain forges in a seeded 15-row campaign with rising gravity, partially filled kilns, Frost and Vent.

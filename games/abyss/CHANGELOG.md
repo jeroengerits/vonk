@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.0 - 2026-12-30
+
 ### Changed
 
 - Shared controls now handle pause, restart and mute while the game retains dive input and focus rules. The submarine and highlights use the shared oval renderer.

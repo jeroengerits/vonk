@@ -15,7 +15,7 @@ default = ["desktop"]
 desktop = ["vonk-core/desktop"]
 
 [dependencies]
-vonk-core = { path = "../../crates/vonk-core", version = "0.1.0", default-features = false, features = ["presentation", "platform", "audio"] }
+vonk-core = { path = "../../crates/vonk-core", version = "0.2.0", default-features = false, features = ["presentation", "platform", "audio"] }
 
 [[test]]
 name = "main"

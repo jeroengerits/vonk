@@ -324,6 +324,15 @@ pub fn benches(c: &mut Criterion) {
             .unwrap()
         })
     });
+    let lens = vonk_render::Lens {
+        edge_aa: true,
+        focus_depth: Some(0.5),
+    };
+    let hdr = vonk_render::Hdr::default();
+    let fog = vonk_render::Fog::default();
+    c.bench_function("Gpu3/render_lens", |b| {
+        b.iter(|| gpu.render_lens(&batches, view, hdr, fog, lens).unwrap())
+    });
     c.bench_function("Gpu3/render_hdr", |b| {
         b.iter(|| {
             gpu.render_hdr(&batches, view, vonk_render::Hdr::default())

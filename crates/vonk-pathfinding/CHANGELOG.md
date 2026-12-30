@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.0 - 2026-12-30
+
 ### Added
 
 - Enable `ai` for 3D triangle routes, radius-aware steering, sight checks

@@ -1,3 +1,5 @@
+//! Explore Vonk scenes interactively or capture reproducible frames with `--capture PATH`.
+
 mod labs;
 mod stage;
 use std::{io::Write, path::PathBuf};

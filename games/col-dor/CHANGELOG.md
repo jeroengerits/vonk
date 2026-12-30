@@ -2,12 +2,16 @@
 
 ## Unreleased
 
+## 0.2.0 - 2026-12-30
+
 ### Fixed
 
 - Triangle normals and material height gradients now use the triangle's
   geometry, eliminating the observed pixel drift in repeated GPU captures.
 
 ### Added
+
+- Documented the race objective in the binary's crate documentation.
 
 - `--profile-tour` rides all three courses automatically and records each
   finish for timing analysis. It never writes scores.

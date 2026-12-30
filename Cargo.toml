@@ -96,68 +96,68 @@ resolver = "3"
 
 [workspace.package]
 repository = "https://github.com/jeroengerits/vonk"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.101"
 
 [workspace.dependencies]
-vonk-camera = { path = "crates/vonk-camera", version = "0.1.0" }
-vonk-chunk = { path = "crates/vonk-chunk", version = "0.1.0" }
-vonk-field = { path = "crates/vonk-field", version = "0.1.0" }
-vonk-flow = { path = "crates/vonk-flow", version = "0.1.0" }
-vonk-graph = { path = "crates/vonk-graph", version = "0.1.0" }
-vonk-ledger = { path = "crates/vonk-ledger", version = "0.1.0" }
-vonk-network = { path = "crates/vonk-network", version = "0.1.0" }
-vonk-noise = { path = "crates/vonk-noise", version = "0.1.0" }
-vonk-placement = { path = "crates/vonk-placement", version = "0.1.0" }
-vonk-region = { path = "crates/vonk-region", version = "0.1.0" }
-vonk-resource = { path = "crates/vonk-resource", version = "0.1.0" }
-vonk-routing = { path = "crates/vonk-routing", version = "0.1.0" }
-vonk-snap = { path = "crates/vonk-snap", version = "0.1.0" }
-vonk-spline = { path = "crates/vonk-spline", version = "0.1.0" }
-vonk-terrain = { path = "crates/vonk-terrain", version = "0.1.0" }
+vonk-camera = { path = "crates/vonk-camera", version = "0.2.0" }
+vonk-chunk = { path = "crates/vonk-chunk", version = "0.2.0" }
+vonk-field = { path = "crates/vonk-field", version = "0.2.0" }
+vonk-flow = { path = "crates/vonk-flow", version = "0.2.0" }
+vonk-graph = { path = "crates/vonk-graph", version = "0.2.0" }
+vonk-ledger = { path = "crates/vonk-ledger", version = "0.2.0" }
+vonk-network = { path = "crates/vonk-network", version = "0.2.0" }
+vonk-noise = { path = "crates/vonk-noise", version = "0.2.0" }
+vonk-placement = { path = "crates/vonk-placement", version = "0.2.0" }
+vonk-region = { path = "crates/vonk-region", version = "0.2.0" }
+vonk-resource = { path = "crates/vonk-resource", version = "0.2.0" }
+vonk-routing = { path = "crates/vonk-routing", version = "0.2.0" }
+vonk-snap = { path = "crates/vonk-snap", version = "0.2.0" }
+vonk-spline = { path = "crates/vonk-spline", version = "0.2.0" }
+vonk-terrain = { path = "crates/vonk-terrain", version = "0.2.0" }
 ab_glyph = "0.2.32"
 criterion = { version = "0.8", default-features = false, features = ["cargo_bench_support"] }
-vonk-physics = { path = "crates/vonk-physics", version = "0.1.0" }
-vonk-hierarchy = { path = "crates/vonk-hierarchy", version = "0.1.0" }
-vonk-prefab = { path = "crates/vonk-prefab", version = "0.1.0" }
-vonk-scene = { path = "crates/vonk-scene", version = "0.1.0" }
-vonk-tilemap = { path = "crates/vonk-tilemap", version = "0.1.0" }
-vonk-animation = { path = "crates/vonk-animation", version = "0.1.0" }
-vonk-board = { path = "crates/vonk-board", version = "0.1.0" }
-vonk-particle = { path = "crates/vonk-particle", version = "0.1.0" }
-vonk-pathfinding = { path = "crates/vonk-pathfinding", version = "0.1.0" }
-vonk-runtime = { path = "crates/vonk-runtime", version = "0.1.0", default-features = false }
-vonk-score = { path = "crates/vonk-score", version = "0.1.0", default-features = false }
-vonk-recording = { path = "crates/vonk-recording", version = "0.1.0" }
-vonk-session = { path = "crates/vonk-session", version = "0.1.0" }
-vonk-storage = { path = "crates/vonk-storage", version = "0.1.0" }
-vonk-app = { path = "crates/vonk-app", version = "0.1.0" }
-vonk-asset = { path = "crates/vonk-asset", version = "0.1.0" }
-vonk-audio = { path = "crates/vonk-audio", version = "0.1.0" }
-vonk-input = { path = "crates/vonk-input", version = "0.1.0" }
-vonk-random = { path = "crates/vonk-random", version = "0.1.0" }
-vonk-shader = { path = "crates/vonk-shader", version = "0.1.0" }
-vonk-render = { path = "crates/vonk-render", version = "0.1.0" }
-vonk-state = { path = "crates/vonk-state", version = "0.1.0" }
-vonk-text = { path = "crates/vonk-text", version = "0.1.0" }
-vonk-ui = { path = "crates/vonk-ui", version = "0.1.0" }
-vonk-window = { path = "crates/vonk-window", version = "0.1.0", default-features = false }
-vonk-checksum = { path = "crates/vonk-checksum", version = "0.1.0" }
-vonk-collection = { path = "crates/vonk-collection", version = "0.1.0" }
-vonk-collision = { path = "crates/vonk-collision", version = "0.1.0" }
-vonk-config = { path = "crates/vonk-config", version = "0.1.0" }
-vonk-event = { path = "crates/vonk-event", version = "0.1.0" }
-vonk-id = { path = "crates/vonk-id", version = "0.1.0" }
-vonk-serialization = { path = "crates/vonk-serialization", version = "0.1.0" }
-vonk-string = { path = "crates/vonk-string", version = "0.1.0" }
-vonk-time = { path = "crates/vonk-time", version = "0.1.0" }
-vonk-core = { path = "crates/vonk-core", version = "0.1.0" }
-vonk-ecs = { path = "crates/vonk-ecs", version = "0.1.0" }
-vonk-debug = { path = "crates/vonk-debug", version = "0.1.0" }
-vonk-math = { path = "crates/vonk-math", version = "0.1.0" }
-vonk-geometry = { path = "crates/vonk-geometry", version = "0.1.0" }
-vonk-spatial = { path = "crates/vonk-spatial", version = "0.1.0" }
+vonk-physics = { path = "crates/vonk-physics", version = "0.2.0" }
+vonk-hierarchy = { path = "crates/vonk-hierarchy", version = "0.2.0" }
+vonk-prefab = { path = "crates/vonk-prefab", version = "0.2.0" }
+vonk-scene = { path = "crates/vonk-scene", version = "0.2.0" }
+vonk-tilemap = { path = "crates/vonk-tilemap", version = "0.2.0" }
+vonk-animation = { path = "crates/vonk-animation", version = "0.2.0" }
+vonk-board = { path = "crates/vonk-board", version = "0.2.0" }
+vonk-particle = { path = "crates/vonk-particle", version = "0.2.0" }
+vonk-pathfinding = { path = "crates/vonk-pathfinding", version = "0.2.0" }
+vonk-runtime = { path = "crates/vonk-runtime", version = "0.2.0", default-features = false }
+vonk-score = { path = "crates/vonk-score", version = "0.2.0", default-features = false }
+vonk-recording = { path = "crates/vonk-recording", version = "0.2.0" }
+vonk-session = { path = "crates/vonk-session", version = "0.2.0" }
+vonk-storage = { path = "crates/vonk-storage", version = "0.2.0" }
+vonk-app = { path = "crates/vonk-app", version = "0.2.0" }
+vonk-asset = { path = "crates/vonk-asset", version = "0.2.0" }
+vonk-audio = { path = "crates/vonk-audio", version = "0.2.0" }
+vonk-input = { path = "crates/vonk-input", version = "0.2.0" }
+vonk-random = { path = "crates/vonk-random", version = "0.2.0" }
+vonk-shader = { path = "crates/vonk-shader", version = "0.2.0" }
+vonk-render = { path = "crates/vonk-render", version = "0.2.0" }
+vonk-state = { path = "crates/vonk-state", version = "0.2.0" }
+vonk-text = { path = "crates/vonk-text", version = "0.2.0" }
+vonk-ui = { path = "crates/vonk-ui", version = "0.2.0" }
+vonk-window = { path = "crates/vonk-window", version = "0.2.0", default-features = false }
+vonk-checksum = { path = "crates/vonk-checksum", version = "0.2.0" }
+vonk-collection = { path = "crates/vonk-collection", version = "0.2.0" }
+vonk-collision = { path = "crates/vonk-collision", version = "0.2.0" }
+vonk-config = { path = "crates/vonk-config", version = "0.2.0" }
+vonk-event = { path = "crates/vonk-event", version = "0.2.0" }
+vonk-id = { path = "crates/vonk-id", version = "0.2.0" }
+vonk-serialization = { path = "crates/vonk-serialization", version = "0.2.0" }
+vonk-string = { path = "crates/vonk-string", version = "0.2.0" }
+vonk-time = { path = "crates/vonk-time", version = "0.2.0" }
+vonk-core = { path = "crates/vonk-core", version = "0.2.0" }
+vonk-ecs = { path = "crates/vonk-ecs", version = "0.2.0" }
+vonk-debug = { path = "crates/vonk-debug", version = "0.2.0" }
+vonk-math = { path = "crates/vonk-math", version = "0.2.0" }
+vonk-geometry = { path = "crates/vonk-geometry", version = "0.2.0" }
+vonk-spatial = { path = "crates/vonk-spatial", version = "0.2.0" }
 
 [workspace.lints.clippy]
 cast_sign_loss = "warn"

@@ -16,7 +16,7 @@ desktop = ["vonk-core/desktop"]
 accelerated = ["vonk-core/gpu3d"]
 
 [dependencies]
-vonk-core = { path = "../../crates/vonk-core", version = "0.1.0", default-features = false, features = ["platform", "simulation", "render3d", "audio", "rules", "data", "noise"] }
+vonk-core = { path = "../../crates/vonk-core", version = "0.2.0", default-features = false, features = ["platform", "simulation", "render3d", "audio", "rules", "data", "noise"] }
 
 [[test]]
 name = "race"

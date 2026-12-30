@@ -2,7 +2,11 @@
 
 ## Unreleased
 
+## 0.2.0 - 2026-12-30
+
 ### Added
+
+- Added a `Gpu3/render_lens` benchmark case with edge smoothing and depth focus enabled together.
 
 - `Lens` and `Gpu3::render_lens` for optional spatial edge smoothing and projected-depth focus in the HDR resolve.
 

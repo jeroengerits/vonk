@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.0 - 2026-12-30
+
 ### Added
 
 - Tests and benchmarks share asymmetric Bézier and Catmull–Rom roads.

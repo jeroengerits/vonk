@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.0 - 2026-12-30
+
 ### Added
 
 - The desktop input regression checks wheel direction using a single native scroll step across SDL platforms.

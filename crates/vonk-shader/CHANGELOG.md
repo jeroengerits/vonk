@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.0 - 2026-12-30
+
 ### Changed
 
 - Validate the shared WGSL sources against Naga 31, matching the renderer's shader frontend.

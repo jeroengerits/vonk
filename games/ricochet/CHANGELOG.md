@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.0 - 2026-12-30
+
 ### Changed
 
 - The game uses `vonk-core/collision` and the engine checksum export, and shares runtime mute and quit handling.

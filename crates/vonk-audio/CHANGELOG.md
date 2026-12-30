@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.0 - 2026-12-30
+
 ### Added
 
 - Mono tests and benchmarks cover a tone ending inside a nonzero buffer,

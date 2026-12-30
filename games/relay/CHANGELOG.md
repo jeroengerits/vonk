@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.0 - 2026-12-30
+
 ### Changed
 
 - Ignore controller axis events to preserve the existing button controls.

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.0 - 2026-12-30
+
 ### Added
 
 - `Profile` retains bounded CPU spans, GPU durations and resource byte

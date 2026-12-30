@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.0 - 2026-12-30
+
 ### Changed
 
 - Updated package compression and bounded decompression to miniz_oxide 0.9.1 while retaining the zlib archive format.

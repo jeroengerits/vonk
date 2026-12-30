@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.0 - 2026-12-30
+
 ### Fixed
 
 - Snapshot import benchmarks now attach a checkpoint to a matching confirmed

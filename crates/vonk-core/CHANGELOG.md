@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.0 - 2026-12-30
+
 ### Added
 
 - `gpu_scene --coat` demonstrates the optional clear coat on the blue tiles.
@@ -201,6 +203,8 @@
 - `rules` alone keeps rankings in memory. Add `data` to load and save scores.
 
 ### Changed
+
+- Use `script::Graph` in benchmark filters for decode, encode and validate to distinguish these cases from `procedural::Graph`.
 
 - Desktop `runtime::run` compensates for sleep overshoot. `VONK_FRAME_STATS`
   enables per-presentation diagnostics including polling, update, audio and draw time.

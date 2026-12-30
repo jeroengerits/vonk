@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.0 - 2026-12-30
+
 ### Added
 
 - `WorldEmitter` schedules seeded three-axis motion at absolute 60 Hz ticks

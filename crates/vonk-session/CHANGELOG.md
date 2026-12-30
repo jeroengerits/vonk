@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.0 - 2026-12-30
+
 ### Fixed
 
 - Clarified that `CommandTape::is_empty` checks the whole tape. Use

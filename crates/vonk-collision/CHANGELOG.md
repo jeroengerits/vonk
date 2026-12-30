@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.0 - 2026-12-30
+
 ### Added
 
 - Collision tests and benchmarks cover competing impacts, pair-ID ties,

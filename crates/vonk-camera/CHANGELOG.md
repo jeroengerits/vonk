@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.0 - 2026-12-30
+
 ### Added
 
 - Tests and benchmarks follow an orbit, world-space pan and zoom. Tests

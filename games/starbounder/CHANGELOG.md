@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.0 - 2026-12-30
+
 ### Changed
 
 - Flight now uses `vonk-core/collision`, shared mute and quit handling, and the engine disk renderer for gates and rocks.

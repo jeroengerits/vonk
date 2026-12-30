@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.0 - 2026-12-30
+
 ### Changed
 
 - **Breaking:** exhaustive `Button` matches must handle `Axis(id, axis,

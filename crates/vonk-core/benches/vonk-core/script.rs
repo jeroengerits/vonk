@@ -10,11 +10,11 @@ pub fn benches(c: &mut Criterion) {
         SceneDocument::decode(include_bytes!("../../examples/editor/scripted.json")).unwrap();
     let json = scene.nodes[0].components["script"].to_string();
     let graph = Graph::decode(json.as_bytes()).unwrap();
-    c.bench_function("Graph/decode", |b| {
+    c.bench_function("script::Graph/decode", |b| {
         b.iter(|| Graph::decode(json.as_bytes()))
     });
-    c.bench_function("Graph/encode", |b| b.iter(|| graph.encode()));
-    c.bench_function("Graph/validate", |b| b.iter(|| graph.validate()));
+    c.bench_function("script::Graph/encode", |b| b.iter(|| graph.encode()));
+    c.bench_function("script::Graph/validate", |b| b.iter(|| graph.validate()));
     c.bench_function("Graph/dispatch_with_payload", |b| {
         let mut world = World::default();
         let id = world.spawn().unwrap();

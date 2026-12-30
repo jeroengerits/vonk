@@ -80,6 +80,7 @@ members = [
     "games/abyss",
     "games/col-dor",
     "games/emberfall",
+    "games/emberfall2",
     "games/lantern",
     "games/neon-descent",
     "games/plons",

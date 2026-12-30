@@ -1,5 +1,25 @@
 use vonk_flow::{FlowEdge, FlowError, FlowResult, max_flow};
 
+#[test]
+fn allocation_errors_identify_the_invalid_input() {
+    assert_eq!(
+        FlowError::InvalidNode { edge: 4, node: 9 }.to_string(),
+        "edge 4 references invalid node 9"
+    );
+    assert_eq!(
+        FlowError::LengthMismatch.to_string(),
+        "supply and demand lengths differ"
+    );
+    assert_eq!(
+        FlowError::SupplyOverflow.to_string(),
+        "total supply exceeds u64::MAX"
+    );
+    assert_eq!(
+        FlowError::DemandOverflow.to_string(),
+        "total demand exceeds u64::MAX"
+    );
+}
+
 fn edge(from: usize, to: usize, capacity: u64) -> FlowEdge {
     FlowEdge { from, to, capacity }
 }

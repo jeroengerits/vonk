@@ -12,6 +12,7 @@ pub(super) struct Stage {
     shore: Option<Shore>,
     wheels: Vec<labs::Wheels>,
     pub sky: Option<[f32; 3]>,
+    pub coast: Option<labs::Coast>,
 }
 
 struct Shore {
@@ -26,6 +27,7 @@ fn block(color: usize, center: V, size: V) -> Piece {
 impl Stage {
     pub fn build(&mut self, view: View) -> Result<Vec<Piece>> {
         self.sky = None;
+        self.coast = None;
         match view.scene {
             Scene::Motion => {
                 if self.wheels.is_empty() {
@@ -36,7 +38,7 @@ impl Stage {
                 pieces.push(block(3, V::new(0., -1.08, 0.), V::new(4., 0.08, 2.5)));
                 Ok(pieces)
             }
-            Scene::Waterfront => {
+            Scene::Waterfront | Scene::Drive => {
                 if self.shore.as_ref().is_none_or(|s| s.tide.seed != view.seed) {
                     self.shore = Some(Shore {
                         tide: labs::Tide::new(view.seed)?,
@@ -46,11 +48,125 @@ impl Stage {
                 let shore = self.shore.as_mut().ok_or("missing shore")?;
                 let coast = shore.tide.advance(view.tick % 3600)?;
                 self.sky = Some(coast.sky);
-                let distance = 16. + (view.tick % 3600) as f32 / 10.;
-                shore.landscape(distance, &coast)
+                let drive = matches!(view.scene, Scene::Drive);
+                let distance = if drive {
+                    16. + view.drive.distance.rem_euclid(360.)
+                } else {
+                    16. + (view.tick % 3600) as f32 / 10.
+                };
+                let mut pieces = shore.landscape(distance, &coast)?;
+                if drive {
+                    route(&mut pieces, view.drive);
+                }
+                self.coast = Some(coast);
+                Ok(pieces)
             }
             _ => Ok(view.pieces().collect()),
         }
+    }
+}
+
+#[cfg(feature = "accelerated")]
+pub(super) fn weather(view: View, coast: &labs::Coast) -> Vec<vonk_core::render::WorldEmitter> {
+    use vonk_core::render::WorldEmitter;
+    let mut random = vonk_core::random::Random::new(view.seed);
+    let mut emitters = Vec::new();
+    let line = -1. + coast.shore.unwrap_or_default() as f32;
+    let drift = coast.wind * 0.024;
+    for i in 0..48 {
+        let x = (random.next_u64() >> 48) as f32 / 65536. * 12. - 6.;
+        let z = (random.next_u64() >> 48) as f32 / 65536. * 8. - 4.;
+        let seed = random.next_u64() as u32;
+        if i as f32 >= coast.rain.clamp(0., 1.) * 48. {
+            break;
+        }
+        emitters.push(WorldEmitter {
+            origin: [x, line + 4.8, z],
+            velocity: [drift, -0.16, 0.],
+            spread: [0.012, 0., 0.012],
+            rate: 13 + i % 8,
+            lifetime: 30,
+            seed,
+            size: [0.018, 0.032],
+            color: [[150, 193, 230, 80], [190, 225, 255, 175]],
+            max_pixels: 4,
+        });
+        emitters.push(WorldEmitter {
+            origin: [x + 30. * drift, line + 0.015, z],
+            velocity: [drift * 0.5, 0.034, 0.],
+            spread: [0.045, 0.017, 0.045],
+            rate: 20,
+            lifetime: 7,
+            seed,
+            size: [0.06, 0.01],
+            color: [[200, 237, 255, 190], [160, 210, 255, 0]],
+            max_pixels: 6,
+        });
+    }
+    if matches!(view.scene, Scene::Drive) && view.drive.speed > 0. && coast.wetness > 0. {
+        for side in [-1., 1.] {
+            emitters.push(WorldEmitter {
+                origin: [-0.5, -0.61, view.drive.lane + side * 0.7],
+                velocity: [-view.drive.speed * 0.012, 0.023, side * 0.018],
+                spread: [0.02, 0.018, 0.014],
+                rate: u16::try_from((view.drive.speed * coast.wetness * 12.) as i32).unwrap_or(0),
+                lifetime: 12,
+                seed: view.seed as u32,
+                size: [0.045, 0.09],
+                max_pixels: 8,
+                color: [[185, 224, 255, 140], [135, 201, 255, 0]],
+            });
+        }
+    }
+    emitters
+}
+
+fn route(pieces: &mut Vec<Piece>, d: labs::Drive) {
+    let start = -d.distance;
+    if start > -14. {
+        pieces.push(block(2, V::new(start, 0., -2.7), V::new(4., 1.4, 0.12)));
+        for x in [-3., 0., 3.] {
+            pieces.push(block(
+                1,
+                V::new(start + x, 0., -2.5),
+                V::new(0.06, 1.4, 0.12),
+            ));
+        }
+        pieces.push(block(2, V::new(start, -0.82, 0.), V::new(4., 0.12, 3.)));
+    }
+    pieces.push(block(3, V::new(0., -0.8, 0.), V::new(16., 0.15, 2.1)));
+    for i in -4..=4 {
+        for side in [-1., 1.] {
+            pieces.push(block(
+                2,
+                V::new(i as f32 * 3. - d.distance % 3., -0.64, side * 1.95),
+                V::new(0.78, 0.012, 0.04),
+            ));
+        }
+    }
+    let mut car = vehicle(labs::Wheels {
+        roll: d.distance / 0.28,
+        steer: d.steer,
+        lift: 0.018 * (d.distance * 3.).sin(),
+    });
+    for side in [-1., 1.] {
+        car.push(block(
+            5,
+            V::new(1.95, -0.4, side * 0.49),
+            V::new(0.05, 0.1, 0.14),
+        ));
+        car.push(block(
+            5,
+            V::new(2.85, -0.97, side * 0.49),
+            V::new(0.85, 0.012, 0.17),
+        ));
+    }
+    for (color, pose, size) in car {
+        pieces.push((
+            color,
+            M::from_translation(V::new(0., 0.33, d.lane)) * pose,
+            size,
+        ));
     }
 }
 

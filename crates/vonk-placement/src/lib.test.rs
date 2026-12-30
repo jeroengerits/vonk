@@ -1,5 +1,14 @@
 use vonk_placement::{Cell, PlacementError, PlacementIssue, QuarterTurn, preview};
 
+#[test]
+fn placement_diagnostics_locate_the_failed_offset() {
+    assert_eq!(PlacementError::Empty.to_string(), "empty footprint");
+    assert_eq!(
+        PlacementError::Overflow { index: 3 }.to_string(),
+        "world coordinate overflow at offset 3"
+    );
+}
+
 const FOOTPRINT: &[Cell] = &[(0, 0), (1, 0), (2, 0), (2, -1)];
 
 #[test]

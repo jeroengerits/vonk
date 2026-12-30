@@ -178,10 +178,10 @@ fn dummy_desktop() -> Result<(), Box<dyn std::error::Error>> {
             window_id: 1,
             which: 0,
             x: 0,
-            y: -2,
+            y: 1,
             direction: sdl2::mouse::MouseWheelDirection::Normal,
             precise_x: 0.,
-            precise_y: -2.,
+            precise_y: 1.,
             mouse_x: 1,
             mouse_y: 1,
         },
@@ -196,7 +196,7 @@ fn dummy_desktop() -> Result<(), Box<dyn std::error::Error>> {
         [
             UiEvent::Tab(false),
             UiEvent::Backspace,
-            UiEvent::Wheel(2),
+            UiEvent::Wheel(-1),
             UiEvent::Platform(Event::Focus(false)),
             UiEvent::Platform(Event::Focus(true))
         ]

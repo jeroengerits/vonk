@@ -1,6 +1,21 @@
 use vonk_math::Point2;
 use vonk_network::{Network, NetworkError};
 
+#[test]
+fn edit_diagnostics_distinguish_handles_and_geometry() {
+    for (error, detail) in [
+        (NetworkError::MissingJunction, "junction is absent"),
+        (NetworkError::MissingSegment, "segment is absent"),
+        (NetworkError::WrongDegree, "two incident segments"),
+        (NetworkError::DegenerateSegment, "endpoints coincide"),
+        (NetworkError::NonFinitePosition, "finite"),
+        (NetworkError::OffCenterline, "strictly between"),
+        (NetworkError::IdExhausted, "exhausted"),
+    ] {
+        assert!(error.to_string().contains(detail));
+    }
+}
+
 fn p(x: f32, y: f32) -> Point2 {
     Point2::new(x, y)
 }

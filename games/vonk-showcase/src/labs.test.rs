@@ -1,6 +1,21 @@
 include!("labs.rs");
 
 #[test]
+fn driving_uses_the_same_grip_as_the_shore() -> LabResult<()> {
+    for tick in [0, 100, 160, 300, 490] {
+        let mut drive = Drive {
+            speed: 10.,
+            brake: true,
+            ..Drive::default()
+        };
+        drive.step(tick);
+        let grip = 1. - 0.5 * coast(7, tick)?.wetness;
+        assert_eq!(drive.speed, 10. - 9.81 * grip / 60.);
+    }
+    Ok(())
+}
+
+#[test]
 fn suspension_and_steering_are_sampled_at_display_ticks() -> LabResult<()> {
     let track = wheel_track(0.)?;
     assert!(track[55].lift > 0.07);

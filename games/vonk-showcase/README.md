@@ -16,7 +16,7 @@ Spire and Ring arrange 24 instances of the [editor’s lit cube geometry](../../
 | Q / L | Toggle quality or, in orbit mode, switch between moving and fixed light |
 | W | Sample weather and braking at the current tick, print state and play the mono cue |
 | Space | Advance one tick |
-| S | Cycle Spire, Ring, Material, Motion and Waterfront |
+| S | Cycle Spire, Ring, Material, Motion, Waterfront and Drive |
 | R | Restore launch scene, seed, tick and yaw |
 | Enter | Overwrite `showcase.ppm` with the current 800×500 RGB frame |
 | Escape | Quit |
@@ -48,6 +48,18 @@ The half-second 48 kHz WAV mixes two positional voices. Change yaw to move the l
 `--cook` bakes panel scale and tangent-aligned UVs into VSUR alongside albedo, normal and metallic-roughness maps. The shader derives its tangent frame from UV gradients. `--prop` tries a catalog reload at GPU startup (1 MiB limit); rejected input retains the built-in panel. This path does not import arbitrary glTF tangent attributes or change skin formats.
 
 `--quality high` requests GPU PBR. `low` uses software diffuse shading. The desktop header shows the active path and stays inside the logical frame as the window scales and letterboxes it. Captures omit the header. `--profile` prints CPU render/readback time and a GPU color-pass timestamp when available.
+
+## Drive
+
+```sh
+cargo run --locked -p vonk-showcase -- --scene drive
+cargo run --locked -p vonk-showcase -- --scene drive --tick 150 --capture target/drive.ppm
+cargo run --locked -p vonk-showcase --no-default-features -- --scene drive --tick 150 --capture target/reduced.ppm
+```
+
+Press **P** to pull out of the showroom. Hold **Left/Right** to steer across the pier. **Down** engages the brake; **Up** resumes automatic acceleration. **R** restores the launch state, including any starting tick (0–3600). **Q** changes rendering while retaining the same 60 Hz handling. The straight road continues along the waterfront. Steering is constrained to its edges. The engine tone follows speed; rain and grip use the same storm cycle.
+
+Drive and Waterfront use up to 48 pairs of wind-driven rain and splash emitters. Splashes start at the simulated waterline. Drive adds two wheel emitters on wet surfaces. Limits: 672 live squares, 8 pixels per side, opaque scene depth testing. The headlamps and their road markings use emissive geometry. Wet reflections use the environment probe. Software retains motion and weather state with diffuse blocks. HDR shots and software omit particles. Weather rendering has no GPU pass timings.
 
 ## Material, motion and waterfront
 

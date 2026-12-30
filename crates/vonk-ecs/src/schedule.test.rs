@@ -1,6 +1,22 @@
 use vonk_ecs::*;
 
 #[test]
+fn plugin_failures_preserve_names_and_reasons() {
+    assert_eq!(
+        PluginError::InvalidName("ui".into()).to_string(),
+        "invalid or duplicate plugin name: ui"
+    );
+    assert_eq!(
+        PluginError::Missing("input".into()).to_string(),
+        "missing plugin: input"
+    );
+    assert_eq!(
+        PluginError::Rejected("conflict".into()).to_string(),
+        "plugin rejected: conflict"
+    );
+}
+
+#[test]
 fn plugin_dependencies_and_failed_registration_preserve_phase_order() {
     let mut schedule = Schedule::<Vec<u32>>::default();
     assert!(schedule.register("view", &["model"], |_| panic!()).is_err());

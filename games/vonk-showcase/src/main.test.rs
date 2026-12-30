@@ -1,5 +1,58 @@
 include!("main.rs");
 
+#[cfg(feature = "desktop")]
+#[test]
+fn desktop_drive_input_and_reset() -> Result<()> {
+    use vonk_core::{
+        input::{Button, Key},
+        window::Event,
+    };
+    if std::env::var_os("VONK_DRIVE_TEST").is_none() {
+        let status = std::process::Command::new(std::env::current_exe()?)
+            .env("VONK_DRIVE_TEST", "1")
+            .env("SDL_VIDEODRIVER", "dummy")
+            .env("SDL_AUDIODRIVER", "dummy")
+            .args(["--exact", "desktop_drive_input_and_reset"])
+            .status()?;
+        assert!(status.success());
+        return Ok(());
+    }
+    let launch = options(["--scene", "drive", "--tick", "150"])?.view;
+    let press = |key| Event::Button(Button::Key(key), true);
+    let mut inputs = [
+        vec![
+            press(Key::Left),
+            press(Key::Down),
+            press(Key::Space),
+            press(Key::Q),
+        ],
+        vec![Event::Focus(false), press(Key::Up)],
+        vec![Event::Focus(true), press(Key::Up), press(Key::P)],
+        vec![press(Key::P), press(Key::S), press(Key::M), press(Key::L)],
+        vec![press(Key::Right), press(Key::Up), press(Key::W)],
+        vec![press(Key::R)],
+    ]
+    .into_iter();
+    let mut frames = Vec::new();
+    desktop(
+        launch,
+        |view| {
+            frames.push(view);
+            Ok((vec![0; (W * H * 3) as usize], "TEST"))
+        },
+        |_| inputs.next().unwrap_or_else(|| vec![Event::Quit]),
+    )?;
+    assert_eq!(frames.len(), 7);
+    assert!(frames[1].drive.steer < 0. && frames[1].drive.brake && frames[1].reduced);
+    assert_eq!(frames[1].tick, 151);
+    assert!(frames[2].drive.brake && frames[2].drive.steer == 0.);
+    assert!(!frames[3].drive.brake);
+    assert!(frames[5].shot.is_some());
+    assert_eq!(frames[6].tick, launch.tick);
+    assert_eq!(frames[6].drive, launch.drive);
+    Ok(())
+}
+
 fn software(canvas: &mut Canvas3, view: View) -> Result<Vec<u8>> {
     software_frame(canvas, view, &mut stage::Stage::default())
 }

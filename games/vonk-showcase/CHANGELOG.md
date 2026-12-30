@@ -4,6 +4,8 @@
 
 ### Added
 
+- Drive from the showroom along the pier with steering, wet braking, headlights, engine audio and spray. Waterfront rain and splashes follow wind and water height with opaque depth testing.
+
 - Repeatable arc and dolly shots with independent HDR exposure, edge smoothing and focus controls.
 
 - `--probe` and `--glass` in Material display the same cooked panel under indirect light with adjustable roughness and transmission.

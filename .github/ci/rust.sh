@@ -43,7 +43,22 @@ if [[ -n $examples ]]; then
         if [[ -n $required && $mode != all ]]; then
             run+=(--features "$required")
         fi
-        if [[ $package == vonk-recording && $example == save_load ]]; then
+        if [[ $package == vonk-render && $example == particles ]]; then
+            "${run[@]}" -- target/particles.ppm world=true tick=90 seed=17
+        elif [[ $package == vonk-core && $example == scene_file ]]; then
+            "${run[@]}" -- crates/vonk-core/examples/village.json
+        elif [[ $package == vonk-core && $example == editor ]]; then
+            "${run[@]}" -- crates/vonk-core/examples/editor/ui.json target/editor.ppm --ui
+        elif [[ $package == vonk-core && $example == profile ]]; then
+            "${run[@]}" -- target/profile.json
+        elif [[ $package == vonk-core && $example == cooked_scene ]]; then
+            "${run[@]}" --features gltf -- cook target/gallery.vpkz target/source.rgba
+            "${run[@]}" -- load target/gallery.vpkz target/cooked.rgba
+            cmp target/source.rgba target/cooked.rgba
+        elif [[ $package == vonk-core && $example == packaged_scene ]]; then
+            "${run[@]}" --features gltf -- build target/stage.vpak
+            "${run[@]}" -- render target/stage.vpak target/stage.ppm
+        elif [[ $package == vonk-recording && $example == save_load ]]; then
             "${run[@]}" -- memory
             if [[ $mode == all ]]; then "${run[@]}" -- sqlite; fi
         else

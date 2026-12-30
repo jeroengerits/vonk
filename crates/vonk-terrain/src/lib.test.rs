@@ -1,5 +1,25 @@
 use vonk_terrain::{HeightMap, TerrainError};
 
+#[test]
+fn terrain_errors_describe_the_accepted_domain() {
+    assert!(
+        TerrainError::InvalidDimensions
+            .to_string()
+            .contains("two rows and two columns")
+    );
+    assert!(
+        TerrainError::InvalidHeight
+            .to_string()
+            .contains("finite f32")
+    );
+    assert!(
+        TerrainError::InvalidBrush
+            .to_string()
+            .contains("positive radius")
+    );
+    assert!(TerrainError::InvalidErosion.to_string().contains("[0, 1]"));
+}
+
 #[path = "../tests/support/surface.rs"]
 mod surface;
 

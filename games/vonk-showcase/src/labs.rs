@@ -66,14 +66,7 @@ impl Tide {
         let (sky, water, buoy) = (&mut self.sky, &mut self.water, &mut self.buoy);
         let (mut wetness, mut wind, seed) = (self.wetness, self.wind, self.seed);
         for tick in self.tick..ticks {
-            match tick % 360 {
-                0 => sky.transition(Weather::Storm, 90),
-                180 => sky.transition(Weather::Clear, 90),
-                _ => {}
-            }
-            sky.advance(1);
-            let rain = sky.sample().rain;
-            wetness = (wetness + (rain * 2. - 1.) / 90.).clamp(0., 1.);
+            let rain = weather_step(sky, tick, &mut wetness);
             wind = (0.25 + rain) * ((seed % 360) as f32 + tick as f32 * 0.04).sin();
             if tick % 12 == 0 {
                 water.disturb(2, 3, f64::from(wind * 0.04 + rain * 0.02))?;
@@ -99,6 +92,49 @@ pub(crate) struct Stop {
     pub distance: f32,
     pub lateral: f32,
     pub suspension_travel: f32,
+}
+
+fn weather_step(sky: &mut Environment, tick: u64, wetness: &mut f32) -> f32 {
+    match tick % 360 {
+        0 => sky.transition(Weather::Storm, 90),
+        180 => sky.transition(Weather::Clear, 90),
+        _ => {}
+    }
+    sky.advance(1);
+    let rain = sky.sample().rain;
+    *wetness = (*wetness + (rain * 2. - 1.) / 90.).clamp(0., 1.);
+    rain
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(crate) struct Drive {
+    pub distance: f32,
+    pub speed: f32,
+    pub lane: f32,
+    pub steer: f32,
+    pub brake: bool,
+}
+
+impl Drive {
+    pub fn step(&mut self, tick: u64) {
+        static SURFACE: std::sync::OnceLock<Vec<f32>> = std::sync::OnceLock::new();
+        let surface = SURFACE.get_or_init(|| {
+            let mut sky = Environment::new(3600).unwrap();
+            let mut wetness = 0.;
+            (0..3600)
+                .map(|t| {
+                    let value = wetness;
+                    weather_step(&mut sky, t, &mut wetness);
+                    value
+                })
+                .collect()
+        });
+        let grip = 1. - 0.5 * surface[(tick % 3600) as usize];
+        let acceleration = if self.brake { -9.81 * grip } else { 5. };
+        self.speed = (self.speed + acceleration / 60.).clamp(0., 10.);
+        self.distance += self.speed / 60.;
+        self.lane = (self.lane + self.steer * self.speed * grip / 60.).clamp(-1.1, 1.1);
+    }
 }
 
 pub(crate) fn brake(wetness: f32) -> LabResult<Stop> {

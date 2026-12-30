@@ -9,12 +9,13 @@ use vonk_core::{
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 const W: u32 = 800;
 const H: u32 = 500;
-const PALETTE: [[f32; 3]; 5] = [
+const PALETTE: [[f32; 3]; 6] = [
     [0.035, 0.38, 0.43],
     [0.94, 0.38, 0.08],
     [0.72, 0.82, 0.86],
     [0.11, 0.12, 0.14],
     [0.09, 0.39, 0.16],
+    [1., 0.82, 0.44],
 ];
 
 #[derive(Clone, Copy, Debug)]
@@ -24,6 +25,7 @@ enum Scene {
     Material,
     Motion,
     Waterfront,
+    Drive,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -54,6 +56,7 @@ const FAR: f32 = 50.;
 
 #[derive(Clone, Copy, Debug)]
 struct View {
+    drive: labs::Drive,
     shot: Option<Shot>,
     environment: Environment,
     scene: Scene,
@@ -106,6 +109,7 @@ fn options(args: impl IntoIterator<Item = impl AsRef<str>>) -> Result<Options> {
     let mut opt = Options {
         view: View {
             scene: Scene::Spire,
+            drive: labs::Drive::default(),
             shot: None,
             seed: 7,
             tick: 0,
@@ -143,9 +147,11 @@ fn options(args: impl IntoIterator<Item = impl AsRef<str>>) -> Result<Options> {
                     "material" => Scene::Material,
                     "motion" => Scene::Motion,
                     "waterfront" => Scene::Waterfront,
+                    "drive" => Scene::Drive,
                     _ => {
                         return Err(
-                            "expected --scene spire, ring, material, motion or waterfront".into(),
+                            "expected --scene spire, ring, material, motion, waterfront or drive"
+                                .into(),
                         );
                     }
                 }
@@ -208,10 +214,27 @@ fn options(args: impl IntoIterator<Item = impl AsRef<str>>) -> Result<Options> {
             _ => return Err(format!("unknown option: {flag}").into()),
         }
     }
+    if matches!(opt.view.scene, Scene::Drive) {
+        let tick = opt.view.tick;
+        if tick > 3600 {
+            return Err("drive launch supports ticks 0..3600".into());
+        }
+        opt.view.tick = 0;
+        opt.view.advance(tick);
+    }
     Ok(opt)
 }
 
 impl View {
+    fn advance(&mut self, ticks: u64) {
+        if matches!(self.scene, Scene::Drive) {
+            for step in 0..ticks {
+                self.drive.step(self.tick.wrapping_add(step));
+            }
+        }
+        self.tick = self.tick.wrapping_add(ticks);
+    }
+
     #[cfg(any(feature = "desktop", test))]
     fn apply(&mut self, action: Action, launch: Self) {
         match action {
@@ -264,14 +287,22 @@ impl View {
                 }
             }
             Action::Shadows => self.shadows = !self.shadows,
-            Action::Step => self.tick = self.tick.wrapping_add(1),
+            Action::Step => self.advance(1),
             Action::Switch => {
                 self.scene = match self.scene {
                     Scene::Spire => Scene::Ring,
                     Scene::Ring => Scene::Material,
                     Scene::Material => Scene::Motion,
                     Scene::Motion => Scene::Waterfront,
-                    Scene::Waterfront => Scene::Spire,
+                    Scene::Waterfront => {
+                        self.drive = labs::Drive::default();
+                        self.tick = 0;
+                        self.shot = None;
+                        self.offset = Vector3::ZERO;
+                        self.free = false;
+                        Scene::Drive
+                    }
+                    Scene::Drive => Scene::Spire,
                 }
             }
             Action::Reset => *self = launch,
@@ -324,7 +355,7 @@ impl View {
             let t = i as f32 / 24.;
             let phase = ((self.seed % 360) as f32).to_radians();
             let (position, rotation, scale) = match self.scene {
-                Scene::Motion | Scene::Waterfront => unreachable!(),
+                Scene::Motion | Scene::Waterfront | Scene::Drive => unreachable!(),
                 Scene::Material if i == 3 => (
                     Vector3::new(0., -1.08, 0.),
                     Matrix4::IDENTITY,
@@ -503,7 +534,10 @@ fn accelerated(
     let mut material = prop.material;
     let mut materials = Vec::new();
     let mut finishes = Vec::new();
-    for factor in PALETTE {
+    for (i, factor) in PALETTE.into_iter().enumerate() {
+        if i == 5 {
+            material.emissive = [1., 0.8, 0.35];
+        }
         material.base.factor = factor;
         materials.push(gpu.upload_material(&material)?);
         let original = material.roughness;
@@ -514,31 +548,40 @@ fn accelerated(
         material.roughness = original;
     }
     println!("GPU PBR: {}", gpu.adapter_name());
-    let mut groups = std::array::from_fn::<_, 5, _>(|_| Vec::new());
+    let mut groups = std::array::from_fn::<_, 6, _>(|_| Vec::new());
     let mut stage = stage::Stage::default();
     let mut mechanic = None;
     let mut warned_profile = false;
     let display = std::array::from_fn::<_, 256, _>(|i| srgb(i as f32 / 255.));
     Ok(move |view: View| {
         let lab = matches!(view.scene, Scene::Material);
+        let route = matches!(view.scene, Scene::Drive);
+        let pieces = stage.build(view)?;
+        let wet = stage.coast.as_ref().map_or(0., |c| c.wetness);
         for (index, finish) in finishes.iter_mut().enumerate() {
-            finish.clear_coat = view.coat;
-            finish.probe =
-                (view.environment != Environment::Off).then_some(vonk_core::render::LightProbe {
+            finish.clear_coat = view.coat || route && wet > 0.2;
+            finish.probe = (view.environment != Environment::Off || route).then_some(
+                vonk_core::render::LightProbe {
                     sky: [0.28, 0.48, 0.78],
                     ground: [0.14, 0.075, 0.035],
-                    center: [1.65, -1.05, -5.],
+                    center: if route {
+                        [3., 0.25, view.drive.lane]
+                    } else {
+                        [1.65, -1.05, -5.]
+                    },
                     radius: 0.78,
                     radiance: [1.6, 0.9, 0.38],
-                    transmission: if index / 2 == 1 && view.environment == Environment::Glass {
+                    transmission: if lab && index / 2 == 1 && view.environment == Environment::Glass
+                    {
                         0.92
                     } else {
                         0.
                     },
-                });
+                },
+            );
         }
         groups.iter_mut().for_each(Vec::clear);
-        for (index, pose, mut scale) in stage.build(view)? {
+        for (index, pose, mut scale) in pieces {
             if lab && index == 1 && view.environment != Environment::Off {
                 scale.z = 0.055;
             }
@@ -548,7 +591,9 @@ fn accelerated(
             .filter(|&i| !groups[i].is_empty())
             .map(|i| GpuBatch {
                 mesh: &mesh,
-                material: if lab {
+                material: if route && (i == 3 || i == 0) {
+                    &finishes[2 * i + usize::from(wet < 0.25)]
+                } else if lab {
                     &finishes[2 * i + usize::from(view.rough)]
                 } else {
                     &materials[i]
@@ -621,6 +666,17 @@ fn accelerated(
                     edge_aa: shot.aa,
                     focus_depth,
                 },
+            )?
+        } else if let Some(coast) = &stage.coast {
+            if view.profile && !warned_profile {
+                eprintln!("GPU timestamps unavailable for weather particles");
+                warned_profile = true;
+            }
+            gpu.render_world_particles(
+                &batches,
+                camera,
+                &stage::weather(view, coast),
+                view.tick % 3600,
             )?
         } else if view.profile {
             let mut profile = vonk_core::debug::Profile::new(2);
@@ -746,7 +802,7 @@ impl Playback {
         self.remainder += elapsed.as_nanos() * 60;
         let ticks = self.remainder / 1_000_000_000;
         self.remainder %= 1_000_000_000;
-        view.tick = view.tick.wrapping_add(ticks as u64);
+        view.advance(ticks as u64);
         ticks > 0
     }
 }
@@ -788,6 +844,13 @@ fn overlay(frame: &mut Frame, view: View, playing: bool) -> Result<()> {
         } else {
             status.push_str(" LENS OFF");
         }
+    } else if matches!(view.scene, Scene::Drive) {
+        status.push_str(&format!(
+            " {:.0}M {:.1}M/S {}",
+            view.drive.distance,
+            view.drive.speed,
+            if view.drive.brake { "BRAKE" } else { "CRUISE" }
+        ));
     } else if matches!(view.scene, Scene::Material) {
         if frame.1 == "HIGH PBR" {
             status.push_str(&format!(
@@ -812,7 +875,11 @@ fn overlay(frame: &mut Frame, view: View, playing: bool) -> Result<()> {
 }
 
 #[cfg(feature = "desktop")]
-fn desktop(launch: View, mut draw: impl FnMut(View) -> Result<Frame>) -> Result<()> {
+fn desktop(
+    launch: View,
+    mut draw: impl FnMut(View) -> Result<Frame>,
+    mut poll: impl FnMut(&mut vonk_core::window::Window) -> Vec<vonk_core::window::Event>,
+) -> Result<()> {
     use vonk_core::{
         input::{Button, Key},
         window::{Event, Window},
@@ -839,18 +906,37 @@ fn desktop(launch: View, mut draw: impl FnMut(View) -> Result<Frame>) -> Result<
         let now = std::time::Instant::now();
         let mut dirty = playback.advance(&mut view, now - previous);
         previous = now;
-        for event in window.poll() {
+        for event in poll(&mut window) {
             match event {
                 Event::Quit | Event::Button(Button::Key(Key::Escape), true) => return Ok(()),
                 Event::Focus(active) => {
                     playback.focused = active;
                     if !active {
+                        view.drive.steer = 0.;
                         pending.clear();
                         window.audio().clear_audio();
                     }
                     dirty = true;
                 }
                 Event::Resized(w, h) => println!("Drawable {w}x{h}: {view:?}"),
+                Event::Button(Button::Key(key), pressed)
+                    if playback.focused
+                        && matches!(view.scene, Scene::Drive)
+                        && view.shot.is_none()
+                        && matches!(key, Key::Left | Key::Right | Key::Up | Key::Down) =>
+                {
+                    match key {
+                        Key::Left | Key::Right => {
+                            let steer = if key == Key::Left { -0.45 } else { 0.45 };
+                            if pressed || view.drive.steer == steer {
+                                view.drive.steer = if pressed { steer } else { 0. };
+                            }
+                        }
+                        _ if pressed => view.drive.brake = key == Key::Down,
+                        _ => {}
+                    }
+                    dirty = true;
+                }
                 Event::Button(Button::Key(key), true) if playback.focused => {
                     dirty = true;
                     let action = match key {
@@ -911,14 +997,26 @@ fn desktop(launch: View, mut draw: impl FnMut(View) -> Result<Frame>) -> Result<
                 _ => {}
             }
         }
-        if matches!(view.scene, Scene::Waterfront) {
+        if matches!(view.scene, Scene::Waterfront | Scene::Drive) {
             if playback.playing && playback.focused {
                 let block = view.tick / 30;
                 if last_weather != Some(block) {
                     let coast = labs::coast(view.seed, view.tick % 3600)?;
                     let samples =
                         labs::mix(&coast, view.eye().x, view.seed.wrapping_add(block), false)?;
-                    pending = samples.iter().map(|[l, r]| (l + r) * 0.5).collect();
+                    pending = samples
+                        .iter()
+                        .enumerate()
+                        .map(|(i, [l, r])| {
+                            let engine = if matches!(view.scene, Scene::Drive) {
+                                let hz = 50. + 2. * (view.drive.speed * 4.).round();
+                                (std::f32::consts::TAU * hz * i as f32 / 48000.).sin() * 0.045
+                            } else {
+                                0.
+                            };
+                            (l + r) * 0.5 + engine
+                        })
+                        .collect();
                     last_weather = Some(block);
                 }
             } else if last_weather.take().is_some() {
@@ -1026,7 +1124,7 @@ fn main() -> Result<()> {
         return Ok(());
     }
     #[cfg(feature = "desktop")]
-    return desktop(opt.view, draw);
+    return desktop(opt.view, draw, vonk_core::window::Window::poll);
     #[cfg(not(feature = "desktop"))]
     Err("enable desktop or use --capture PATH or --smoke".into())
 }

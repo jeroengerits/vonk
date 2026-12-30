@@ -38,7 +38,7 @@ check_scope() {
     fi
 }
 all=$(bash .github/ci/scope.sh)
-games=(abyss col-dor emberfall lantern neon-descent plons relay ricochet second-hand starbounder tidewick vonk-showcase)
+games=(abyss col-dor emberfall emberfall2 lantern neon-descent plons relay ricochet second-hand starbounder tidewick vonk-showcase)
 for game in "${games[@]}"; do
     check_scope "[\"$game\"]" "games/$game/src/main.rs"
 done

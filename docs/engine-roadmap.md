@@ -1,5 +1,7 @@
 # Engine recommendation review
 
+The [interactive showcase](../games/vonk-showcase/README.md) connects material and camera labs to a seeded waterfront driving demo. The route uses constrained steering, emissive headlight strips, a local reflection probe and linear billboard spray. Dynamic headlight shadows, scene-wide reflections and combined HDR particle rendering remain open.
+
 For Cargo features, examples and workflow guides, see the [engine feature guide](features.md).
 
 The original *Vonk vs Unreal Engine 5 — Gap analysis*, section 6, groups

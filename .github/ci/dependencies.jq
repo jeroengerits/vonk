@@ -8,8 +8,9 @@ def allowed:
     ecs: ["id"], hierarchy: ["ecs","math"], prefab: ["ecs","hierarchy"],
     recording: ["checksum","storage"], session: ["recording"],
     debug: ["checksum","render","session","text"],
-    render: ["math","shader"], text: ["render"], tilemap: ["animation"],
-    pathfinding: ["board"], score: ["serialization","storage"], serialization: ["checksum"],
+    render: ["math","particle","shader"], text: ["render"], tilemap: ["animation"],
+    asset: ["checksum"], pathfinding: ["board","geometry","math"],
+    score: ["serialization","storage"], serialization: ["checksum"],
     app: ["time"], runtime: ["app","audio","render","window"], window: ["input","render"],
     sandbox: ["core"]
   };
@@ -44,7 +45,9 @@ else empty end,
      "\($p.name) -> \($dep.name) must be optional"
    else empty end
  elif (["animation","audio","particle","render","text","tilemap","ecs","hierarchy","prefab","scene","ui"] | index($name)) != null then
-   if $dep.kind == "dev" and (["criterion","tempfile"] | index($dep.name)) != null then empty
+    if $dep.optional and $dep.kind == null and
+       (({render:["base64","gltf","image","pollster","wgpu"],text:["ab_glyph"],prefab:["serde","serde_json"]}[$name] // []) | index($dep.name)) != null then empty
+    elif $dep.kind == "dev" and (["criterion","tempfile"] | index($dep.name)) != null then empty
    else "\($p.name) -> \($dep.name): external dependency outside the platform boundary" end
   elif $dep.kind != "dev" and (["math","geometry","spatial","collision","collection","string","shader"] | index($name)) != null then
    "\($p.name) -> \($dep.name): external runtime dependency"

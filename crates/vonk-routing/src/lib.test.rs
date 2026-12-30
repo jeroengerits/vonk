@@ -1,6 +1,22 @@
 use vonk_routing::{Route, RouteCache, RouteError, route};
 
 #[test]
+fn route_errors_preserve_source_and_ordinal() {
+    assert_eq!(
+        RouteError::InvalidRestriction((7, 3)).to_string(),
+        "cannot block missing edge 3 from node 7"
+    );
+    assert_eq!(
+        RouteError::InvalidNode(6).to_string(),
+        "node 6 has no adjacency row"
+    );
+    assert_eq!(
+        RouteError::CostOverflow.to_string(),
+        "least route cost exceeds u64::MAX"
+    );
+}
+
+#[test]
 fn cheaper_trip_replaces_direct_edge_despite_zero_cost_cycle() {
     let graph = [
         vec![(2, 8), (1, 2)],

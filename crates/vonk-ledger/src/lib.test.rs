@@ -1,5 +1,24 @@
 use vonk_ledger::{AccountId, Ledger, LedgerError, Transaction::*};
 
+#[test]
+fn posting_diagnostics_preserve_the_account() {
+    let id = AccountId(42);
+    for (error, reason) in [
+        (LedgerError::DuplicateAccount(id), "already open"),
+        (LedgerError::UnknownAccount(id), "unknown"),
+        (LedgerError::SelfTransfer(id), "itself"),
+        (LedgerError::InsufficientFunds(id), "insufficient"),
+        (LedgerError::Overflow(id), "overflow"),
+    ] {
+        let text = error.to_string();
+        assert!(text.contains("42") && text.contains(reason));
+    }
+    assert_eq!(
+        LedgerError::ZeroAmount.to_string(),
+        "amount must be positive"
+    );
+}
+
 #[path = "../tests/support/postings.rs"]
 mod postings;
 

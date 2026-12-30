@@ -1,5 +1,12 @@
 use vonk_ecs::*;
 
+#[test]
+fn world_errors_distinguish_capacity_handles_and_borrows() {
+    assert_eq!(Error::Exhausted.to_string(), "entity slots exhausted");
+    assert_eq!(Error::Stale.to_string(), "foreign or stale entity");
+    assert_eq!(Error::Aliased.to_string(), "conflicting component access");
+}
+
 #[path = "../tests/support/scene.rs"]
 mod scene;
 

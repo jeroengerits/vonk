@@ -1,5 +1,7 @@
 # Engine evidence by capability
 
+[Showcase route](../games/vonk-showcase/README.md#drive): `drive_replays_across_quality_and_brakes_on_the_pier` checks the CPU replay; `motion_and_waterfront_resume_and_rewind` checks GPU pixels on reset. `world_particles_obey_scene_depth_camera_and_replay` in [GPU tests](../crates/vonk-render/src/gpu.test.rs) checks foreground occlusion. On Apple M4 Max the tick-150 Drive desktop smoke presented 800×500 and the mono device consumed 4,800 samples.
+
 [Feature guide](features.md) · [Verification commands](workspace.md#feature-verification)
 
 The [roadmap](engine-roadmap.md) summarizes six phases. The original section 6

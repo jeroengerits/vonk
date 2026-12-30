@@ -1,6 +1,10 @@
 [advisories]
 yanked = "deny"
 unmaintained = "all"
+ignore = [
+    { id = "RUSTSEC-2024-0436", reason = "Metal backend pulls in paste; revisit when metal drops this build macro", expiry = "2027-03-31" },
+    { id = "RUSTSEC-2026-0192", reason = "Optional scalable text uses ab_glyph via owned_ttf_parser; track upstream parser replacement", expiry = "2027-03-31" },
+]
 
 [bans]
 multiple-versions = "warn"

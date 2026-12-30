@@ -40,7 +40,7 @@ One integrator owns shared manifests, lockfile, exports, showcase registration, 
 | M · done ([GPU checks](games/vonk-showcase/src/main.test.rs)) | Renderer · R, U | **First milestone.** Material lab with roughness, clear coat, moving light and directional shadows. Apple M4 Max desktop presentation and fixed-frame reset checked. |
 | L · done ([GPU test](crates/vonk-render/src/gpu.test.rs)) | Renderer · M, K | [Showroom](games/vonk-showcase/README.md#showroom-probe) uses hemispherical lighting, rough reflections and thin glass. Tested off-frustum spherical sources on Apple M4 Max. Arbitrary scene meshes are outside the probe. |
 | C · done ([shots](games/vonk-showcase/README.md#camera-shots)) | Renderer · L | Arc and dolly, exposure, edge AA and depth focus. Inspected ticks 23–25 on Apple M4 Max and verified exact reset pixels. |
-| P | `vonk-particle`, renderer · C, W | Connect rain and splashes to wind, water and depth. Bound particle counts and verify foreground geometry hides distant spray. |
+| P · done ([weather and depth](docs/engine-evidence.md)) | `vonk-particle`, renderer · C, W | Connect rain and splashes to wind, water and depth. Bound particle counts and verify foreground geometry hides distant spray. |
 | T · done ([motion](games/vonk-showcase/src/stage.test.rs)) | Render skin modules, showcase motion scene · K, V | Two blended clips, ground-contact hand IK, wheel steering, suspension replay and restored pixels. |
 | D · done ([crossing](games/vonk-showcase/src/stage.test.rs)) | Showcase outdoor scene · W, A, U | Streamed banks, foliage, water, changing sky and weather audio. Crossing at tick 160 and rewind verified. |
 
@@ -48,9 +48,9 @@ One integrator owns shared manifests, lockfile, exports, showcase registration, 
 
 | ID | Owner · needs | Deliverable and exit condition |
 |---|---|---|
-| F | Showcase integrator · P, T, D | Drive from the showroom to a rain-lit waterfront. Connect headlights, wet reflections, spray, handling and sound. Expose the labs through the scene browser. Verify reset and a reduced-effects route. |
+| F · done ([route](games/vonk-showcase/README.md#drive)) | Showcase integrator · P, T, D | Drive from the showroom to a rain-lit waterfront. Connect headlights, wet reflections, spray, handling and sound. Expose the labs through the scene browser. Verify reset and a reduced-effects route. |
 | G · done ([gpu_scene](crates/vonk-core/examples/gpu_scene.rs)) | Consumer maintainers · M | Optional `--coat` on blue tiles. Original and coated runs passed the shadow checks. |
-| H | Integrator · F, G | Publish launch commands, controls, supported settings, fallback behavior and remaining gaps. Update existing evidence and roadmap entries. |
+| H · done ([guide](games/vonk-showcase/README.md), [limits](docs/engine-roadmap.md)) | Integrator · F, G | Publish launch commands, controls, supported settings, fallback behavior and remaining gaps. Update existing evidence and roadmap entries. |
 
 ## Verification and tracking
 

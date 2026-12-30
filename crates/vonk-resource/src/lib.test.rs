@@ -1,5 +1,20 @@
 use vonk_resource::{ResourceError, ResourceStore};
 
+#[test]
+fn stock_diagnostics_preserve_kind_and_constraint() {
+    let _: ResourceStore<u8> = ResourceStore::default();
+    for (error, reason) in [
+        (ResourceError::DuplicateKind(7), "already declared"),
+        (ResourceError::EmptyUnit(7), "empty base unit"),
+        (ResourceError::UnknownKind(7), "undeclared kind"),
+        (ResourceError::InsufficientSupply(7), "insufficient supply"),
+        (ResourceError::CapacityExceeded(7), "capacity exceeded"),
+        (ResourceError::Overflow(7), "quantity overflow"),
+    ] {
+        assert_eq!(error.to_string(), format!("resource 7: {reason}"));
+    }
+}
+
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 enum Kind {
     Ore,

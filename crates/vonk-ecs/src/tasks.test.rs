@@ -2,6 +2,16 @@ use std::sync::mpsc;
 use vonk_ecs::{TaskError, Tasks};
 
 #[test]
+fn worker_errors_distinguish_backpressure_from_failure() {
+    assert_eq!(TaskError::Full.to_string(), "task capacity reached");
+    assert_eq!(TaskError::Panicked.to_string(), "task panicked");
+    assert_eq!(
+        TaskError::Disconnected.to_string(),
+        "task worker disconnected"
+    );
+}
+
+#[test]
 fn capacity_includes_uncollected_results_and_delivery_is_ordered() {
     let mut jobs = Tasks::new(2, 2).unwrap();
     let (release, gate) = mpsc::channel();

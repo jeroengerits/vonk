@@ -235,6 +235,7 @@ and checksums.
 | [Abyss](games/abyss/README.md) | Retrieve the gold ring at 1,592 m and return to the surface. | `cargo run --locked -p abyss` |
 | [Col d'Or](games/col-dor/README.md) | Draft, climb and sprint through a three-stage 3D cycling tour. | `cargo run --locked --release -p col-dor` |
 | [Emberfall](games/emberfall/README.md) | Clear adjacent rows in a 9 × 16 kiln for a heat bonus. | `cargo run --locked -p emberfall` |
+| [Emberfall 2](games/emberfall2/README.md) | Restore three mountain forges with frost and vent powers in a 3D kiln. | `cargo run --locked --release -p emberfall2` |
 | [Lantern](games/lantern/README.md) | Grab the key and escape the guardian in as few turns as possible. | `cargo run --locked -p lantern` |
 | [Neon Descent](games/neon-descent/README.md) | Race through rotating gates in a 3D tunnel. | `cargo run --locked --release -p neon-descent` |
 | [Night Relay](games/relay/README.md) | Play the CPU or a local opponent, then replay the match. | `cargo run --locked -p relay` |

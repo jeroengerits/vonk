@@ -5,7 +5,7 @@ pub mod record_replay;
 fn replay_example_reconstructs_the_live_run() {
     assert!(
         include_str!("../README.md")
-            .contains("cargo run -p vonk-recording --example record_replay")
+            .contains("cargo run --locked -p vonk-recording --example record_replay")
     );
     record_replay::main().unwrap();
 }

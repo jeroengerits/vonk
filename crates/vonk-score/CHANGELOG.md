@@ -4,6 +4,9 @@
 
 ### Added
 
+- Guidance on keeping rank and personal record ordering consistent. Added a
+  [benchmark target](benches/vonk-score/main.rs).
+
 - [Ranking guide](README.md) covering tied results and persistent personal bests.
 
 ### Changed

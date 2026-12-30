@@ -4,6 +4,138 @@
 //! A nonzero plane distance can narrow to signed zero. Side tests therefore
 //! check the sign before narrowing, including at the extremes of a box.
 
+#[test]
+fn directed_paths_distinguish_crossings_from_coincidence() {
+    use vonk_geometry::*;
+    use vonk_math::*;
+    macro_rules! paths {
+        ($p:ident,$v:ident,$line:ident,$ray:ident,$seg:ident,$iso:ident,$rotation:ident,$distance:expr) => {{
+            let (x, y) = ($v::X, $v::Y);
+            let zero = $p::ORIGIN;
+            let q = zero + 0.5 * $v::ONE;
+            let start = q - 1.5 * x;
+            let pose = $iso::new(y, $rotation::IDENTITY);
+            let line = $line::try_new(start, x).unwrap();
+            let ray = $ray::try_new(start, x).unwrap();
+            assert!($line::try_new(start, $v::ZERO).is_none());
+            assert!($ray::try_new(start, $v::ZERO).is_none());
+            assert_eq!($ray::try_new(start, 2. * x).unwrap().direction(), x);
+            assert_eq!($line::try_new(start, 2. * x).unwrap().direction(), x);
+            assert_eq!(line.at(-1.), Some(start - x));
+            assert_eq!(ray.at(-1.), None);
+            assert_eq!(line.closest_point(start - x), start - x);
+            assert_eq!(ray.closest_point(start - x), start);
+            assert_eq!(line.origin(), start);
+            assert_eq!(line.direction(), x);
+            assert_eq!(line.at(1.), Some(start + x));
+            assert_eq!(line.closest_point(q), q);
+            assert_eq!(line.closest_point(q + y), q);
+            assert_eq!(line.distance(q), 0.);
+            assert_eq!(line.distance(q + y), 1.);
+            assert_eq!(line.transformed($iso::IDENTITY), Some(line));
+            assert_eq!(line.transformed(pose).unwrap().origin(), start + y);
+            assert_eq!(ray.origin(), start);
+            assert_eq!(ray.direction(), x);
+            assert_eq!(ray.at(1.), Some(start + x));
+            assert_eq!(ray.closest_point(q), q);
+            assert_eq!(ray.distance(q), 0.);
+            assert_eq!(ray.distance(start - x), 1.);
+            assert_eq!(ray.transformed($iso::IDENTITY), Some(ray));
+            assert_eq!(ray.transformed(pose).unwrap().origin(), start + y);
+            let segment = $seg::try_new(zero, zero + 2. * x).unwrap();
+            assert_eq!(segment.start(), zero);
+            assert_eq!(segment.end(), zero + 2. * x);
+            assert_eq!(segment.length(), 2.);
+            assert_eq!(segment.at(0.5), Some(zero + x));
+            assert_eq!(segment.at(1.5), None);
+            assert_eq!(segment.closest_point(q), zero + 0.5 * x);
+            assert_eq!(segment.closest_point(zero + 3. * x), zero + 2. * x);
+            assert_eq!(segment.distance(q), $distance);
+            assert_eq!(segment.transformed($iso::IDENTITY), Some(segment));
+            assert_eq!(segment.transformed(pose).unwrap().end(), zero + 2. * x + y);
+        }};
+    }
+    paths!(
+        Point2,
+        Vector2,
+        Line2,
+        Ray2,
+        LineSegment2,
+        Isometry2,
+        Rotation2,
+        0.5
+    );
+    paths!(
+        Point3,
+        Vector3,
+        Line3,
+        Ray3,
+        LineSegment3,
+        Isometry3,
+        Rotation3,
+        0.5_f32.sqrt()
+    );
+    let a = Line2::try_new(Point2::new(-1., 0.5), Vector2::X).unwrap();
+    let b = Line2::try_new(Point2::ORIGIN, Vector2::Y).unwrap();
+    assert_eq!(a.intersection(b), Some(Point2::new(0., 0.5)));
+    assert_eq!(a.intersection(a), None);
+    let s = LineSegment2::try_new(Point2::ORIGIN, Point2::new(2., 0.)).unwrap();
+    let start = Point2::new(1., -1.);
+    let vertical = LineSegment2::try_new(start, Point2::new(1., 1.)).unwrap();
+    assert_eq!(s.intersection(vertical), Some(Point2::new(1., 0.)));
+    assert_eq!(s.intersection(s), None);
+    assert_eq!(
+        s.ray_intersection(Ray2::try_new(start, Vector2::Y).unwrap()),
+        Some(1.)
+    );
+    assert_eq!(
+        s.ray_intersection(Ray2::try_new(start, Vector2::X).unwrap()),
+        None
+    );
+    assert_eq!(
+        Ray2::try_new(Point2::ORIGIN, Vector2::X).unwrap().origin(),
+        Point2::ORIGIN
+    );
+}
+
+#[test]
+fn plane_range_and_hit_preserve_signed_orientation() {
+    use vonk_geometry::*;
+    use vonk_math::*;
+    let q = Point3::new(0.5, 0.5, 0.5);
+    let x = Vector3::X;
+    let p = Plane::try_new(Point3::ORIGIN, x).unwrap();
+    assert!(Plane::try_new(Point3::ORIGIN, Vector3::ZERO).is_none());
+    assert_eq!(p.normal(), x);
+    assert_eq!(p.signed_distance(q), 0.5);
+    assert_eq!(p.signed_distance_f64(q), 0.5);
+    assert_eq!(p.signed_distance_f64(q - x), -0.5);
+    assert_eq!(
+        p.signed_distance_range(
+            Aabb3::try_new(Point3::ORIGIN, Point3::ORIGIN + Vector3::ONE).unwrap()
+        ),
+        [0., 1.]
+    );
+    assert_eq!(p.closest_point(q), Point3::new(0., 0.5, 0.5));
+    assert_eq!(
+        p.ray_intersection(Ray3::try_new(q - 1.5 * x, x).unwrap()),
+        Some(1.)
+    );
+    assert_eq!(p.ray_intersection(Ray3::try_new(q, x).unwrap()), None);
+    assert_eq!(
+        p.transformed(Isometry3::IDENTITY)
+            .unwrap()
+            .signed_distance(q),
+        0.5
+    );
+    assert_eq!(
+        p.transformed(Isometry3::new(x, Rotation3::IDENTITY))
+            .unwrap()
+            .signed_distance(q),
+        -0.5
+    );
+}
+
 use vonk_geometry::{
     Aabb3, BoundingVolume, Centroid, ClosestPoint, Distance, GeometryError, Intersection,
     Intersects, Line2, Line3, LineIntersection, LineSegment2, LineSegment3, Plane,

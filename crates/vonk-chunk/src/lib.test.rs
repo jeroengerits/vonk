@@ -91,3 +91,74 @@ fn unload_and_reload_coalesce_to_one_key_with_latest_payload() {
     assert_eq!(chunks.get(key), Some(&2));
     assert!(chunks.drain_dirty().is_empty());
 }
+
+#[path = "../tests/support/chunks.rs"]
+mod chunks;
+
+#[test]
+fn signed_cells_round_trip_at_sixteen_cell_boundaries_without_dirtying() {
+    assert!(ChunkMap::<u32>::new(0).is_none());
+    assert!(ChunkMap::<u32>::new(-16).is_none());
+    let mut map = ChunkMap::<u32>::new(16).unwrap();
+    assert_eq!(map.get(chunks::KEY), None);
+    assert!(map.drain_dirty().is_empty());
+    map.load(chunks::KEY, 42);
+    assert_eq!(map.drain_dirty(), [chunks::KEY]);
+    for (cell, key, local) in [
+        ((-17, 16), (-2, 1), (15, 0)),
+        ((-16, 15), (-1, 0), (0, 15)),
+        ((-15, 17), (-1, 1), (1, 1)),
+        ((-1, 0), (-1, 0), (15, 0)),
+        ((0, -1), (0, -1), (0, 15)),
+        ((16, -17), (1, -2), (0, 15)),
+    ] {
+        let (found, offset) = map.locate(cell);
+        assert_eq!((found, offset), (key, local));
+        assert_eq!((found.0 * 16 + offset.0, found.1 * 16 + offset.1), cell);
+    }
+    assert_eq!(map.get((1, -2)), None);
+    assert!(map.drain_dirty().is_empty());
+}
+
+#[test]
+fn insertion_and_replacement_return_distinct_previous_payloads() {
+    let mut empty = chunks::empty();
+    assert_eq!(empty.load(chunks::KEY, 7), None);
+    let mut loaded = chunks::loaded();
+    assert_eq!(loaded.load(chunks::KEY, 7), Some(42));
+    for mut map in [empty, loaded] {
+        assert_eq!(map.get(chunks::KEY), Some(&7));
+        assert_eq!(map.drain_dirty(), [chunks::KEY]);
+        assert!(map.drain_dirty().is_empty());
+    }
+}
+
+#[test]
+fn mutable_access_alone_marks_a_clean_key_and_unload_invalidates_once() {
+    let mut map = chunks::loaded();
+    assert_eq!(map.get(chunks::KEY), Some(&42));
+    assert_eq!(map.get((1, -2)), None);
+    assert_eq!(map.get_mut((1, -2)), None);
+    assert!(map.drain_dirty().is_empty());
+    assert_eq!(map.get_mut(chunks::KEY).copied(), Some(42));
+    assert_eq!(map.drain_dirty(), [chunks::KEY]);
+    assert_eq!(map.unload(chunks::KEY), Some(42));
+    assert_eq!(map.get(chunks::KEY), None);
+    assert_eq!(map.drain_dirty(), [chunks::KEY]);
+    assert_eq!(map.unload(chunks::KEY), None);
+    assert!(map.drain_dirty().is_empty());
+}
+
+#[test]
+fn dirty_square_drains_in_column_order_with_replaced_and_removed_keys() {
+    let mut map = chunks::dirty();
+    let keys = map.drain_dirty();
+    assert_eq!(keys.len(), 64);
+    for (i, &key) in (0_i32..64).zip(&keys) {
+        assert_eq!(key, (i / 8 - 4, i % 8 - 4));
+    }
+    assert_eq!(map.get(chunks::KEY), Some(&7));
+    assert_eq!(map.get((1, -2)), None);
+    assert_eq!(map.get((-4, -4)), Some(&42));
+    assert!(map.drain_dirty().is_empty());
+}

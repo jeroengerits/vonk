@@ -45,6 +45,9 @@ Use `resolve::<Rules>(&supplied, &[])` for supplied settings alone or
 `from_process::<Rules>(&supplied, "GAME_")` to read the current environment.
 Only `from_process` reads the host. None of these functions modify it.
 
+Resolve settings once at the application boundary. Persist the resolved
+gameplay values with the run so a replay can bypass machine-specific overrides.
+
 ## Resolution rules
 
 - Keys and prefixes match `[A-Za-z_][A-Za-z0-9_]*`. Prefix matching is
@@ -64,3 +67,11 @@ Store the resolved gameplay fields with the initial session state. Restore
 those fields and validate them directly when replaying. Reading the new
 host's environment would allow a different machine to change the simulation.
 Keep unrelated host preferences and secrets outside the recording.
+
+## Integration and checks
+
+For `vonk_core::config`, enable `data` on `vonk-core`.
+
+```sh
+cargo test --locked -p vonk-config
+```

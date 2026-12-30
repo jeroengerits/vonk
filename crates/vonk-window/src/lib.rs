@@ -11,6 +11,10 @@
 //! test with dummy video, once with dummy audio and once without an audio
 //! device. Physical fullscreen, scaling and sound require a desktop check.
 //!
+//! Route focus changes through the same event sequence as button changes. Clear
+//! input at the point of focus loss so later events are handled in their
+//! original order.
+//!
 //! ```
 //! use vonk_input::{Button, Input, Key};
 //! use vonk_window::Event;
@@ -41,7 +45,7 @@ mod frame;
 #[cfg(all(feature = "desktop", feature = "audio"))]
 pub use desktop::AudioOutput;
 #[cfg(feature = "desktop")]
-pub use desktop::Window;
+pub use desktop::{UiEvent, Window};
 
 /// A platform event in arrival order.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

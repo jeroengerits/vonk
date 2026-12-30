@@ -17,6 +17,28 @@
 //! ```
 #![forbid(unsafe_code)]
 
+#[cfg(feature = "ability")]
+pub mod ability;
+
+#[cfg(feature = "simulation")]
+pub mod environment;
+
+#[cfg(feature = "scripting")]
+pub mod script;
+
+#[cfg(feature = "procedural")]
+pub mod procedural;
+
+#[cfg(feature = "timeline")]
+pub mod timeline;
+
+#[cfg(feature = "streaming")]
+pub mod streaming;
+#[cfg(feature = "streaming")]
+pub mod vegetation;
+#[cfg(feature = "terrain")]
+pub mod water;
+
 #[cfg(feature = "presentation")]
 pub use vonk_animation as animation;
 #[cfg(feature = "platform")]
@@ -69,7 +91,7 @@ pub use vonk_network as network;
 pub use vonk_noise as noise;
 #[cfg(feature = "presentation")]
 pub use vonk_particle as particle;
-#[cfg(feature = "rules")]
+#[cfg(any(feature = "rules", feature = "ai"))]
 pub use vonk_pathfinding as pathfinding;
 #[cfg(feature = "physics")]
 pub use vonk_physics as physics;
@@ -99,6 +121,10 @@ pub use vonk_score as score;
 pub use vonk_serialization as serialization;
 #[cfg(feature = "session")]
 pub use vonk_session as session;
+#[cfg(feature = "multiplayer")]
+pub use vonk_session::multiplayer;
+#[cfg(feature = "replication")]
+pub mod replication;
 #[cfg(feature = "snap")]
 pub use vonk_snap as snap;
 #[cfg(feature = "spatial")]

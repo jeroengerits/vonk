@@ -1,7 +1,45 @@
 use vonk_render::{Canvas, Color};
-use vonk_text::{FONT, Font};
+use vonk_text::{FONT, Font, FontError};
 
-const INK: Color = Color::rgb(9, 8, 7);
+#[path = "../tests/support/label.rs"]
+mod label;
+use label::{INK, LABEL, background};
+
+const CAPITAL_A: [&str; 7] = [
+    ".###.", "#...#", "#...#", "#####", "#...#", "#...#", "#...#",
+];
+
+fn expected_label(left: usize) -> Vec<u8> {
+    let f = [
+        "#####", "#....", "#....", "####.", "#....", "#....", "#....",
+    ];
+    let mut pixels = [1, 2, 3].repeat(48 * 40);
+    for (x, y, glyph) in [(left, 5, CAPITAL_A), (left + 24, 5, f), (left, 21, f)] {
+        for (row, mask) in glyph.iter().enumerate() {
+            for (column, bit) in mask.bytes().enumerate() {
+                if bit == b'#' {
+                    for dy in 0..2 {
+                        let start = ((y + row * 2 + dy) * 48 + x + column * 2) * 3;
+                        pixels[start..start + 6].copy_from_slice(&[9, 8, 7, 9, 8, 7]);
+                    }
+                }
+            }
+        }
+    }
+    pixels
+}
+
+#[test]
+fn scaled_mask_keeps_the_space_line_gap_and_short_line_left_aligned() {
+    let font = Font::decode(FONT).unwrap();
+    assert_eq!(font.measure(LABEL, 2), (34, 30));
+    let mut plain = background();
+    font.draw(&mut plain, LABEL, 3, 5, 2, INK);
+    assert_eq!(plain.pixels(), expected_label(3));
+    let mut centered = background();
+    font.draw_centered(&mut centered, LABEL, 26, 5, 2, INK);
+    assert_eq!(centered.pixels(), expected_label(9));
+}
 
 #[test]
 fn centers_the_measured_block() {
@@ -15,16 +53,24 @@ fn centers_the_measured_block() {
 
 #[test]
 fn rejects_wrong_dimensions_count_length_and_unused_bits() {
-    for index in [0, 1, 2, 3] {
+    for index in [0, 1, 2] {
         let mut bytes = FONT.to_vec();
         bytes[index] = 255;
-        assert!(Font::decode(&bytes).is_err());
+        assert_eq!(Font::decode(&bytes).unwrap_err(), FontError::InvalidLayout);
     }
-    assert!(Font::decode(&[]).is_err());
-    assert!(Font::decode(&FONT[..FONT.len() - 1]).is_err());
+    for index in [3, FONT.len() - 1] {
+        let mut bytes = FONT.to_vec();
+        bytes[index] = 32;
+        assert_eq!(Font::decode(&bytes).unwrap_err(), FontError::InvalidRow);
+    }
+    assert_eq!(Font::decode(&[]).unwrap_err(), FontError::InvalidLayout);
+    assert_eq!(
+        Font::decode(&FONT[..FONT.len() - 1]).unwrap_err(),
+        FontError::InvalidLayout
+    );
     let mut extra = FONT.to_vec();
     extra.push(0);
-    assert!(Font::decode(&extra).is_err());
+    assert_eq!(Font::decode(&extra).unwrap_err(), FontError::InvalidLayout);
 }
 
 #[test]
@@ -32,10 +78,7 @@ fn exact_capital_a_mask() {
     let font = Font::decode(FONT).unwrap();
     let mut canvas = Canvas::new(5, 7).unwrap();
     font.draw(&mut canvas, "A", 0, 0, 1, INK);
-    let rows = [
-        ".###.", "#...#", "#...#", "#####", "#...#", "#...#", "#...#",
-    ];
-    let expected: Vec<_> = rows
+    let expected: Vec<_> = CAPITAL_A
         .concat()
         .bytes()
         .flat_map(|b| if b == b'#' { [9, 8, 7] } else { [0; 3] })

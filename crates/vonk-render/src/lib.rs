@@ -3,6 +3,9 @@
 //! Coordinates start at the top left. X increases to the right and Y increases
 //! downward. Apply a camera offset to world rectangles and draw the HUD directly.
 //!
+//! Apply the camera offset only to world objects. Draw the HUD afterward in
+//! canvas coordinates so moving the camera leaves the overlay fixed.
+//!
 //! ```
 //! use vonk_render::{Canvas, Color, Rect};
 //!
@@ -18,6 +21,28 @@
 use std::{fmt, ops::Range};
 mod atlas;
 mod camera;
+#[cfg(feature = "gpu3d")]
+mod gpu;
+#[cfg(feature = "gpu3d")]
+pub use gpu::{
+    DirectionalShadow, FilmRenderer, Fog, Gpu3, GpuBatch, GpuError, GpuMaterial, GpuMesh,
+    GpuVertex, Hdr, Hlod, HlodStats, IndexedMesh, Lighting, LitVertex, Material, PbrMaterial,
+    PbrView, Surface,
+};
+#[cfg(feature = "gpu3d")]
+pub use vonk_particle::{Emitter, WorldEmitter};
+#[cfg(feature = "gltf")]
+mod model;
+#[cfg(feature = "gltf")]
+pub use model::{import_gltf, import_pbr};
+#[cfg(feature = "gpu3d")]
+mod skin;
+#[cfg(feature = "gpu3d")]
+pub use gpu::GpuSkin;
+#[cfg(feature = "gltf")]
+pub use skin::import_skin;
+#[cfg(feature = "gpu3d")]
+pub use skin::{Skin, TwoBoneIk};
 #[cfg(feature = "render3d")]
 mod raster;
 #[cfg(feature = "render3d")]

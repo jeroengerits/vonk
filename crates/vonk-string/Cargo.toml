@@ -28,3 +28,10 @@ path = "src/characters.test.rs"
 [[test]]
 name = "words"
 path = "src/words.test.rs"
+
+[dev-dependencies]
+criterion.workspace = true
+
+[[bench]]
+name = "vonk-string"
+harness = false

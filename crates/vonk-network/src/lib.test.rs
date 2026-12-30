@@ -6,6 +6,104 @@ fn p(x: f32, y: f32) -> Point2 {
 }
 
 #[test]
+fn crossing_edits_preserve_order_and_leave_other_handles_live() -> Result<(), NetworkError> {
+    let mut net = Network::new();
+    assert_eq!(net.junctions().len(), 0);
+    assert_eq!(net.segments().len(), 0);
+    let a = net.add_junction(p(0., 0.))?;
+    let b = net.add_junction(p(4., 2.))?;
+    let edge = net.add_segment(b, a)?;
+    let low = net.add_junction(p(1., -2.))?;
+    let high = net.add_junction(p(1., 3.))?;
+    let up = net.add_segment(low, high)?;
+    let down = net.add_segment(high, low)?;
+    let west = net.add_junction(p(20., 8.))?;
+    let east = net.add_junction(p(24., 8.))?;
+    let distant = net.add_segment(west, east)?;
+    let point = p(1., 0.5);
+    let isolated = net.add_junction(point)?;
+    assert_eq!(net.endpoints(edge), Some([b, a]));
+    assert!(!net.connected(b, high));
+
+    let mut additions = net.clone();
+    let duplicate = additions.add_junction(point)?;
+    assert_ne!(duplicate, isolated);
+    assert_eq!(additions.position(duplicate), Some(point));
+    assert_eq!(additions.incident(duplicate), Some([].as_slice()));
+    assert!(!additions.connected(duplicate, isolated));
+    let mut parallel = net.clone();
+    let reverse = parallel.add_segment(a, b)?;
+    assert_ne!(edge, reverse);
+    assert_eq!(parallel.endpoints(reverse), Some([a, b]));
+    for end in [a, b] {
+        assert_eq!(parallel.incident(end), Some([edge, reverse].as_slice()));
+    }
+
+    let before = net.clone();
+    assert_eq!(net.split(edge, p(4., 2.)), Err(NetworkError::OffCenterline));
+    assert_eq!(net, before);
+    let (mid, [first, second]) = net.split(edge, point)?;
+    assert_ne!(mid, isolated);
+    assert_eq!(net.position(mid), Some(point));
+    assert_eq!(net.endpoints(edge), None);
+    assert_eq!(net.incident(mid), Some([first, second].as_slice()));
+    assert_eq!(net.incident(b), Some([first].as_slice()));
+    assert_eq!(net.incident(a), Some([second].as_slice()));
+    assert_eq!(
+        net.junctions().collect::<Vec<_>>(),
+        [
+            (a, p(0., 0.)),
+            (b, p(4., 2.)),
+            (low, p(1., -2.)),
+            (high, p(1., 3.)),
+            (west, p(20., 8.)),
+            (east, p(24., 8.)),
+            (isolated, point),
+            (mid, point)
+        ]
+    );
+    assert_eq!(
+        net.segments().collect::<Vec<_>>(),
+        [
+            (up, [low, high]),
+            (down, [high, low]),
+            (distant, [west, east]),
+            (first, [b, mid]),
+            (second, [mid, a])
+        ]
+    );
+    assert!(net.connected(a, b) && net.connected(b, a));
+    assert!(!net.connected(mid, isolated) && !net.connected(mid, low));
+    let mut joined = net.clone();
+    let branch = joined.add_segment(low, mid)?;
+    assert!(joined.connected(high, b));
+    assert_eq!(
+        joined.incident(mid),
+        Some([first, second, branch].as_slice())
+    );
+    let branched = joined.clone();
+    assert_eq!(joined.merge(mid), Err(NetworkError::WrongDegree));
+    assert_eq!(joined, branched);
+
+    let merged = net.merge(mid)?;
+    assert!(![edge, first, second].contains(&merged));
+    assert_eq!(net.endpoints(merged), Some([b, a]));
+    assert_eq!(net.position(mid), None);
+    assert_eq!(net.incident(mid), None);
+    assert_eq!(net.endpoints(first), None);
+    assert_eq!(net.endpoints(second), None);
+    assert_eq!(net.position(isolated), Some(point));
+    assert_eq!(net.incident(isolated), Some([].as_slice()));
+    assert_eq!(net.incident(low), Some([up, down].as_slice()));
+    assert_eq!(net.endpoints(distant), Some([west, east]));
+    assert_eq!(net.position(west), Some(p(20., 8.)));
+    assert_eq!(net.position(east), Some(p(24., 8.)));
+    assert_eq!(net.incident(west), Some([distant].as_slice()));
+    assert!(!net.connected(a, west));
+    Ok(())
+}
+
+#[test]
 fn round_trip_retires_only_replaced_handles() -> Result<(), NetworkError> {
     let mut net = Network::new();
     let a = net.add_junction(p(4., -2.))?;

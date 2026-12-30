@@ -6,6 +6,56 @@
 
 use vonk_math::*;
 
+#[test]
+fn unequal_operands_preserve_order_and_reduce_fractions() {
+    let z = Complex::new(1., 2.);
+    assert_eq!((z.re, z.im), (1., 2.));
+    assert_eq!(z.conjugate(), Complex::new(1., -2.));
+    assert!(z.magnitude().approx_eq(5_f32.sqrt()));
+    assert!(z.argument().to_radians().approx_eq(1.1071488));
+    assert_eq!(z.try_div(Complex::new(2., -1.)), Some(Complex::new(0., 1.)));
+    assert_eq!(z.try_div(Complex::default()), None);
+    let a = Fraction::try_new(-6, -10).unwrap();
+    let b = Fraction::try_new(2, 3).unwrap();
+    assert_eq!(a.terms(), [3, 5]);
+    assert_eq!(a.checked_add(b).unwrap().terms(), [19, 15]);
+    assert_eq!(a.checked_sub(b).unwrap().terms(), [-1, 15]);
+    assert_eq!(a.checked_mul(b).unwrap().terms(), [2, 5]);
+    assert_eq!(a.checked_div(b).unwrap().terms(), [9, 10]);
+    assert_eq!(a.checked_div(Fraction::try_new(0, 1).unwrap()), None);
+}
+
+#[test]
+fn partial_overlap_and_clamping_preserve_closed_endpoints() {
+    let a = Interval::try_new(0., 2.).unwrap();
+    assert_eq!(a.bounds(), [0., 2.]);
+    assert!(a.contains(0.5) && a.contains(2.) && !a.contains(2.5));
+    assert_eq!(
+        a.intersection(Interval::try_new(1., 3.).unwrap())
+            .unwrap()
+            .bounds(),
+        [1., 2.]
+    );
+    assert_eq!(a.clamp(-0.5), 0.);
+    assert_eq!(UnitInterval::try_new(0.5).unwrap().get(), 0.5);
+    assert_eq!(UnitInterval::try_new(0.4).unwrap().get(), 0.4);
+    assert_eq!(UnitInterval::try_new(1.5), None);
+    assert_eq!(UnitInterval::saturate(1.5).unwrap().get(), 1.);
+}
+
+#[test]
+fn scalar_comparisons_include_exact_error_budgets() {
+    let x = 1_f32;
+    assert!(x.relative_eq(2., 0., 0.5));
+    assert!(!x.relative_eq(2., 0., 0.5_f32.next_down()));
+    assert!(x.ulps_eq(x.next_up(), 1));
+    assert!(!x.ulps_eq(x.next_up(), 0));
+    assert!(x.approx_eq(x.next_up()));
+    assert!(!x.approx_eq(1.001));
+    assert!(x.abs_diff_eq(1.125, 0.125));
+    assert!(!x.abs_diff_eq(1.125, 0.125_f32.next_down()));
+}
+
 /// Uses extreme finite components to catch premature overflow in complex arithmetic.
 #[test]
 fn complex_products_and_division_handle_extreme_magnitudes() {

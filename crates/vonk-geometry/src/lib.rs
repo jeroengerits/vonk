@@ -22,6 +22,10 @@
 //! starting inside a solid hits at distance zero. Shape constructors check
 //! coordinates and dimensions. Scalar measures can overflow to infinity.
 //!
+//! A visibility test on an axis-aligned bounding box can
+//! use `intersects_ray` even when the hit distance would exceed the
+//! representable range of `ray_intersection`.
+//!
 //! ```
 //! use vonk_math::{Point3, Vector3};
 //! use vonk_geometry::{Ray3, Sphere};

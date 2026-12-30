@@ -1,6 +1,65 @@
 use vonk_terrain::{HeightMap, TerrainError};
 
+#[path = "../tests/support/surface.rs"]
+mod surface;
+
 const TOLERANCE: f64 = 1e-5;
+
+#[test]
+fn rectangular_ramp_preserves_rows_and_weights_the_peak_on_both_axes() {
+    let samples = surface::ramp_with_peak();
+    let map = HeightMap::new(64, 48, samples.clone()).unwrap();
+    assert_eq!(map.dimensions(), (64, 48));
+    assert_eq!(map.samples(), samples);
+    assert_eq!(&map.samples()[62..66], &[124., 126., -1., 1.]);
+    assert_eq!(map.samples()[30 * 64 + 23], 24.);
+    assert_eq!(map.samples()[23 * 64 + 30], 37.);
+    assert_eq!(map.elevation(22.5, 30.25), Some(17.75));
+    assert_eq!(map.slope(22.5, 30.25), Some((8., -5.)));
+    assert_eq!(map.elevation(63., 47.), Some(79.));
+    assert_eq!(map.slope(63., 47.), Some((2., -1.)));
+    assert_eq!(map.elevation(63.25, 47.), None);
+    assert_eq!(map.slope(63., 47.25), None);
+}
+
+#[test]
+fn lowering_the_peak_changes_the_forward_grade_but_leaves_the_radius_intact() {
+    let mut map = HeightMap::new(64, 48, surface::ramp_with_peak()).unwrap();
+    assert_eq!(map.elevation(23., 30.), Some(24.));
+    assert_eq!(map.slope(23., 30.), Some((-6., -9.)));
+    map.deform(23., 30., 5., -10.).unwrap();
+    assert_eq!(map.elevation(23., 30.), Some(14.));
+    assert_eq!(map.slope(23., 30.), Some((-4., -7.)));
+    assert_eq!(map.elevation(26., 30.), Some(18.));
+    assert_eq!(map.elevation(26., 34.), Some(18.));
+    assert_eq!(map.elevation(30., 23.), Some(37.));
+    let diagonal = map.elevation(24., 31.).unwrap();
+    assert!((diagonal - (7. + 2. * 2_f64.sqrt())).abs() < TOLERANCE);
+}
+
+#[test]
+fn one_erosion_step_balances_the_peak_and_closed_ramp_borders() {
+    let mut expected = surface::ramp_with_peak();
+    let mut map = HeightMap::new(64, 48, expected.clone()).unwrap();
+    map.erode(0.5, 0.75).unwrap();
+
+    for y in 0..48 {
+        expected[y * 64] += 0.28125;
+        expected[y * 64 + 63] -= 0.28125;
+    }
+    for x in 0..64 {
+        expected[x] -= 0.09375;
+        expected[47 * 64 + x] += 0.09375;
+    }
+    expected[30 * 64 + 23] = 18.375;
+    expected[30 * 64 + 22] = 15.5;
+    expected[30 * 64 + 24] = 19.3125;
+    expected[29 * 64 + 23] = 18.3125;
+    expected[31 * 64 + 23] = 16.5;
+    assert_eq!(map.samples(), expected);
+    let total: f64 = map.samples().iter().copied().map(f64::from).sum();
+    assert_eq!(total, 121_352.);
+}
 
 #[test]
 fn rejects_invalid_rectangles_and_samples() {

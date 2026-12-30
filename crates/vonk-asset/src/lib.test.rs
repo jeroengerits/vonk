@@ -1,6 +1,72 @@
 use std::io::{self, ErrorKind, Read};
 use vonk_asset::{AssetError, Assets};
 
+#[path = "../tests/support/palette.rs"]
+mod palette;
+
+#[test]
+fn payload_budget_excludes_names_and_distinguishes_empty_from_missing() {
+    let mut assets = Assets::new(1024);
+    assert_eq!(assets.get("palette"), None);
+    assets.insert("indices", &[7; 256]).unwrap();
+    assets.insert("palette", &palette::colors()).unwrap();
+    assert!(matches!(
+        assets.insert("overflow", &[1]),
+        Err(AssetError::LimitExceeded)
+    ));
+    assets.insert("Palette", &[]).unwrap();
+    assert_eq!(assets.get("Palette"), Some(&[][..]));
+    assert_eq!(assets.get("PALETTE"), None);
+    assert_eq!(assets.get("palette").unwrap().len(), 768);
+}
+
+#[test]
+fn inserting_a_palette_copies_every_channel_and_preserves_indices() {
+    let mut assets = palette::with_indices();
+    let mut colors = palette::colors();
+    assert_eq!(colors.len(), 768);
+    assert!(matches!(
+        assets.insert("palette", &[0; 769]),
+        Err(AssetError::LimitExceeded)
+    ));
+    assert_eq!(assets.get("palette"), None);
+    assets.insert("palette", &colors).unwrap();
+    let expected = colors.clone();
+    colors.fill(0);
+    assert_eq!(assets.get("palette"), Some(expected.as_slice()));
+    assert_eq!(&expected[..3], &[0, 255, 42]);
+    assert_eq!(&expected[765..], &[255, 0, 42]);
+    assert_eq!(assets.get("indices"), Some(&[7; 256][..]));
+    assert!(matches!(
+        assets.insert("palette", &[]),
+        Err(AssetError::Duplicate)
+    ));
+    assert_eq!(assets.get("palette"), Some(expected.as_slice()));
+}
+
+#[test]
+fn streaming_a_palette_stops_after_one_excess_byte_and_accepts_an_exact_retry() {
+    let mut assets = palette::with_indices();
+    let colors = palette::colors();
+    let mut oversized = colors.clone();
+    oversized.extend_from_slice(&[91, 92]);
+    let mut reader = oversized.as_slice();
+    assert!(matches!(
+        assets.load("palette", &mut reader),
+        Err(AssetError::LimitExceeded)
+    ));
+    assert_eq!(reader, &[92]);
+    assert_eq!(assets.get("palette"), None);
+    assert_eq!(assets.get("indices"), Some(&[7; 256][..]));
+    assets.load("palette", colors.as_slice()).unwrap();
+    assert_eq!(assets.get("palette"), Some(colors.as_slice()));
+    assert!(matches!(
+        assets.load("extra", &[1][..]),
+        Err(AssetError::LimitExceeded)
+    ));
+    assert_eq!(assets.get("extra"), None);
+}
+
 #[test]
 fn exact_total_budget_and_missing_names() {
     let mut assets = Assets::new(5);

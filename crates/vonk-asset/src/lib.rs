@@ -1,5 +1,8 @@
 //! Named byte resources with a shared payload budget.
 //!
+//! Use `Assets::insert` when the bytes are already in memory. Use `Assets::load`
+//! for a reader so the remaining payload budget also limits the read.
+//!
 //! ```
 //! use vonk_asset::Assets;
 //!
@@ -13,6 +16,11 @@
 #![forbid(unsafe_code)]
 
 use std::{collections::HashMap, error::Error, fmt, io};
+
+mod catalog;
+mod package;
+pub use catalog::{Catalog, Dependencies, FileWatch, Handle, LoadError, read_async};
+pub use package::{Entry, Package, PackageError, Source, compress_package, expand_package, pack};
 
 /// A resource could not be installed. Existing entries and the budget are unchanged.
 #[derive(Debug)]
@@ -85,10 +93,16 @@ impl Assets {
     /// for any reader failure, including interruption.
     pub fn load(&mut self, name: &str, mut reader: impl io::Read) -> Result<(), AssetError> {
         self.check_name(name)?;
+        let bytes = Self::read_bounded(&mut reader, self.remaining)?;
+        self.install(name, bytes.into_boxed_slice());
+        Ok(())
+    }
+
+    fn read_bounded(mut reader: impl io::Read, limit: usize) -> Result<Vec<u8>, AssetError> {
         let mut bytes = Vec::new();
         let mut chunk = [0; 8192];
         loop {
-            let available = self.remaining - bytes.len();
+            let available = limit - bytes.len();
             let size = chunk.len().min(available.saturating_add(1));
             let buffer = &mut chunk[..size];
             let n = reader.read(buffer).map_err(AssetError::Read)?;
@@ -106,8 +120,7 @@ impl Assets {
             }
             bytes.extend_from_slice(data);
         }
-        self.install(name, bytes.into_boxed_slice());
-        Ok(())
+        Ok(bytes)
     }
 
     /// Borrows an installed payload, returning `None` for an unknown name.

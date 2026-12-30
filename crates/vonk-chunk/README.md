@@ -24,6 +24,9 @@ assert_eq!(chunks.drain_dirty(), [key]);
 assert!(chunks.get(key).is_none());
 ```
 
+Keep a mesh cache keyed by chunk coordinates. After `drain_dirty`, look up each
+key again before rebuilding: an unloaded chunk needs its old mesh removed.
+
 ## Coordinates and rebuilds
 
 `new` returns `None` unless the side length in cells is positive. `locate`
@@ -40,3 +43,11 @@ change should trigger a rebuild.
 order. For each key, call `get` to rebuild from the latest payload or discard
 cached data if the chunk is absent. Repeated edits, including an unload and
 reload, produce one key per drain.
+
+## Integration and checks
+
+For `vonk_core::chunk`, enable `chunk` on `vonk-core`.
+
+```sh
+cargo test --locked -p vonk-chunk
+```

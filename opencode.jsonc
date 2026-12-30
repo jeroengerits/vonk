@@ -1,0 +1,32 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "policies": [
+    { "action": "mcp.use", "resource": "toolbox", "effect": "deny" },
+    { "action": "mcp.use", "resource": "herd", "effect": "deny" },
+    { "action": "mcp.use", "resource": "playwright", "effect": "deny" },
+    { "action": "mcp.use", "resource": "sequential-thinking", "effect": "deny" }
+  ],
+  "permissions": [
+    { "action": "skill", "resource": "context7:context7-mcp", "effect": "deny" },
+    { "action": "skill", "resource": "codebase-memory-mcp", "effect": "deny" },
+    { "action": "skill", "resource": "rust-best-practices", "effect": "deny" },
+    { "action": "skill", "resource": "rust-mcp-server-generator", "effect": "deny" },
+    { "action": "skill", "resource": "threejs-*", "effect": "deny" },
+    { "action": "skill", "resource": "firecrawl*", "effect": "deny" },
+    { "action": "skill", "resource": "laravel-*", "effect": "deny" },
+    { "action": "skill", "resource": "deploying-to-cloud", "effect": "deny" },
+    { "action": "skill", "resource": "filament-*", "effect": "deny" },
+    { "action": "skill", "resource": "python-*", "effect": "deny" },
+    { "action": "skill", "resource": "tailwind-*", "effect": "deny" },
+    { "action": "skill", "resource": "shopify", "effect": "deny" },
+    { "action": "skill", "resource": "frontend-design", "effect": "deny" },
+    { "action": "skill", "resource": "impeccable", "effect": "deny" },
+    { "action": "skill", "resource": "playwright-mcp", "effect": "deny" },
+    { "action": "skill", "resource": "chrome-devtools-mcp", "effect": "deny" },
+    { "action": "skill", "resource": "toolbox-mcp", "effect": "deny" },
+    { "action": "skill", "resource": "apify-mcp", "effect": "deny" },
+    { "action": "skill", "resource": "ucp", "effect": "deny" },
+    { "action": "skill", "resource": "stageshow", "effect": "deny" },
+    { "action": "skill", "resource": "w3c-compliant", "effect": "deny" }
+  ]
+}

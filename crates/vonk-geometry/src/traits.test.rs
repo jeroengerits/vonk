@@ -4,6 +4,70 @@
 //! Point, vector and interval cases ensure that importing a query trait adds
 //! the advertised operations to types defined in `vonk_math`.
 
+#[test]
+fn disk_and_box_traits_distinguish_signed_distance_and_endpoint_contact() {
+    use vonk_geometry::*;
+    use vonk_math::*;
+    let disk = Circle::try_new(Point2::ORIGIN, 1.).unwrap();
+    let p = Point2::new(0.5, 0.25);
+    let other = Circle::try_new(Point2::new(3., 0.), 1.).unwrap();
+    let bounds = Aabb2::try_new(Point2::ORIGIN, Point2::new(2., 2.)).unwrap();
+    let shifted = Aabb2::try_new(Point2::new(1., -1.), Point2::new(3., 1.)).unwrap();
+    let ray = Ray2::try_new(Point2::new(-2., 0.), Vector2::X).unwrap();
+    assert_eq!(
+        BoundingVolume::bounding_volume(&disk),
+        Aabb2::try_new(Point2::new(-1., -1.), Point2::new(1., 1.))
+    );
+    assert_eq!(Centroid::centroid(&disk), Point2::ORIGIN);
+    assert_eq!(Centroid::centroid(&other), Point2::new(3., 0.));
+    assert_eq!(ClosestPoint::closest_point(&disk, p), p);
+    assert_eq!(
+        ClosestPoint::closest_point(&disk, other.center()),
+        Point2::new(1., 0.)
+    );
+    assert!(Contains::contains_target(&disk, &p));
+    assert!(!Contains::contains_target(&disk, &other.center()));
+    assert_eq!(Distance::distance_to(&disk, &p), 0.);
+    assert_eq!(Distance::distance_to(&disk, &other.center()), 2.);
+    assert_eq!(
+        Intersection::intersection_with(&bounds, &shifted),
+        Aabb2::try_new(Point2::new(1., 0.), Point2::new(2., 1.))
+    );
+    assert!(!Intersects::intersects_with(&disk, &other));
+    assert!(Intersects::intersects_with(&disk, &disk));
+    assert_eq!(RayCast::ray_cast(&disk, ray), Some(1.));
+    let u = UnitInterval::try_new(0.25).unwrap();
+    assert_eq!(
+        SampleInterior::sample_interior(&bounds, [u, UnitInterval::try_new(0.75).unwrap()]),
+        Some(Point2::new(0.5, 1.5))
+    );
+    let edge = SampleSurface::sample_surface(&bounds, u).unwrap();
+    assert!(bounds.contains(edge) && [edge.x, edge.y].iter().any(|&v| v == 0. || v == 2.));
+    assert_eq!(
+        ShapeCast::shape_cast(&disk, &other, Vector2::X)
+            .unwrap()
+            .get(),
+        1.
+    );
+    assert_eq!(ShapeCast::shape_cast(&disk, &other, -Vector2::X), None);
+    assert!(SignedDistance::signed_distance(&disk, p).approx_eq(5_f32.sqrt() / 4. - 1.));
+    assert_eq!(
+        SupportMap::support_point(&disk, UnitVector2::try_new(Vector2::X).unwrap()),
+        Some(Point2::new(1., 0.))
+    );
+    assert_eq!(
+        Transformable::try_transform(&disk, &Isometry2::IDENTITY),
+        Some(disk)
+    );
+    assert_eq!(
+        Transformable::try_transform(&disk, &Isometry2::new(3. * Vector2::X, Rotation2::IDENTITY)),
+        Some(other)
+    );
+    let ball = Sphere::try_new(Point3::ORIGIN, 1.).unwrap();
+    assert!(SurfaceArea::surface_area(&ball).approx_eq(4. * PI));
+    assert!(Volume::volume(&ball).approx_eq(4. * PI / 3.));
+}
+
 use vonk_geometry::{
     Aabb2, Aabb3, BoundingVolume, Capsule2, Capsule3, Centroid, Circle, ClosestPoint, Cone,
     Contains, ConvexPolygon, ConvexPolyhedron, Cylinder, Distance, Ellipse, Ellipsoid, Frustum,

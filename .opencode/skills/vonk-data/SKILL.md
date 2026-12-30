@@ -5,6 +5,14 @@ description: Check Vonk settings, asset limits, CRC-32C, schema migrations, tran
 
 # Check data before and after failure
 
+For [VPAK archives](../../../crates/vonk-asset/README.md#package-a-scene),
+run `bash scripts/verify.sh --package vonk-asset --test package`. Compare
+reordered inputs byte for byte. Test malformed references with a valid
+checksum separately from damaged payloads.
+For VPKZ check the compressed read limit and expanded budget separately.
+Run the [cooked gallery](../../../crates/vonk-core/README.md#cooked-scene)
+with `gltf` disabled on the load side and compare every RGBA byte.
+
 For persistence failures use an isolated directory and capture the last committed bytes, version and revision. Run these checks from the workspace root as applicable:
 
 - **Migrations:** Compare a contiguous upgrade with a missing step, malformed source and oversized result. Check that the source version and bytes survive rejection. Run `cargo test --locked -p vonk-serialization --test migration`.

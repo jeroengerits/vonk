@@ -5,6 +5,36 @@ use vonk_snap::{nearest_segment, nearest_vertex, snap_angle, snap_direction, sna
 const TOLERANCE: f32 = 1e-6;
 const ORIGIN: Point2 = Point2::new(0., 0.);
 
+#[path = "../tests/support/path.rs"]
+mod path;
+
+#[test]
+fn mirrored_legs_keep_the_first_vertex_and_projection_at_distinct_radii() {
+    let mut points = path::open_arch();
+    assert_eq!(points.len(), 64);
+    for x in [-3., 3.] {
+        assert_eq!(nearest_vertex(ORIGIN, &points, 4.99), None);
+        assert_eq!(nearest_segment(ORIGIN, &points, 2.99), None);
+        for extra in [0., 0.01] {
+            let vertex = nearest_vertex(ORIGIN, &points, 5. + extra).unwrap();
+            assert_eq!((vertex.index, vertex.point), (30, Point2::new(x, -4.)));
+            let hit = nearest_segment(ORIGIN, &points, 3. + extra).unwrap();
+            assert_eq!(
+                (hit.segment, hit.t, hit.point),
+                (30, 0.25, Point2::new(x, 0.))
+            );
+        }
+        points.reverse();
+    }
+    assert_eq!(nearest_segment(ORIGIN, &points, 0.), None);
+    points.push(points[0]);
+    let closing = nearest_segment(ORIGIN, &points, 0.).unwrap();
+    assert_eq!(
+        (closing.segment, closing.t, closing.point),
+        (63, 0.5, ORIGIN)
+    );
+}
+
 #[test]
 fn grid_rounds_midpoints_away_from_zero() {
     assert_eq!(

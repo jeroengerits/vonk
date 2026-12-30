@@ -29,3 +29,10 @@ path = "src/fixed.test.rs"
 name = "deadline"
 test = true
 harness = false
+
+[dev-dependencies]
+criterion.workspace = true
+
+[[bench]]
+name = "vonk-time"
+harness = false

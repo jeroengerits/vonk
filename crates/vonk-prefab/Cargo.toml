@@ -9,12 +9,17 @@ description = "Reusable nested ECS component templates"
 [lints]
 workspace = true
 
+[features]
+document = ["dep:serde", "dep:serde_json"]
+
 [dependencies]
+serde = { version = "1", features = ["derive"], optional = true }
+serde_json = { version = "1", optional = true }
 vonk-ecs.workspace = true
 vonk-hierarchy.workspace = true
 
 [dev-dependencies]
-criterion = { version = "0.8", default-features = false, features = ["cargo_bench_support"] }
+criterion.workspace = true
 
 [[bench]]
 name = "vonk-prefab"
@@ -23,3 +28,8 @@ harness = false
 [[test]]
 name = "lib"
 path = "src/lib.test.rs"
+
+[[test]]
+name = "document"
+path = "src/document.test.rs"
+required-features = ["document"]

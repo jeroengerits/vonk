@@ -3,6 +3,86 @@
 //!
 //! A triangulation of a concave outline must leave the indentation empty.
 
+#[test]
+fn square_clipping_removes_the_right_half() {
+    use vonk_geometry::*;
+    use vonk_math::*;
+    let points = [
+        Point2::ORIGIN,
+        Point2::new(2., 0.),
+        Point2::new(2., 2.),
+        Point2::new(0., 2.),
+    ];
+    let convex = ConvexPolygon::try_new(points.to_vec()).unwrap();
+    let polygon = Polygon::try_new(points.to_vec()).unwrap();
+    let q = Point2::new(0.5, 0.5);
+    let outside = Point2::new(3., 0.5);
+    let ray = Ray2::try_new(Point2::new(-1., 0.5), Vector2::X).unwrap();
+    macro_rules! square {
+        ($shape:expr) => {{
+            let shape = &$shape;
+            assert_eq!(shape.vertices(), points);
+            assert_eq!(shape.area(), 4.);
+            assert!(shape.contains(q) && shape.contains(points[2]) && !shape.contains(outside));
+            assert_eq!(shape.closest_point(q), q);
+            assert_eq!(shape.closest_point(outside), Point2::new(2., 0.5));
+            assert_eq!(shape.distance(q), 0.);
+            assert_eq!(shape.distance(outside), 1.);
+            assert_eq!(shape.ray_intersection(ray), Some(1.));
+            assert_eq!(
+                shape.transformed(Isometry2::IDENTITY).unwrap().vertices(),
+                points
+            );
+            let moved = shape
+                .transformed(Isometry2::new(Vector2::X, Rotation2::IDENTITY))
+                .unwrap();
+            assert!(!moved.contains(q) && moved.contains(outside));
+        }};
+    }
+    square!(polygon);
+    square!(convex);
+    let hull = ConvexPolygon::try_from_points(&points).unwrap();
+    assert_eq!(hull.vertices().len(), 4);
+    assert!(points.iter().all(|p| hull.vertices().contains(p)));
+    let rect = convex.minimum_area_rectangle().unwrap();
+    assert_eq!(rect.center(), Point2::new(1., 1.));
+    assert_eq!(rect.half_extents(), Vector2::ONE);
+    let triangles = polygon.triangulate().unwrap();
+    assert_eq!(triangles.len(), 2);
+    let mut edges = std::collections::BTreeMap::new();
+    for [a, b, c] in triangles {
+        assert_eq!(
+            Triangle2::try_new(points[a], points[b], points[c])
+                .unwrap()
+                .area(),
+            2.
+        );
+        for (u, v) in [(a, b), (b, c), (c, a)] {
+            *edges.entry((u.min(v), u.max(v))).or_insert(0) += if u < v { 1 } else { -1 };
+        }
+    }
+    edges.retain(|_, count| *count != 0);
+    assert_eq!(
+        edges,
+        std::collections::BTreeMap::from([((0, 1), 1), ((1, 2), 1), ((2, 3), 1), ((0, 3), -1)])
+    );
+    let window = ConvexPolygon::try_new(vec![
+        points[0],
+        Point2::new(1., 0.),
+        Point2::new(1., 2.),
+        points[3],
+    ])
+    .unwrap();
+    let pieces = polygon.clip_by(&window).unwrap();
+    assert_eq!(pieces.iter().map(ConvexPolygon::area).sum::<f32>(), 2.);
+    assert!(
+        pieces
+            .iter()
+            .flat_map(|p| p.vertices())
+            .all(|&v| window.contains(v))
+    );
+}
+
 use vonk_geometry::{
     BoundingVolume, Centroid, ClosestPoint, Contains, ConvexPolygon, Distance, GeometryError, Obb2,
     Polygon, Ray2, RayCast, SupportMap, Transformable,

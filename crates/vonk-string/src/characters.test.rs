@@ -3,6 +3,19 @@
 
 use vonk_string::{reverse_chars, slice_chars, truncate_chars};
 
+#[test]
+fn borrowed_ranges_and_reversal_count_the_accent_separately() {
+    let text = "aé中e\u{301}🚀Z";
+    let middle = slice_chars(text, 1..5).unwrap();
+    assert_eq!(middle, "é中e\u{301}");
+    assert!(std::ptr::eq(middle, &text[1..9]));
+    let prefix = truncate_chars(text, 4);
+    assert_eq!(prefix, "aé中e");
+    assert!(std::ptr::eq(prefix, &text[..7]));
+    assert_eq!(slice_chars(text, 4..5), Some("\u{301}"));
+    assert_eq!(reverse_chars(text), "Z🚀\u{301}e中éa");
+}
+
 /// Uses scalar offsets at multibyte boundaries, including the empty end slice.
 #[test]
 fn slices_use_character_offsets_and_allow_the_end_boundary() {

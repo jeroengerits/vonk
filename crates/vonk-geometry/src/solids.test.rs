@@ -13,6 +13,7 @@ fn box_and_ball_casts_share_closed_motion_limits() {
         Aabb3::try_new(Point3::new(x - 1., -1., -1.), Point3::new(x + 1., 1., 1.)).unwrap()
     };
     for (dx, expected) in [
+        (4., Some(0.5)),
         (2., Some(1.)),
         (1., None),
         (f64::NAN, None),
@@ -45,6 +46,147 @@ fn wide_ball_cast_preserves_nearby_times() {
     let b = Sphere::try_new(Point3::new(3., 0., 0.), 1.).unwrap();
     assert!(a.shape_cast_f64(&b, [2.00000001, 0., 0.]).unwrap() < 0.5);
     assert_eq!(a.shape_cast_f64(&b, [0.999999999, 0., 0.]), None);
+}
+
+#[test]
+fn radial_queries_distinguish_caps_tangency_and_unequal_radii() {
+    use vonk_geometry::*;
+    use vonk_math::*;
+    macro_rules! radial {
+        ($p:ident,$v:ident,$ball:ident,$oval:ident,$seg:ident,$capsule:ident,$ray:ident,$iso:ident,$rotation:ident,$last:expr,$radii:expr,$delta:expr,$hit:expr,$oval_hit:expr) => {{
+            let o = $p::ORIGIN;
+            let x = $v::X;
+            let q = o + 0.5 * $v::ONE;
+            let ray = $ray::try_new(q - 1.5 * x, x).unwrap();
+            let pose = $iso::new(4. * x, $rotation::IDENTITY);
+            let ball = $ball::try_new(o, 1.).unwrap();
+            assert!($ball::try_new(o, -1.).is_none());
+            assert_eq!(ball.center(), o);
+            assert_eq!(ball.radius(), 1.);
+            let target = $ball::try_new(o + 4. * x, 1.).unwrap();
+            assert!(ball.intersects($ball::try_new(o + 2. * $last, 1.).unwrap()));
+            assert!(!ball.intersects(target));
+            assert_eq!(ball.shape_cast_f64(&target, $delta), Some(0.5));
+            assert_eq!(target.shape_cast_f64(&ball, $delta), None);
+            assert_eq!(ball.transformed($iso::IDENTITY), Some(ball));
+            assert_eq!(ball.transformed(pose), Some(target));
+            assert!(ball.contains(q) && !ball.contains(o + 2. * x));
+            assert_eq!(ball.closest_point(q), q);
+            assert_eq!(ball.distance(q), 0.);
+            assert_eq!(ball.closest_point(o + 2. * x), o + x);
+            assert_eq!(ball.distance(o + 2. * x), 1.);
+            assert!(ball.ray_intersection(ray).unwrap().approx_eq($hit));
+            let segment = $seg::try_new(o, o + 2. * x).unwrap();
+            let cap = $capsule::try_new(segment, 1.).unwrap();
+            assert!($capsule::try_new(segment, -1.).is_none());
+            assert_eq!(cap.radius(), 1.);
+            assert_eq!(cap.axis(), segment);
+            assert!(cap.contains(q) && !cap.contains(o + 4. * x));
+            assert_eq!(cap.closest_point(q), q);
+            assert_eq!(cap.distance(q), 0.);
+            assert_eq!(cap.closest_point(o + 4. * x), o + 3. * x);
+            assert_eq!(cap.distance(o + 4. * x), 1.);
+            assert!(cap.ray_intersection(ray).unwrap().approx_eq($hit));
+            assert_eq!(cap.transformed($iso::IDENTITY), Some(cap));
+            assert_eq!(cap.transformed(pose).unwrap().axis().end(), o + 6. * x);
+            let oval = $oval::try_new(o, $radii).unwrap();
+            assert_eq!(oval.center(), o);
+            assert_eq!(oval.radii(), $radii);
+            let boundary = o + $radii.component_mul($last);
+            let exterior = boundary + $last;
+            assert!(oval.contains(boundary) && !oval.contains(exterior));
+            assert_eq!(oval.closest_point(exterior), boundary);
+            assert_eq!(oval.distance(exterior), 1.);
+            assert!(oval.ray_intersection(ray).unwrap().approx_eq($oval_hit));
+        }};
+    }
+    radial!(
+        Point2,
+        Vector2,
+        Circle,
+        Ellipse,
+        LineSegment2,
+        Capsule2,
+        Ray2,
+        Isometry2,
+        Rotation2,
+        Vector2::X,
+        Vector2::new(1., 2.),
+        [4., 0.],
+        1. - 0.75_f32.sqrt(),
+        1. - (15_f32 / 16.).sqrt()
+    );
+    radial!(
+        Point3,
+        Vector3,
+        Sphere,
+        Ellipsoid,
+        LineSegment3,
+        Capsule3,
+        Ray3,
+        Isometry3,
+        Rotation3,
+        Vector3::Z,
+        Vector3::new(1., 2., 3.),
+        [4., 0., 0.],
+        1. - 0.5_f32.sqrt(),
+        1. - (131_f32 / 144.).sqrt()
+    );
+    let ellipse = Ellipse::try_new(Point2::ORIGIN, Vector2::new(1., 2.)).unwrap();
+    let outside = Point2::new(0., 3.);
+    assert!(ellipse.contains(Point2::new(0., 2.)));
+    assert!(!ellipse.contains(outside));
+    assert_eq!(ellipse.closest_point(outside), Point2::new(0., 2.));
+    assert_eq!(ellipse.distance(outside), 1.);
+    assert!(ellipse.area().approx_eq(2. * PI));
+    let ellipsoid = Ellipsoid::try_new(Point3::ORIGIN, Vector3::new(1., 2., 3.)).unwrap();
+    assert!(ellipsoid.volume().approx_eq(8. * PI));
+    let disk = Circle::try_new(Point2::ORIGIN, 1.).unwrap();
+    assert!(disk.area().approx_eq(PI));
+    assert_eq!(
+        disk.ray_intersection(Ray2::try_new(Point2::new(-2., 0.), Vector2::X).unwrap()),
+        Some(1.)
+    );
+    assert!(
+        Sphere::try_new(Point3::ORIGIN, 1.)
+            .unwrap()
+            .volume()
+            .approx_eq(4. * PI / 3.)
+    );
+}
+
+#[test]
+fn axial_solids_share_a_base_but_only_one_tapers() {
+    use vonk_geometry::*;
+    use vonk_math::*;
+    let x = Vector3::X;
+    let axis = LineSegment3::try_new(Point3::ORIGIN, Point3::ORIGIN + 2. * x).unwrap();
+    let q = Point3::new(0.5, 0.5, 0.5);
+    let ray = Ray3::try_new(q - 1.5 * x, x).unwrap();
+    let outside = Point3::ORIGIN + 3. * x;
+    macro_rules! axial {
+        ($shape:ident,$volume:expr,$upper:expr) => {{
+            let body = $shape::try_new(axis, 1.).unwrap();
+            assert!($shape::try_new(axis, -1.).is_none());
+            assert_eq!(body.axis(), axis);
+            assert_eq!(body.radius(), 1.);
+            assert!(body.contains(q));
+            assert_eq!(body.contains(q + x), $upper);
+            assert_eq!(body.closest_point(q), q);
+            assert_eq!(body.distance(q), 0.);
+            assert_eq!(body.closest_point(outside), axis.end());
+            assert_eq!(body.distance(outside), 1.);
+            assert_eq!(body.ray_intersection(ray), Some(1.));
+            assert!(body.volume().approx_eq($volume));
+            assert_eq!(body.transformed(Isometry3::IDENTITY), Some(body));
+            let moved = body
+                .transformed(Isometry3::new(x, Rotation3::IDENTITY))
+                .unwrap();
+            assert_eq!(moved.axis().end(), outside);
+        }};
+    }
+    axial!(Cylinder, 2. * PI, true);
+    axial!(Cone, 2. * PI / 3., false);
 }
 
 use vonk_geometry::{

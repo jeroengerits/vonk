@@ -58,3 +58,21 @@ mod size3 {
         assert_eq!(size.to_vector(), v);
     }
 }
+
+#[test]
+fn float_extents_preserve_order_and_require_two_positive_axes() {
+    let area = Size2::from_array([1.25_f32, 2.5]);
+    assert_eq!((area.width, area.height), (1.25, 2.5));
+    assert_eq!(Size2::new(1.25_f32, 2.5).to_array(), [1.25, 2.5]);
+    assert!(!area.is_empty());
+    for invalid in [0., -1., f32::NAN] {
+        assert!(Size2::new(invalid, 2.5).is_empty());
+        assert!(Size2::new(1.25, invalid).is_empty());
+    }
+    assert!(!Size2::new(f32::INFINITY, 2.5).is_empty());
+    let volume = Size3::from_array([1.25_f32, 2.5, 3.75]);
+    assert_eq!(
+        (volume.width, volume.height, volume.depth),
+        (1.25, 2.5, 3.75)
+    );
+}

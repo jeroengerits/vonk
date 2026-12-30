@@ -1,5 +1,9 @@
 //! Convex collision queries in world space.
 //!
+//! Use `Query::distance` for the current gap and `Query::shape_cast_vector` to
+//! test a proposed displacement. A cast fraction scales that displacement;
+//! multiply by the step duration to get elapsed time.
+//!
 //! ```
 //! use vonk_collision::Query;
 //! use vonk_geometry::Circle;

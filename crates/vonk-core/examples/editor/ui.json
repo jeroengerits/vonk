@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "nodes": [
+    {"depth":0,"components":{
+      "name":"Launch menu",
+      "ui":{"flow":"Free","items":[
+        {"kind":"Label","text":"FLIGHT SETTINGS","x":120,"y":68,"width":320,"height":40,"value":0},
+        {"kind":"Text","text":"PILOT 01","x":120,"y":128,"width":320,"height":48,"value":0},
+        {"kind":"Slider","text":"THRUST","x":120,"y":192,"width":320,"height":56,"value":75},
+        {"kind":"Button","text":"LAUNCH","x":120,"y":284,"width":152,"height":48,"value":0},
+        {"kind":"Button","text":"RETURN","x":288,"y":284,"width":152,"height":48,"value":0}
+      ]}
+    }}
+  ]
+}

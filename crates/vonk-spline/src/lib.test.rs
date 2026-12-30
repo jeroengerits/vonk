@@ -4,6 +4,63 @@ use vonk_spline::{MAX_SUBDIVISIONS, Segment2};
 const TOLERANCE: f64 = 1e-5;
 const P: fn(f32, f32) -> Point2 = Point2::new;
 
+#[path = "../tests/support/road.rs"]
+mod road;
+
+fn check_point(point: Point2, (x, y): (f64, f64)) {
+    assert!(
+        (f64::from(point.x) - x).abs() < TOLERANCE,
+        "{point:?} vs ({x}, {y})"
+    );
+    assert!(
+        (f64::from(point.y) - y).abs() < TOLERANCE,
+        "{point:?} vs ({x}, {y})"
+    );
+}
+
+#[test]
+fn shared_controls_give_distinct_positions_and_unnormalized_derivatives() {
+    for (curve, position, (dx, dy)) in [
+        (road::BEZIER, (1.058788, 3.564729), (14.7972, 3.9051)),
+        (road::CATMULL_ROM, (2.159394, 5.1584145), (6.3986, 3.28255)),
+    ] {
+        check_point(curve.position(0.37).unwrap(), position);
+        let tangent = curve.tangent(0.37).unwrap();
+        assert!((f64::from(tangent.x) - dx).abs() < TOLERANCE);
+        assert!((f64::from(tangent.y) - dy).abs() < TOLERANCE);
+    }
+}
+
+#[test]
+fn uneven_roads_sample_both_lanes_at_a_fraction_of_chord_length() {
+    for (curve, chord, length, center, left, right) in [
+        (
+            road::BEZIER,
+            197_f64.sqrt(),
+            16.078728472,
+            (1.29453310, 3.62409107),
+            (0.94497001, 5.08279106),
+            (1.64409618, 2.16539109),
+        ),
+        (
+            road::CATMULL_ROM,
+            40_f64.sqrt(),
+            6.492126154,
+            (2.11622530, 5.13621066),
+            (1.42873934, 6.46938847),
+            (2.80371126, 3.80303286),
+        ),
+    ] {
+        assert!((curve.arc_length_table(1).unwrap().length() - chord).abs() < TOLERANCE);
+        let arc = curve.arc_length_table(64).unwrap();
+        assert!((arc.length() - length).abs() < TOLERANCE);
+        let distance = arc.length() * 0.37;
+        check_point(arc.sample(distance, 0.).unwrap(), center);
+        check_point(arc.sample(distance, 1.5).unwrap(), left);
+        check_point(arc.sample(distance, -1.5).unwrap(), right);
+    }
+}
+
 fn arch() -> Segment2 {
     Segment2::CubicBezier([P(0., 0.), P(0., 2.), P(2., 2.), P(2., 0.)])
 }

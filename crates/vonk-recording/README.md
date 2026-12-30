@@ -1,5 +1,7 @@
 # vonk-recording
 
+Save confirmed simulation batches, snapshots and replay ranges in memory or\nin a SQLite database. For `vonk_core::recording`, enable `session` on `vonk-core`.
+
 ## Recording a confirmed run
 
 Fix input order before simulation. Append one batch per tick and update
@@ -50,12 +52,16 @@ run(store.as_mut())?;
 # Ok::<(), Box<dyn std::error::Error>>(())
 ```
 
+Use an in-memory store to test playback. Enable `sqlite` on `vonk-recording`
+when the stream must survive process exit. Keep the game codec version separate
+from the storage schema.
+
 ## Saving and reopening a session
 
 ```sh
-cargo run -p vonk-recording --example record_replay
-cargo run -p vonk-recording --no-default-features --example save_load -- memory
-cargo run -p vonk-recording --features sqlite --example save_load -- sqlite
+cargo run --locked -p vonk-recording --example record_replay
+cargo run --locked -p vonk-recording --no-default-features --example save_load -- memory
+cargo run --locked -p vonk-recording --features sqlite --example save_load -- sqlite
 ```
 
 Both commands use a new temporary directory. They export revision 1 and a
@@ -145,7 +151,7 @@ install an imported prefix and its saves atomically. Add the constructor to
 `each` in `src/store.test.rs`. Run the following from the workspace:
 
 ```sh
-cargo test -p vonk-recording --no-default-features
-cargo test -p vonk-recording --features sqlite --test store --test sqlite_recovery
-cargo test -p vonk-recording --features sqlite --test backend_parity
+cargo test --locked -p vonk-recording --no-default-features
+cargo test --locked -p vonk-recording --features sqlite --test store --test sqlite_recovery
+cargo test --locked -p vonk-recording --features sqlite --test backend_parity
 ```

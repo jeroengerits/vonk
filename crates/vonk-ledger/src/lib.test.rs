@@ -1,5 +1,71 @@
 use vonk_ledger::{AccountId, Ledger, LedgerError, Transaction::*};
 
+#[path = "../tests/support/postings.rs"]
+mod postings;
+
+#[test]
+fn each_posting_updates_only_its_accounts_and_appends_one_entry() {
+    use postings::{CASH, ENTRIES, FEES, RESERVE};
+
+    let mut ledger = Ledger::new();
+    assert!(ledger.journal().is_empty());
+    for account in [CASH, RESERVE, FEES] {
+        assert_eq!(ledger.balance(account), None);
+    }
+    let balances = [
+        [Some(500), None, None],
+        [Some(500), Some(0), None],
+        [Some(500), Some(0), Some(10)],
+        [Some(550), Some(0), Some(10)],
+        [Some(535), Some(0), Some(10)],
+        [Some(0), Some(535), Some(10)],
+    ];
+    for (index, entry) in ENTRIES.into_iter().enumerate() {
+        ledger.apply(entry).unwrap();
+        assert_eq!(
+            [
+                ledger.balance(CASH),
+                ledger.balance(RESERVE),
+                ledger.balance(FEES)
+            ],
+            balances[index]
+        );
+        assert_eq!(ledger.journal(), &ENTRIES[..=index]);
+    }
+}
+
+#[test]
+fn replay_requires_income_before_the_full_balance_transfer() {
+    use postings::{CASH, ENTRIES, FEES, RESERVE};
+
+    let ledger = Ledger::from_journal(&ENTRIES).unwrap();
+    assert_eq!(ledger.balance(CASH), Some(0));
+    assert_eq!(ledger.balance(RESERVE), Some(535));
+    assert_eq!(ledger.balance(FEES), Some(10));
+    assert_eq!(ledger.balance(UNKNOWN), None);
+    assert_eq!(ledger.journal(), ENTRIES);
+
+    let mut reordered = ENTRIES;
+    reordered.swap(3, 5);
+    assert_eq!(
+        Ledger::from_journal(&reordered),
+        Err(LedgerError::InsufficientFunds(CASH))
+    );
+    let mut before = Ledger::from_journal(&ENTRIES[..5]).unwrap();
+    let original = before.clone();
+    assert_eq!(
+        before.apply(Transfer {
+            from: CASH,
+            to: RESERVE,
+            amount: 536
+        }),
+        Err(LedgerError::InsufficientFunds(CASH))
+    );
+    assert_eq!(before, original);
+    before.apply(ENTRIES[5]).unwrap();
+    assert_eq!(before, ledger);
+}
+
 const A: AccountId = AccountId(17);
 const B: AccountId = AccountId(3);
 const UNKNOWN: AccountId = AccountId(0);

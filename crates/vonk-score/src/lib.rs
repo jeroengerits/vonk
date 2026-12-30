@@ -1,5 +1,8 @@
 //! Compare points or times and persist personal records.
 //!
+//! Use `Order::Lowest` for elapsed time and `Order::Highest` for points. Keep
+//! the same order when recording a personal best and displaying its rank.
+//!
 //! ```
 //! use vonk_score::{rank,Order};
 //! assert_eq!(rank(&[10,20,20],Order::Highest,15),3);

@@ -11,6 +11,70 @@ fn square() -> [Point2; 4] {
     [p(0., 0.), p(4., 0.), p(4., 4.), p(0., 4.)]
 }
 
+fn district_ring() -> [Point2; 5] {
+    [p(0., 0.), p(0., 8.), p(12., 8.), p(9., 4.), p(6., 0.)]
+}
+
+#[test]
+fn clockwise_district_owns_subdivisions_and_includes_the_closing_edge() {
+    let mut ring = district_ring();
+    let district = Region::new(&ring).unwrap();
+    ring.reverse();
+    assert_eq!(district.boundary(), district_ring());
+    assert_eq!(district.area(), 72.);
+    assert_eq!(Region::new(&ring).unwrap().area(), 72.);
+    assert_eq!(district.classify(p(10.5, 6.)), Containment::Boundary);
+    assert_eq!(district.classify(p(10.25, 6.)), Containment::Inside);
+    assert_eq!(district.classify(p(10.75, 6.)), Containment::Outside);
+    assert!(district.contains(p(3., 0.)));
+    assert!(district.contains(p(3., 0.25)));
+    assert!(!district.contains(p(3., -0.25)));
+}
+
+#[test]
+fn exterior_line_points_insert_two_crossings_and_preserve_clockwise_order() {
+    let ring = district_ring();
+    let district = Region::new(&ring).unwrap();
+    let start = p(-15., -1.);
+    let end = p(-7.5, 0.);
+    let (left, right) = district.split(start, end).unwrap();
+    let west = p(0., 1.);
+    let east = p(7.5, 2.);
+    assert_eq!(left.boundary(), [west, ring[1], ring[2], ring[3], east]);
+    assert_eq!(right.boundary(), [ring[0], west, east, ring[4]]);
+    assert_eq!(left.area(), 62.25);
+    assert_eq!(right.area(), 9.75);
+    assert!((left.area() + right.area() - district.area()).abs() < TOLERANCE);
+    let midpoint = p(3.75, 1.5);
+    assert_eq!(district.classify(midpoint), Containment::Inside);
+    for half in [&left, &right] {
+        assert_eq!(half.classify(midpoint), Containment::Boundary);
+        assert!(half.contains(midpoint));
+    }
+    assert!((left.shared_boundary_length(&right) - 57.25_f64.sqrt()).abs() < TOLERANCE);
+    assert_eq!(district.split(end, start), Some((right, left)));
+    assert_eq!(district.boundary(), ring);
+}
+
+#[test]
+fn diagonal_border_counts_both_partial_segments_only_for_disjoint_interiors() {
+    let district = Region::new(&district_ring()).unwrap();
+    let low = p(7.5, 2.);
+    let high = p(10.5, 6.);
+    let neighbor = Region::new(&[low, p(14., 2.), high]).unwrap();
+    assert_eq!(district.shared_boundary_length(&neighbor), 5.);
+    assert_eq!(neighbor.shared_boundary_length(&district), 5.);
+    assert!(district.is_adjacent(&neighbor));
+    assert!(neighbor.is_adjacent(&district));
+
+    let inside = Region::new(&[low, p(4., 2.), high]).unwrap();
+    let touching = Region::new(&[low, p(14., 2.), p(14., 3.)]).unwrap();
+    for other in [inside, touching] {
+        assert_eq!(district.shared_boundary_length(&other), 0.);
+        assert!(!district.is_adjacent(&other));
+    }
+}
+
 #[test]
 fn both_windings_preserve_order_and_include_the_boundary() {
     let mut ring = square();

@@ -20,3 +20,10 @@ path = "src/settings.test.rs"
 [[test]]
 name = "environment"
 path = "src/environment.test.rs"
+
+[dev-dependencies]
+criterion.workspace = true
+
+[[bench]]
+name = "vonk-config"
+harness = false

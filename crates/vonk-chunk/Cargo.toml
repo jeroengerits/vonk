@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 repository.workspace = true
 rust-version.workspace = true
-description = "Chunk: sparse world partition"
+description = "Sparse chunk storage with signed coordinates and dirty tracking"
 
 [lints]
 workspace = true

@@ -60,3 +60,10 @@ path = "src/spatial.test.rs"
 [[test]]
 name = "sweep_and_prune"
 path = "src/sweep_and_prune.test.rs"
+
+[dev-dependencies]
+criterion.workspace = true
+
+[[bench]]
+name = "vonk-spatial"
+harness = false

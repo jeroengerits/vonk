@@ -31,3 +31,14 @@ defines one segment. Repeat the first sample at the end to close a path.
 
 `None` indicates no match, any nonfinite input (including any sample), negative
 radius, nonpositive spacing or increment, a zero direction, or grid overflow.
+
+Try `nearest_vertex` before `nearest_segment` when endpoints should win.
+Reverse that order for a tool that should slide along the closest edge.
+
+## Integration and checks
+
+For `vonk_core::snap`, enable `snap` on `vonk-core`.
+
+```sh
+cargo test --locked -p vonk-snap
+```

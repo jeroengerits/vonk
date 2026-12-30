@@ -5,6 +5,36 @@ description: Investigate Vonk recording and replay divergence, snapshot restorat
 
 # Find the first divergent tick
 
+For [coupled water](../../../crates/vonk-core/README.md#water-simulation),
+run `bash scripts/verify.sh --package vonk-core --features terrain --test water`.
+Checkpoint the basin and all buoys together. Compare liquid volume, wet
+samples, buoy height and velocity after each replayed step.
+
+For [ECS replication](../../../crates/vonk-core/README.md#ecs-replication)
+run `bash scripts/verify.sh --package vonk-core --features replication --test replication`.
+Compare the network ID and registered values after reconnect. Resolve fresh
+local handles after each commit and check the mirror and roster ticks agree.
+
+For world rollback run `bash scripts/verify.sh --package vonk-session --test rollback`
+and `bash scripts/verify.sh --package vonk-core --features ecs,session --test rollback`.
+Compare the first corrected batch with the preceding boundary. An authoritative
+image already includes its own tick; replay starts at the next batch.
+
+For [weather](../../../docs/3d.md#daylight-and-weather), compare the day
+tick and sampled conditions after a midnight crossing and an interrupted
+transition. The `environment` example compares six GPU frames with replay.
+
+For [abilities](../../../crates/vonk-core/README.md#gameplay-abilities), run
+`bash scripts/verify.sh --package vonk-core --features ability --test ability`.
+Compare the base and effective amounts, active tags, cooldowns and expiration
+order before each command. Include empty ticks and rejected commands when
+checking replay with `--features ability,session --example ability`.
+
+For TCP prediction run `bash scripts/verify.sh --package vonk-session --features multiplayer --test multiplayer`.
+Compare the server acknowledgement, pending commands and predicted position.
+Drop a connection after applying input but before reading its acknowledgement;
+verify resumption keeps the entity ID and applies each input once.
+
 Separate live delivery (`vonk-event`), confirmed streams and snapshots (`vonk-recording`) and game playback (`vonk-session`). Compare the same seed and ordered commands along three paths: uninterrupted play, full replay and restoration plus the remaining ticks.
 
 - Log stream identity, revision and tick at the checkpoint. Include an empty batch and a checkpoint exactly at the target. Verify that restoration neither repeats nor skips a tick and that a rejected prefix leaves the active world intact.

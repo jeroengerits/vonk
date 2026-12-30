@@ -1,6 +1,74 @@
 use vonk_time::{Clock, ClockError, ClockState};
 
 #[test]
+fn fractional_clock_distinguishes_sampling_manual_input_and_restoration() {
+    let mut clock = Clock::default();
+    clock.set_scale(750);
+    assert_eq!(clock.sample(100), Ok(0));
+    assert_eq!(clock.sample(103), Ok(2));
+    let base = ClockState {
+        real_ns: 3,
+        elapsed_ns: 2,
+        scale: 750,
+        carry: 250,
+        paused: false,
+    };
+    assert_eq!(clock.state(), base);
+    let mut sampled = clock;
+    let mut manual = clock;
+    assert_eq!(sampled.sample(128), Ok(19));
+    assert_eq!(manual.advance(25), Ok(19));
+    let after = ClockState {
+        real_ns: 28,
+        elapsed_ns: 21,
+        carry: 0,
+        ..base
+    };
+    assert_eq!(sampled.state(), after);
+    assert_eq!(manual.state(), after);
+    assert_eq!(sampled.sample(132), Ok(3));
+    assert_eq!(manual.sample(132), Ok(0));
+    assert_eq!(manual.state(), after);
+
+    let mut slower = clock;
+    slower.set_scale(500);
+    assert_eq!(slower.state(), ClockState { scale: 500, ..base });
+    assert_eq!(slower.sample(104), Ok(0));
+    assert_eq!(slower.state().carry, 750);
+    assert_eq!(slower.sample(105), Ok(1));
+    assert_eq!(slower.state().carry, 250);
+
+    clock.set_paused(true);
+    let saved = ClockState {
+        paused: true,
+        ..base
+    };
+    assert_eq!(clock.state(), saved);
+    assert_eq!(clock.sample(128), Ok(0));
+    assert_eq!(
+        clock.state(),
+        ClockState {
+            real_ns: 28,
+            ..saved
+        }
+    );
+    let mut restored = Clock::from_state(saved).unwrap();
+    assert_eq!(restored.sample(5), Ok(0));
+    assert_eq!(restored.state(), saved);
+    restored.set_paused(false);
+    assert_eq!(restored.sample(6), Ok(1));
+    assert_eq!(
+        restored.state(),
+        ClockState {
+            real_ns: 4,
+            elapsed_ns: 3,
+            carry: 0,
+            ..base
+        }
+    );
+}
+
+#[test]
 fn default_clock_runs_at_real_speed_and_accepts_zero() {
     let mut clock = Clock::default();
     assert_eq!(clock.advance(0), Ok(0));

@@ -23,6 +23,70 @@ const LAST: Producer = Producer {
 
 struct Hit(u8);
 
+#[test]
+fn borrowed_byte_batch_survives_wrong_keys_and_stages_only_on_success() {
+    let step = Step::new(1, 0);
+    let key = Expected::of::<u8>(FIRST);
+    assert_ne!(key, Expected::of::<u16>(FIRST));
+    assert_ne!(key, Expected::of::<u8>(SECOND));
+    let mut bus = EventBus::new();
+    bus.register::<u8>(config(16)).unwrap();
+    let mut out = Outbox::<u8>::new(step, FIRST, 16).unwrap();
+    assert!(out.is_empty());
+    out.push(1).unwrap();
+    assert_eq!(
+        bus.merge(step, &[Expected::of::<u8>(SECOND)], &mut [out.batch()]),
+        Err(MergeError::Unexpected(key))
+    );
+    assert!(!out.is_empty());
+    assert_eq!(bus.remaining_pending::<u8>(), Ok(16));
+    bus.merge(step, &[key], &mut [out.batch()]).unwrap();
+    assert!(out.is_empty());
+    assert_eq!(bus.remaining_pending::<u8>(), Ok(15));
+    let mut cursor = bus.subscribe::<u8>(Start::Now).unwrap();
+    assert_eq!(bus.read(&mut cursor).unwrap().count(), 0);
+    assert_eq!(bus.commit(Step::new(2, 0)), Err(CommitError::InvalidStep));
+    bus.commit(step).unwrap();
+    let event = bus.read(&mut cursor).unwrap().next().unwrap();
+    assert_eq!(
+        (event.step, event.producer, *event.event),
+        (step, Some(FIRST), 1)
+    );
+    for value in 1..=16 {
+        out.push(value).unwrap();
+    }
+    let refused = out.push(17).unwrap_err();
+    assert_eq!((refused.event, refused.reason), (17, PublishReason::Full));
+    assert_eq!(
+        out.drain().collect::<Vec<_>>(),
+        (1..=16).collect::<Vec<_>>()
+    );
+}
+
+#[test]
+fn byte_signal_connections_have_distinct_lifetimes() {
+    let signal = Signal::<u8>::new();
+    signal.emit(&0).unwrap();
+    let log = Rc::new(RefCell::new(Vec::new()));
+    let regular = signal.connect({
+        let log = log.clone();
+        move |value| log.borrow_mut().push(*value)
+    });
+    signal.emit(&1).unwrap();
+    assert_eq!(*log.borrow(), [1]);
+    let once = signal.connect_once({
+        let log = log.clone();
+        move |value| log.borrow_mut().push(*value + 10)
+    });
+    signal.emit(&2).unwrap();
+    assert!(!once.disconnect());
+    signal.emit(&3).unwrap();
+    assert!(regular.disconnect());
+    assert!(!regular.disconnect());
+    signal.emit(&4).unwrap();
+    assert_eq!(*log.borrow(), [1, 2, 12, 3]);
+}
+
 fn config(max_pending: usize) -> ChannelConfig {
     ChannelConfig {
         max_pending,
@@ -428,4 +492,33 @@ fn teardown_releases_captures_before_token_drop() {
     assert_eq!(Rc::strong_count(&captured), 1);
     assert!(!token.disconnect());
     drop(token);
+}
+
+#[test]
+fn queued_bytes_must_be_drained_before_retagging_the_producer() {
+    let step = Step::new(1, 0);
+    let next = Step::new(2, 0);
+    let mut out = Outbox::<u8>::new(step, FIRST, 16).unwrap();
+    assert!(out.is_empty());
+    out.push(7).unwrap();
+    out.push(4).unwrap();
+    assert!(!out.is_empty());
+    assert!(out.begin_step(next).is_err());
+    assert_eq!(out.drain().collect::<Vec<_>>(), [7, 4]);
+    assert!(out.is_empty());
+    out.begin_step(next).unwrap();
+    out.push(9).unwrap();
+    let mut bus = EventBus::new();
+    bus.register::<u8>(config(16)).unwrap();
+    bus.merge(next, &[Expected::of::<u8>(FIRST)], &mut [out.batch()])
+        .unwrap();
+    assert!(out.is_empty());
+    bus.commit(next).unwrap();
+    let mut cursor = bus.subscribe::<u8>(Start::Oldest).unwrap();
+    let records: Vec<_> = bus
+        .read(&mut cursor)
+        .unwrap()
+        .map(|r| (r.step, *r.event))
+        .collect();
+    assert_eq!(records, [(next, 9)]);
 }

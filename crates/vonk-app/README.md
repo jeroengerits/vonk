@@ -23,3 +23,11 @@ tick opens a modal screen. A paused game can still draw its menu.
 Use `Lifecycle` for pause, mute, restart and quit requests independent of
 the clock. For event dispatch and window presentation, see
 [vonk-runtime](../vonk-runtime/README.md).
+
+## Integration and checks
+
+For `vonk_core::app`, enable `platform` on `vonk-core`.
+
+```sh
+cargo test --locked -p vonk-app
+```

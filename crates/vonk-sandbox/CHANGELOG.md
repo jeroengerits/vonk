@@ -4,7 +4,8 @@
 
 ### Added
 
-- [Build instructions](README.md) describing the expected silent exit.
+- [Build instructions](README.md) distinguish the isolated dependency check
+  from the linked executable's expected silent exit.
 
 ## Development history
 

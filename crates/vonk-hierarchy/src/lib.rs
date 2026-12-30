@@ -1,5 +1,9 @@
 //! Parent ECS entities and compose their local [`Affine2`] components on demand.
 //!
+//! Keep local transforms on entities. Resolve the world transform after
+//! reparenting, and handle a missing ancestor before placing a child in the
+//! render list.
+//!
 //! ```
 //! use vonk_ecs::World;
 //! use vonk_hierarchy::{parent, reparent};

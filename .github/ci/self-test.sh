@@ -38,15 +38,15 @@ check_scope() {
     fi
 }
 all=$(bash .github/ci/scope.sh)
-games=(abyss emberfall lantern neon-descent relay ricochet starbounder)
+games=(abyss col-dor emberfall lantern neon-descent relay ricochet second-hand starbounder tidewick)
 for game in "${games[@]}"; do
     check_scope "[\"$game\"]" "games/$game/src/main.rs"
 done
 engine() {
     jq -cn --args '$ARGS.positional | sort' "${games[@]}" vonk-core vonk-sandbox "${@/#/vonk-}"
 }
-check_scope "$(engine checksum debug ecs hierarchy prefab recording score serialization session)" crates/vonk-checksum/src/lib.rs
-check_scope "$(engine camera collision debug ecs field geometry hierarchy math network physics prefab region render runtime snap spatial spline text window)" crates/vonk-math/src/vectors.rs
+check_scope "$(engine asset checksum debug ecs hierarchy prefab recording score serialization session)" crates/vonk-checksum/src/lib.rs
+check_scope "$(engine camera collision debug ecs field geometry hierarchy math network pathfinding physics prefab region render runtime snap spatial spline text window)" crates/vonk-math/src/vectors.rs
 check_scope "$(engine collision debug ecs hierarchy physics prefab spatial)" crates/vonk-spatial/src/bvh.rs
 check_scope "$(engine)" crates/vonk-core/src/lib.rs
 check_scope "$(engine collection string)" crates/vonk-string/src/words.rs crates/vonk-collection/src/lib.rs
@@ -70,7 +70,8 @@ for crate in debug id random; do
     check_scope "$(engine "$crate" ecs hierarchy prefab)" "crates/vonk-$crate/src/lib.rs"
 done
 check_scope "$(engine audio runtime)" crates/vonk-audio/src/lib.rs
-for crate in config asset state ui particle pathfinding runtime score physics prefab scene tilemap \
+check_scope "$(engine debug ecs hierarchy particle prefab render runtime text window)" crates/vonk-particle/src/lib.rs
+for crate in config asset state ui pathfinding runtime score physics prefab scene tilemap \
     camera chunk field flow graph ledger network noise placement region resource routing snap spline terrain; do
     check_scope "$(engine "$crate")" "crates/vonk-$crate/src/lib.rs"
 done

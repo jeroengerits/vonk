@@ -4,6 +4,9 @@
 
 ### Added
 
+- Guidance on synchronizing frame selection and easing. Added a [benchmark
+  target](benches/vonk-animation/main.rs).
+
 - [Frame selection guide](README.md) with a looping walk cycle.
 
 ## Development history

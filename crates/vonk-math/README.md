@@ -7,6 +7,8 @@ See [vonk-geometry](../vonk-geometry/README.md) for shapes and query traits,
 [vonk-spatial](../vonk-spatial/README.md) for indexes and the
 [import guide](../../README.md#imports) for a complete ray query.
 
+For `vonk_core::math`, enable `math` on `vonk-core`.
+
 ## From two points to a direction
 
 Subtract the start point from the target to get a displacement. Normalize it

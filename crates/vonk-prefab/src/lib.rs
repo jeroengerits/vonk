@@ -1,5 +1,9 @@
 //! Build reusable entity trees from cloneable ECS components.
 //!
+//! Treat a prefab as a template. Spawn once per instance and keep the returned
+//! entity for later edits. Use owned component values for state that instances
+//! must change independently.
+//!
 //! ```
 //! use vonk_ecs::World;
 //! use vonk_prefab::Prefab;
@@ -10,6 +14,10 @@
 //! # Ok::<(), vonk_ecs::Error>(())
 //! ```
 #![forbid(unsafe_code)]
+#[cfg(feature = "document")]
+mod document;
+#[cfg(feature = "document")]
+pub use document::{DocumentError, Registry, SceneDocument, SceneNode, Value};
 use std::rc::Rc;
 use vonk_ecs::{Entity, Error, World};
 use vonk_hierarchy::reparent;

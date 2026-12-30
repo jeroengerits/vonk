@@ -36,3 +36,15 @@ Inside the grid, both checks run and report issues in that order.
 
 Use read-only callbacks. The preview reserves no cells. Check `issues` before
 committing and repeat the preview if the grid has changed.
+
+Use the same footprint and rotation for preview and commit. If two builds
+target one site in the same tick, commit the first and preview the second
+against the updated cells.
+
+## Integration and checks
+
+For `vonk_core::placement`, enable `placement` on `vonk-core`.
+
+```sh
+cargo test --locked -p vonk-placement
+```

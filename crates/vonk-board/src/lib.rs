@@ -1,5 +1,9 @@
 //! Discrete board operations on row-major arrays. Coordinates are `(x, y)` from the top left.
 //!
+//! Test the entire footprint with `fits` before writing any cells. After locking
+//! a piece, call `compact_rows` once so surviving rows keep their relative
+//! order.
+//!
 //! ```
 //! let rows = [[0, 0], [1, 0]];
 //! assert!(vonk_board::fits(&rows, [(1, 0), (1, 1)], &0));

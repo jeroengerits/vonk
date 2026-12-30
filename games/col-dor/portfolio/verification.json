@@ -1,0 +1,210 @@
+{
+  "original": {
+    "models": {
+      "peloton.0": [
+        4656,
+        8504
+      ],
+      "scenery.0": [
+        1453,
+        546
+      ],
+      "scenery.1": [
+        4089,
+        1526
+      ],
+      "scenery.2": [
+        1956,
+        696
+      ],
+      "scenery.3": [
+        306,
+        136
+      ],
+      "scenery.4": [
+        529,
+        180
+      ],
+      "scenery.5": [
+        5279,
+        2214
+      ],
+      "scenery.6": [
+        410,
+        176
+      ],
+      "scenery.7": [
+        360,
+        198
+      ],
+      "scenery.8": [
+        88,
+        48
+      ],
+      "scenery.9": [
+        3230,
+        2208
+      ],
+      "scenery.10": [
+        225,
+        84
+      ],
+      "scenery.11": [
+        4,
+        2
+      ],
+      "scenery.12": [
+        134,
+        88
+      ],
+      "scenery.13": [
+        21048,
+        7680
+      ],
+      "supporter.0": [
+        1010,
+        1884
+      ]
+    },
+    "bytes": 565799
+  },
+  "runtime": {
+    "models": {
+      "crowd.0": [
+        148,
+        212
+      ],
+      "group.0": [
+        2067,
+        3292
+      ],
+      "peloton.0": [
+        5256,
+        9502
+      ],
+      "scenery.0": [
+        1166,
+        1074
+      ],
+      "scenery.1": [
+        983,
+        1526
+      ],
+      "scenery.2": [
+        394,
+        696
+      ],
+      "scenery.3": [
+        306,
+        136
+      ],
+      "scenery.4": [
+        400,
+        180
+      ],
+      "scenery.5": [
+        1714,
+        958
+      ],
+      "scenery.6": [
+        234,
+        176
+      ],
+      "scenery.7": [
+        352,
+        198
+      ],
+      "scenery.8": [
+        88,
+        48
+      ],
+      "scenery.9": [
+        5730,
+        4020
+      ],
+      "scenery.10": [
+        281,
+        112
+      ],
+      "scenery.11": [
+        4,
+        2
+      ],
+      "scenery.12": [
+        134,
+        88
+      ],
+      "scenery.13": [
+        4097,
+        7680
+      ],
+      "scenery.14": [
+        1245,
+        996
+      ],
+      "scenery.15": [
+        6920,
+        7495
+      ],
+      "scenery.16": [
+        2511,
+        2920
+      ],
+      "scenery.17": [
+        1053,
+        884
+      ],
+      "scenery.18": [
+        360,
+        700
+      ],
+      "scenery.19": [
+        10927,
+        6026
+      ],
+      "scenery.20": [
+        384,
+        128
+      ],
+      "scenery.21": [
+        2400,
+        800
+      ],
+      "scenery.22": [
+        1368,
+        558
+      ],
+      "scenery.23": [
+        562,
+        256
+      ],
+      "scenery.24": [
+        24,
+        12
+      ],
+      "supporter.0": [
+        1260,
+        2348
+      ]
+    },
+    "bytes": 798397
+  },
+  "peloton": {
+    "meshes": 238,
+    "materials": 15,
+    "collapsed_uv_triangles": 0,
+    "missing_files": []
+  },
+  "scenery": {
+    "meshes": 19,
+    "materials": 73,
+    "collapsed_uv_triangles": 0,
+    "missing_files": []
+  },
+  "verge": {
+    "meshes": 2,
+    "materials": 8,
+    "collapsed_uv_triangles": 0,
+    "missing_files": []
+  }
+}

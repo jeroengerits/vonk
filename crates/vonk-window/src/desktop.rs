@@ -34,6 +34,21 @@ self_cell::self_cell!(
     }
 );
 
+/// Desktop input including committed text and editing keys, in arrival order.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum UiEvent {
+    /// An ordinary platform event.
+    Platform(Event),
+    /// Committed UTF-8 input.
+    Text(String),
+    /// Delete the scalar preceding the caret.
+    Backspace,
+    /// Traverse focus; true for Shift+Tab.
+    Tab(bool),
+    /// Vertical wheel units, positive toward later rows.
+    Wheel(i32),
+}
+
 /// A resizable desktop window owning the process event pump and optional audio queue.
 ///
 /// Create and use a single window on the main thread. Dropping it releases
@@ -60,6 +75,7 @@ pub struct Window {
     #[cfg(feature = "audio")]
     audio: AudioOutput,
     controllers: BTreeMap<u32, GameController>,
+    axes: BTreeMap<(u32, u8), bool>,
     controller_system: Option<sdl2::GameControllerSubsystem>,
     minimized: bool,
     focused: bool,
@@ -117,6 +133,7 @@ impl Window {
             #[cfg(feature = "audio")]
             audio,
             controllers: BTreeMap::new(),
+            axes: BTreeMap::new(),
             controller_system: sdl.game_controller().ok(),
             minimized: false,
             focused: true,
@@ -129,6 +146,29 @@ impl Window {
     /// precede their button transitions. Presses in the letterbox are ignored;
     /// releases still reach the caller so dragging out cannot leave a button held.
     pub fn poll(&mut self) -> Vec<Event> {
+        let mut events = Vec::new();
+        self.drain(|event| {
+            if let UiEvent::Platform(e) = event {
+                events.push(e);
+            }
+        });
+        events
+    }
+
+    /// Enables text input and drains editing and ordinary events together.
+    ///
+    /// Use instead of [`Self::poll`] for the lifetime of a text-enabled window.
+    pub fn poll_ui(&mut self) -> Vec<UiEvent> {
+        let text = self.canvas.window().subsystem().text_input();
+        if !text.is_active() {
+            text.start();
+        }
+        let mut events = Vec::new();
+        self.drain(|event| events.push(event));
+        events
+    }
+
+    fn drain(&mut self, mut send: impl FnMut(UiEvent)) {
         let mut events = Vec::new();
         while let Some(event) = self.pump.poll_event() {
             match event {
@@ -151,8 +191,39 @@ impl Window {
                 }
                 Native::ControllerDeviceRemoved { which, .. } => {
                     self.controllers.remove(&which);
+                    self.axes.retain(|&(id, axis), positive| {
+                        if id == which {
+                            events.push(Event::Button(Button::Axis(id, axis, *positive), false));
+                        }
+                        id != which
+                    });
                 }
                 _ if !self.focused => {}
+                Native::TextInput { text, .. } => send(UiEvent::Text(text)),
+                Native::KeyDown {
+                    scancode: Some(Scancode::Tab),
+                    keymod,
+                    repeat: false,
+                    ..
+                } => {
+                    use sdl2::keyboard::Mod;
+                    send(UiEvent::Tab(
+                        keymod.intersects(Mod::LSHIFTMOD | Mod::RSHIFTMOD),
+                    ));
+                }
+                Native::KeyDown {
+                    scancode: Some(Scancode::Backspace),
+                    ..
+                } => send(UiEvent::Backspace),
+                Native::MouseWheel { y, direction, .. } => {
+                    send(UiEvent::Wheel(
+                        if direction == sdl2::mouse::MouseWheelDirection::Flipped {
+                            y
+                        } else {
+                            y.saturating_neg()
+                        },
+                    ));
+                }
                 Native::KeyDown {
                     scancode: Some(Scancode::F11),
                     repeat: false,
@@ -196,6 +267,24 @@ impl Window {
                         events.push(Event::Button(Button::Mouse(mouse_btn as u8), down));
                     }
                 }
+                Native::ControllerAxisMotion {
+                    which, axis, value, ..
+                } => {
+                    let axis = axis as u8;
+                    let key = (which, axis);
+                    let positive = value > 0;
+                    if let Some(&held) = self.axes.get(&key) {
+                        if held == positive && value.unsigned_abs() > 8192 {
+                            continue;
+                        }
+                        self.axes.remove(&key);
+                        events.push(Event::Button(Button::Axis(which, axis, held), false));
+                    }
+                    if value.unsigned_abs() >= 16384 {
+                        self.axes.insert(key, positive);
+                        events.push(Event::Button(Button::Axis(which, axis, positive), true));
+                    }
+                }
                 Native::ControllerButtonDown { which, button, .. }
                 | Native::ControllerButtonUp { which, button, .. } => {
                     let down = matches!(event, Native::ControllerButtonDown { .. });
@@ -203,8 +292,10 @@ impl Window {
                 }
                 _ => {}
             }
+            for event in events.drain(..) {
+                send(UiEvent::Platform(event));
+            }
         }
-        events
     }
 
     fn window_event(&mut self, event: WindowEvent, events: &mut Vec<Event>) {
@@ -212,6 +303,9 @@ impl Window {
             WindowEvent::Close => events.push(Event::Quit),
             WindowEvent::FocusLost | WindowEvent::FocusGained => {
                 self.focused = event == WindowEvent::FocusGained;
+                if !self.focused {
+                    self.axes.clear();
+                }
                 events.push(Event::Focus(self.focused));
             }
             WindowEvent::Leave => events.push(Event::Pointer(-1, -1)),

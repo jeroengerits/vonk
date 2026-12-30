@@ -10,6 +10,10 @@
 //! Normalize a displacement before using it as a direction. A stationary
 //! object has no direction, so the caller can keep its last heading.
 //!
+//! Use `Point2` for a location and `Vector2` for a displacement. To retain shear
+//! when composing transforms with nonuniform scale, convert both operands with
+//! `to_affine` before multiplying.
+//!
 //! ```
 //! use vonk_math::{Point2, Vector2};
 //!

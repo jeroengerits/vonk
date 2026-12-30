@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 repository.workspace = true
 rust-version.workspace = true
-description = "Ledger: auditable transactions"
+description = "Account balances and replayable transaction journals"
 
 [lints]
 workspace = true

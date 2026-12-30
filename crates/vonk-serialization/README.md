@@ -27,3 +27,14 @@ when no migration is available to reject unknown schemas. Each migration must
 consume its entire input and use the bounded output writer. Validate the final
 state privately before installing it. A byte quota does not bound application
 callbacks or the memory used to read the original file.
+
+Check the record tag and version before interpreting payload fields. After
+migration, validate the decoded game state before replacing the active session.
+
+## Integration and checks
+
+For `vonk_core::serialization`, enable `data` on `vonk-core`.
+
+```sh
+cargo test --locked -p vonk-serialization
+```

@@ -7,10 +7,25 @@ loop, input, rendering and audio, or depend on individual crates for collision
 detection, pathfinding or replay.
 
 [Quick start](#quick-start) · [Games](#games) · [Packages](#packages) ·
-[Build a game](#reuse-the-game-systems) · [Examples](#try-the-examples)
+[Feature guide](docs/features.md) · [Build a game](#reuse-the-game-systems) · [Examples](#try-the-examples)
 
 [2D rendering](#sprites-developer-tools-and-entities) · [3D rendering](#render-a-3d-scene) ·
 [Imports](#imports) · [API guides](#find-an-operation) · [Verify changes](#verify-changes)
+
+## Explore the engine
+
+| What you want to do | Start here |
+|---|---|
+| Build a scene and reload assets as you work | [Scene documents, assets, systems and input](docs/features.md#scenes-assets-and-input) |
+| Author a playable interface or cutscene | [Editor, widgets, scripts and timelines](docs/features.md#editor-and-gameplay-events) |
+| Render a model, animate a rig or add effects | [GPU rendering, animation and particles](docs/features.md#rendering-and-animation) |
+| Move characters and agents through a level | [Physics, navigation, abilities and sound](docs/features.md#gameplay) |
+| Stream a landscape with forests, weather and water | [Connected terrain and LOD](docs/features.md#large-worlds) |
+| Synchronize players, diagnose a frame or ship assets | [Multiplayer, profiling and packaging](docs/features.md#multiplayer-and-production) |
+
+Use the [feature guide](docs/features.md) to choose Cargo features and examples.
+The [evidence inventory](docs/engine-evidence.md) maps capabilities to tests,
+and the [roadmap](docs/engine-roadmap.md) records limits and open questions.
 
 ## Quick start
 
@@ -59,7 +74,7 @@ score and hull indicators.
 ## Packages
 
 The [workspace](Cargo.toml) contains 56 engine and tool packages and
-[seven games](#games). Select a package name for its setup, examples and API.
+[ten games](#games). Select a package name for its setup, examples and API.
 Use hyphens in
 [Cargo.toml](Cargo.toml) (`vonk-collection`) and underscores
 in [Rust imports](#imports) (`vonk_collection::prelude::*`).
@@ -94,19 +109,19 @@ refer to Git commits; their dates do not imply publication.
 | [vonk-geometry](crates/vonk-geometry/README.md) | Planar and solid shapes, meshes, frusta, rays and grid traversal. |
 | [vonk-spatial](crates/vonk-spatial/README.md) | Grids, bounding volume hierarchies, spatial hashes and other indexes for finding candidates. |
 | [vonk-collision](crates/vonk-collision/README.md) | 2D and 3D convex collision queries and linear casts. |
-| [vonk-physics](crates/vonk-physics/README.md) | 2D rigid bodies, gravity, forces, impulses and contact response for circles and axis-aligned boxes. |
+| [vonk-physics](crates/vonk-physics/README.md) | Planar bodies and rotating 3D spheres and boxes with gravity, friction, contact response and [3D joints](docs/3d.md#joints). |
 
 ### Simulation
 
 | Package | Purpose |
 |---|---|
-| [vonk-ecs](crates/vonk-ecs/README.md) | Entity handles, typed components, queries, scheduled systems and deferred commands. |
+| [vonk-ecs](crates/vonk-ecs/README.md) | Entities, components, queries, schedule plugins, deferred commands and optional bounded workers. |
 | [vonk-event](crates/vonk-event/README.md) | Typed events, independent readers, step-based delivery and trace comparisons. |
 | [vonk-hierarchy](crates/vonk-hierarchy/README.md) | ECS parent links, cycle checks and inherited affine transforms. |
-| [vonk-prefab](crates/vonk-prefab/README.md) | Reusable trees of typed ECS components. |
+| [vonk-prefab](crates/vonk-prefab/README.md) | Reusable trees of typed ECS components and optional JSON scene documents. |
 | [vonk-scene](crates/vonk-scene/README.md) | Scene stack with load, pause, resume and unload hooks. |
 | [vonk-recording](crates/vonk-recording/README.md) | Confirmed streams, snapshots, replay, [file formats](crates/vonk-recording/FORMAT.md), in-memory storage and optional SQLite. |
-| [vonk-session](crates/vonk-session/README.md) | Seeded simulations, ordered command recording, portable saves and independent playback. |
+| [vonk-session](crates/vonk-session/README.md) | Seeded simulations, command recording, portable saves, playback, [world rollback](crates/vonk-core/README.md#world-rollback) and optional authoritative TCP sessions. |
 | [vonk-state](crates/vonk-state/README.md) | Guarded state transitions. |
 
 ### World building and infrastructure
@@ -138,7 +153,7 @@ trips. Add `flow` to allocate capacity on the same roads.
 | Package | Purpose |
 |---|---|
 | [vonk-board](crates/vonk-board/README.md) | Cell placement, four-way neighbors and stable row compaction. |
-| [vonk-pathfinding](crates/vonk-pathfinding/README.md) | Find the next step on a shortest path using board neighbors or a custom neighbor function. |
+| [vonk-pathfinding](crates/vonk-pathfinding/README.md) | Board and graph search, optional 3D navigation, steering, perception and behavior trees. |
 | [vonk-score](crates/vonk-score/README.md) | Rank scores or times and save personal bests with the `persistence` feature. |
 | [vonk-tilemap](crates/vonk-tilemap/README.md) | Sparse layers, atlas frames, tick-based animation and four-way autotiling. |
 
@@ -146,7 +161,7 @@ trips. Add `flow` to allocate capacity on the same roads.
 
 | Package | Purpose |
 |---|---|
-| [vonk-asset](crates/vonk-asset/README.md) | Named resources with bounded loading. |
+| [vonk-asset](crates/vonk-asset/README.md) | Bounded loading, [deterministic scene packages](crates/vonk-core/README.md#packaged-scene), typed handles and transactional dependency reloads. |
 | [vonk-checksum](crates/vonk-checksum/README.md) | Incremental CRC-32C shared by records and event streams. No runtime dependencies. |
 | [vonk-config](crates/vonk-config/README.md) | Typed settings, defaults, validation and environment overrides. |
 | [vonk-serialization](crates/vonk-serialization/README.md) | Bounded binary records, version checks and schema migrations. |
@@ -157,18 +172,18 @@ trips. Add `flow` to allocate capacity on the same roads.
 | Package | Purpose |
 |---|---|
 | [vonk-animation](crates/vonk-animation/README.md) | Frame selection, looping and scalar easing. |
-| [vonk-audio](crates/vonk-audio/README.md) | Bounded mono mixer, configurable sweeps, noise and tones. |
-| [vonk-particle](crates/vonk-particle/README.md) | Tick-based motion, expiry and recycling for pixel effects. |
-| [vonk-render](crates/vonk-render/README.md) | RGB24 canvas, RGBA textures, sprites, layered scenes and optional depth-tested 3D triangles. |
-| [vonk-text](crates/vonk-text/README.md) | Bitmap font decoding, measurement and drawing. |
-| [vonk-ui](crates/vonk-ui/README.md) | Menu selection, navigation, vertical layouts and hit testing. |
+| [vonk-audio](crates/vonk-audio/README.md) | Mono synthesis, PCM16 WAV samples and streams, stereo buses and spatial emitters. |
+| [vonk-particle](crates/vonk-particle/README.md) | Tick-based motion, expiry and seeded screen- and world-space emitters. |
+| [vonk-render](crates/vonk-render/README.md) | RGB24 canvas, sprites, layered scenes, software 3D, GPU materials and optional glTF import. |
+| [vonk-text](crates/vonk-text/README.md) | Bitmap and scalable font decoding, layout and drawing. |
+| [vonk-ui](crates/vonk-ui/README.md) | Menu navigation and [responsive widget trees](crates/vonk-ui/README.md#widget-trees) with focus, scrolling, text and sliders. |
 
 ### Application and platform
 
 | Package | Purpose |
 |---|---|
 | [vonk-app](crates/vonk-app/README.md) | Fixed updates, catch-up limits and clock-independent pause, mute, restart and shutdown controls. |
-| [vonk-input](crates/vonk-input/README.md) | Button bindings, ordered presses and tick-based repeats. |
+| [vonk-input](crates/vonk-input/README.md) | Runtime rebinding, button contexts, ordered presses, axes and tick-based repeats. |
 | [vonk-runtime](crates/vonk-runtime/README.md) | Event dispatch, headless updates and optional desktop presentation and audio. |
 | [vonk-window](crates/vonk-window/README.md) | Platform events, SDL2 windows, RGB frames, optional native scene presentation and audio output. |
 
@@ -178,14 +193,16 @@ trips. Add `flow` to allocate capacity on the same roads.
 |---|---|
 | [vonk-core](crates/vonk-core/README.md) | Engine entry point for simulation, persistence, input and presentation. |
 | [vonk-console](crates/vonk-console/README.md) | Generate a standalone desktop game with Codex, test edits and restart after successful checks. |
-| [vonk-debug](crates/vonk-debug/README.md) | Timing overlays, debug shapes, single-step controls and replay inspection. |
+| [vonk-debug](crates/vonk-debug/README.md) | [CPU, GPU and memory profiles](crates/vonk-debug/README.md#capture-a-profile), overlays, debug shapes, single-step controls and replay inspection. |
 | [vonk-sandbox](crates/vonk-sandbox/README.md) | Minimal executable that depends only on `vonk-core`. |
 
 ### Games
 
-All seven games can be [built from source](#build-from-source).
+All ten games can be [built from source](#build-from-source).
 The [games-6dd1301 release](https://github.com/jeroengerits/vonk/releases/tag/games-6dd1301)
-includes six of them. To play [Neon Descent](#render-a-3d-scene), build it from source.
+includes six of them. Build [Col d'Or](games/col-dor/README.md), [Neon Descent](#render-a-3d-scene),
+[Second Hand](games/second-hand/README.md) and
+[Tidewick](games/tidewick/README.md) from source.
 
 #### Downloads
 
@@ -215,12 +232,15 @@ and checksums.
 | Game | Goal | Run from the workspace root |
 |---|---|---|
 | [Abyss](games/abyss/README.md) | Retrieve the gold ring at 1,592 m and return to the surface. | `cargo run --locked -p abyss` |
+| [Col d'Or](games/col-dor/README.md) | Draft, climb and sprint through a three-stage 3D cycling tour. | `cargo run --locked --release -p col-dor` |
 | [Emberfall](games/emberfall/README.md) | Clear adjacent rows in a 9 × 16 kiln for a heat bonus. | `cargo run --locked -p emberfall` |
 | [Lantern](games/lantern/README.md) | Grab the key and escape the guardian in as few turns as possible. | `cargo run --locked -p lantern` |
 | [Neon Descent](games/neon-descent/README.md) | Race through rotating gates in a 3D tunnel. | `cargo run --locked --release -p neon-descent` |
 | [Night Relay](games/relay/README.md) | Play the CPU or a local opponent, then replay the match. | `cargo run --locked -p relay` |
 | [Ricochet](games/ricochet/README.md) | Break 125 bricks across three stages. | `cargo run --locked -p ricochet` |
+| [Second Hand](games/second-hand/README.md) | Learn how watches tick and keep a repair shop open for five days. | `cargo run --locked -p second-hand` |
 | [Starbounder](games/starbounder/README.md) | Navigate three asteroid fields before running out of fuel. | `cargo run --locked -p starbounder` |
+| [Tidewick](games/tidewick/README.md) | Grow a riverside city to 240 residents with a balanced budget. | `cargo run --locked -p tidewick` |
 
 ## Sprites, developer tools and entities
 
@@ -328,26 +348,41 @@ Only the third requires [desktop setup](#build-from-source).
 | `foundation` | Collection, ID, math, random, string and time utilities without the event bus. |
 | `math` | Points, vectors, matrices, transforms and projections. |
 | `collection`, `string` | Independent features for iterator extensions (`vonk_core::collection::prelude::*`) and text helpers (`vonk_core::string`). |
-| `simulation` | Live events, time, IDs, randomness, state and scenes. |
+| `simulation` | Live events, time, IDs, randomness, state, scenes and [daylight and weather](docs/3d.md#daylight-and-weather). |
 | `session` | `simulation` plus `vonk_core::recording` and `vonk_core::session`. |
+| `multiplayer` | [TCP player replication](crates/vonk-session/README.md#multiplayer), prediction, interpolation and reconnect through `vonk_core::multiplayer`. |
+| `replication` | [ECS snapshots and component deltas](crates/vonk-core/README.md#ecs-replication), stable network IDs and reconnect recovery using `multiplayer` and `scene-file`. |
 | `platform` | Runtime, application loop, input, menus and window types. |
 | `rules` | Board operations, pathfinding and in-memory rankings. Add `data` to persist scores. |
-| `data` | Settings, serialization, storage, assets and `vonk_core::checksum`. |
+| `ai` | ECS, geometry and [3D agent navigation](crates/vonk-pathfinding/README.md#3d-navigation). Add `gpu3d` for the `navigation` example. |
+| `ability` | ECS and [gameplay abilities](crates/vonk-core/README.md#gameplay-abilities). Add `session` for the replay example. |
+| `streaming` | Camera-driven [terrain streaming](crates/vonk-core/README.md#terrain-streaming) and [seeded vegetation](crates/vonk-core/README.md#streamed-vegetation) using `chunk`, `noise`, `terrain`, `tasks` and `math`. Add `gpu3d` for mesh uploads and instancing. |
+| `data` | Settings, serialization, storage, compressed asset packages and `vonk_core::checksum`. Add `gpu3d` for [cooked scenes](crates/vonk-core/README.md#cooked-scene). |
 | `geometry` | `math` plus shapes, geometric algorithms and query traits. |
 | `collision`, `spatial` | Independent features that each include `geometry` and `math`. |
-| `physics` | `math` and 2D body simulation. |
+| `physics` | `math`, 2D and [3D body simulation](docs/3d.md#rigid-bodies) and a [kinematic character controller](docs/3d.md#character-controller). |
 | `tilemap` | Tile layers, animation frames and autotiling. |
 | `render3d` | `presentation`, `math` and [software 3D rendering](docs/3d.md). |
+| `gpu3d` | `render3d` plus [offscreen rendering](docs/3d.md#offscreen-gpu-rendering), [PBR](docs/3d.md#metallic-roughness-and-shadows), [instancing and shadows](docs/3d.md#instanced-scenes), [cooked skins](crates/vonk-render/README.md#cooked-skins), [HDR](docs/3d.md#hdr-lighting), [GPU particles](crates/vonk-render/README.md#gpu-particle-emitters) and [object LOD](docs/3d.md#hierarchical-object-lod). |
+| `gltf` | `gpu3d` plus [static glTF and GLB mesh import](docs/3d.md#import-a-lit-model), [skeletal animation](docs/3d.md#skeletal-animation) and [two-bone IK](docs/3d.md#two-bone-inverse-kinematics). |
 | `world` | ECS, hierarchy, prefabs, scenes, state, physics and tilemaps without a runtime or renderer. |
+| `scene-file` | Adds versioned scenes and registered component inspection to `vonk_core::prefab`. Included in `full`. |
+| `scripting` | [Typed event graphs](docs/editor.md#visual-scripting) with entity-local variables and position access. Includes `scene-file`. |
+| `timeline` | Serializable [cinematic tracks](docs/editor.md#cinematic-timeline), event markers and playback without a graphics device. |
+| `procedural` | [Seeded terrain graphs](crates/vonk-core/README.md#procedural-world-authoring) with JSON recipes and connected fields. Add `streaming` to load chunks with `TerrainStream::from_graph`. |
+| `editor` | [Visual scene, timeline and node editor](docs/editor.md) with [UI design](docs/editor.md#visual-ui-authoring), [isolated play sessions](docs/editor.md#play-in-editor), [world authoring](docs/editor.md#procedural-world-graph), `timeline`, `scripting`, `procedural`, `gltf`, `desktop` and `data`. Included in `full`. |
 | `presentation` | Animation, particles, rendering and bitmap text. |
-| `audio` | Standalone mono mixing. With `platform` it adds mixer controls; with `desktop` it also enables device playback. |
+| `scalable` | `presentation` with [outline fonts](crates/vonk-text/README.md#scalable-fonts). Included in `editor`. |
+| `audio` | Mono synthesis and [spatial stereo mixing](crates/vonk-audio/README.md#spatial-stereo). `platform` adds mono mixer controls and `desktop` enables mono device playback. |
 | `camera`, `field`, `network`, `region`, `snap`, `spline` | Each enables its namesake module and `math`. |
-| `chunk`, `flow`, `graph`, `ledger`, `noise`, `placement`, `resource`, `routing`, `terrain` | Each enables just its namesake module. |
-| `full` | `standard`, `world`, `collision`, `spatial`, `render3d`, `gpu`, `debug-tools` and all [world building and infrastructure](#world-building-and-infrastructure) features. Requires the [desktop prerequisites](#build-from-source). |
+| `chunk`, `flow`, `graph`, `ledger`, `noise`, `placement`, `resource`, `routing` | Each enables just its namesake module. |
+| `terrain` | Height maps, [waves, moving shorelines and buoyancy](crates/vonk-core/README.md#water-simulation). Add `gpu3d` for the lake demonstration. |
+| `full` | `standard`, `world`, `collision`, `spatial`, `gpu`, `editor` (including `gltf` and `gpu3d`), `tasks`, `scene-file`, `debug-tools`, `ability`, `ai`, `multiplayer`, `replication`, `streaming` and all [world building and infrastructure](#world-building-and-infrastructure) features. Requires the [desktop prerequisites](#build-from-source). |
 | `desktop` | Windowed gameplay with SDL2 and input events. `standard` includes `audio`; when disabling defaults, add `audio` explicitly for sound. |
 | `gpu` | `desktop` plus [native scene presentation](#optional-native-presentation) with an RGB fallback. |
 | `debug-tools` | [Debug overlays and replay inspection](#debugging-and-replay) through `vonk_core::debug`. |
 | `ecs`, `hierarchy`, `prefab` | [Entity storage, parenting and construction](#optional-ecs), each including the preceding features. |
+| `tasks` | Enables `ecs` and `vonk_core::ecs::Tasks` for bounded background jobs. Included in `full`. |
 
 ### Connect input, simulation and replay
 
@@ -377,38 +412,57 @@ for common query traits. Import concrete shapes and indexes explicitly.
 | Application lifecycle | `vonk_app` | `App`, `Lifecycle` |
 | Map editing | `vonk_camera`, `vonk_snap`, `vonk_spline`, `vonk_placement`, `vonk_region` | Orbit a site, snap a road, check a building footprint. |
 | World data | `vonk_chunk`, `vonk_field`, `vonk_noise`, `vonk_terrain` | Generate an elevation map and update local influence. |
+| Water simulation | `vonk_core::water` | `Water`, `Buoy`, `Water::disturb`, `Water::step`, `Water::step_coupled`, `Water::volume`, `Water::surface`, `Water::buoyancy` |
+| Visual scripting | `vonk_core::script` | `Graph`, `Node`, `Op`, `Datum`, `Axis`, `dispatch` |
+| Cinematics | `vonk_core::timeline` | `Timeline`, `Player`, `Track`, `Channel`, `Keyframe`, `Curve`, `Marker` |
+| HDR lighting | `vonk_render` | `Gpu3::render_hdr`, `Hdr`, `GpuBatch`, `PbrView` |
+| [Instanced vegetation shadows](docs/3d.md#vegetation-shadows) | `vonk_render` | `Gpu3::render_faded`, `GpuBatch`, `PbrView`, `DirectionalShadow` |
+| [Hierarchical object LOD](docs/3d.md#hierarchical-object-lod) (`gpu3d`) | `vonk_render` | `Hlod`, `HlodStats` |
+| Environment | `vonk_core::environment`, `vonk_render` | `Environment`, `Weather`, `Atmosphere`; `Fog`, `Gpu3::render_fog` |
+| Terrain streaming | `vonk_core::streaming` | `TerrainStream`, `TerrainStream::from_graph` (with `procedural`), `Tile`, `Sample`, `StreamStats` |
+| Procedural terrain graphs | `vonk_core::procedural` | `Graph`, `Node`, `Node::Join`, `Graph::generate_field` |
+| Streamed vegetation | `vonk_core::vegetation` | `Planting`, `Plant`, `Instances`, `Instances::smooth`, `FadedInstances` |
 | Infrastructure | `vonk_network`, `vonk_graph`, `vonk_routing`, `vonk_flow` | Edit junctions, route trips and distribute supplies. |
 | Accounting | `vonk_resource`, `vonk_ledger` | Convert stock and post payments. |
 | Loop and presentation | `vonk_runtime` | `Application`, `advance`, `View`, `run` (`desktop`) |
 | Platform events and windows | `vonk_window` | `Event`, `Window` (`desktop`) |
-| Input and menus | `vonk_input`, `vonk_ui` | `Button`, `Key`, `Input`; `Menu`, `vertical` |
+| Input and menus | `vonk_input`, `vonk_ui` | `Button`, `Key`, `Input`; `Menu`, `vertical`, `widgets::Ui`, `widgets::Widget` |
 | Live game notifications | `vonk_event::prelude::*` | `EventBus`, `Step`, `Start`, `ChannelConfig`, `Subscription` |
 | Simulation time | `vonk_time` | `Clock`, `FixedStep`, `Timer` |
 | Seeded choices | `vonk_random` | `Random`, `ShuffleBag` |
 | Identity and lifetime | `vonk_id` | `Id<T>`, `IdGenerator<T>`, `Handle<T>`, `HandlePool<T>` |
 | Game settings | `vonk_config` | `Settings`, `resolve`, `from_env`, `from_process` |
-| Assets and file updates | `vonk_asset`, `vonk_storage` | `Assets`; `directory`, `read`, `update`, `replace_checked` |
+| Assets and file updates | `vonk_asset`, `vonk_storage` | `Assets`, `Catalog`, `FileWatch`, `Handle`, `Source`, `pack`, `Package`, `compress_package`, `expand_package`; `directory`, `read`, `update`, `replace_checked` |
 | Byte integrity | `vonk_checksum` | `crc32c` |
 | Confirmed records | `vonk_recording` | `stream`, `snapshot`, `replay`, `store` |
 | Record and replay a simulation | `vonk_session` | `Simulation`, `Session`, `Playback`, `CommandTape` |
+| Correct a predicted world | `vonk_session` | `Checkpointed`, `Checkpoint`, `Rollback`, `RollbackError` |
 | Scores and personal bests | `vonk_score` | `Order`, `rank`, `load` and `record` (`persistence`) |
 | Save data | `vonk_serialization` | `Encoder`, `Decoder`, `encode`, `decode`, `Migration` |
 | Engine imports | `vonk_core` | `time`, `id`, `config`, `event`, `serialization` |
 | Sprites and scenes | `vonk_render` | `Canvas`, `Texture`, `Atlas`, `Camera`, `Scene` |
 | Tile layers | `vonk_tilemap` | `Tile`, `TileMap` |
-| Motion and effects | `vonk_animation`, `vonk_particle` | `Mode`, `Easing`, `tween`; `Particle` |
+| Motion and effects | `vonk_animation`, `vonk_particle` | `Mode`, `Easing`, `tween`; `Particle`, `Emitter`, `Emission`, `Sample` |
+| [GPU particles](crates/vonk-render/README.md#gpu-particle-emitters) | `vonk_render` | `Gpu3::render_particles`, `Emitter`, `Gpu3::render_world_particles`, `WorldEmitter` |
 | Bitmap text | `vonk_text` | `Font`, `FONT` |
-| Sound effects | `vonk_audio` | `Mixer`, `Cue`, `Tone` |
+| Scalable text (`scalable`) | `vonk_text` | `OutlineFont`, `Label`, `ABEL` |
+| Sound effects | `vonk_audio` | `Mixer`, `Cue`, `Tone`, `StereoMixer`, `Sample`, `Emitter`, `Listener`, `write_wav` |
 | 3D frames (`render3d`) | `vonk_render` | `Canvas3`, `Vertex3`, `Texture` |
 | 3D transforms | `vonk_math` | `Point3`, `Vector3`, `UnitQuaternion`, `Transform3`, `Matrix4`, `Projection3` |
 | 3D shapes and picking | `vonk_geometry` | `Sphere`, `Aabb3`, `Ray3`, `TriangleMesh`, `Frustum` |
 | 3D candidates and contacts | `vonk_spatial`, `vonk_collision` | `Bvh<3>`, `Octree`, `SpatialQuery` |
-| Debugging and replay | `vonk_debug` | `Controls`, `DrawList`, `Metrics`, `Inspector` |
+| Debugging and replay | `vonk_debug` | `Controls`, `DrawList`, `Metrics`, `Profile`, `Inspector` |
 | Entities and systems | `vonk_ecs` | `World`, `Entity`, `Commands`, `Phase`, `Schedule` |
 | Entity trees | `vonk_hierarchy`, `vonk_prefab` | `reparent`, `world_transform`; `Prefab` |
 | Scenes and guarded transitions | `vonk_scene`, `vonk_state` | `SceneStack`, `Transition`; `State` |
 | Board rules and routing | `vonk_board`, `vonk_pathfinding` | `fits`, `compact_rows`, `neighbors`; `next_step`, `next_step_by` |
+| Agent navigation (`ai`) | `vonk_pathfinding` | `NavMesh`, `Agent`, `Behavior`, `Status`, `visible` |
+| Gameplay abilities | `vonk_core::ability` | `AbilityState`, `Ability`, `Effect`, `activate`, `advance`, `Expired`, `Rejection` |
+| Multiplayer (`multiplayer`) | `vonk_session::multiplayer` | `Server`, `Client`, `Snapshot`, `Replica` |
+| ECS replication (`replication`) | `vonk_core::replication` | `Authority`, `Authority::encode_update`, `ReplicaWorld` |
 | 2D body simulation | `vonk_physics` | `Body`, `Collider`, `step` |
+| 3D body simulation | `vonk_physics` | `Body3`, `Collider3`, `step3`, `Joint3`, `JointKind`, `step3_with_joints` |
+| Character movement | `vonk_physics` | `Character3`, `CharacterConfig`, `CharacterInput` |
 | Core types, functions and prelude | `vonk_math` | `Scalar`, `Point2`, `Vector2`, `Matrix2`, `Transform2`, `Isometry2`, `Interval`, `ApproxEq` |
 | Shapes and intersection results | `vonk_geometry` | `Aabb2`, `Ray2`, `Circle`, `Triangle2`, `Polygon`, `SegmentIntersection` |
 | Common query and measurement traits, including implementations on math types | `vonk_geometry::prelude::*` | `Distance`, `Contains`, `BoundingVolume`, `Transformable`, `RayCast`, `ShapeCast` |
@@ -469,7 +523,12 @@ cargo run --locked -p vonk-recording --features sqlite --example save_load -- sq
 
 | Package | Example | What it demonstrates |
 |---|---|---|
+| `vonk-core` | [detour](crates/vonk-core/examples/detour.rs) | Compare route cost and supply after a closure. Add `--features graph,routing,flow`. |
+| `vonk-input` | [tap](crates/vonk-input/examples/tap.rs) | Deliver a short tap exactly once across two updates. |
+| `vonk-random` | [preview](crates/vonk-random/examples/preview.rs) | Preview rewards without advancing a shuffle bag. |
+| `vonk-session` | [branch](crates/vonk-session/examples/branch.rs) | Fork a command tape without changing the original cursor. |
 | `vonk-render` | [sprites](crates/vonk-render/examples/sprites.rs) | Compare rendered RGB frames without opening a window. |
+| `vonk-render` | [particles](crates/vonk-render/examples/particles.rs) | Export a configurable GPU emitter at a chosen tick with `gpu3d`. |
 | `vonk-core` | [platform](crates/vonk-core/examples/platform.rs) | Follow a child marker as a body lands on a tile platform. Add `--features prefab`. |
 | `vonk-ecs` | [arena](crates/vonk-ecs/examples/arena.rs) | Apply damage, defer removals and verify restored state. |
 | `vonk-event` | [headless](crates/vonk-event/examples/headless.rs) | Check what audio and frame readers receive across ticks. |
@@ -511,6 +570,12 @@ in the sidebar or open `target/doc/<crate>/index.html`, for example
 `target/doc/vonk_collision/index.html` or `target/doc/vonk_geometry/index.html`.
 
 ## Verify changes
+
+See the [engine recommendation review](docs/engine-roadmap.md) for feature evidence and open gaps.
+For a package-by-package checklist, see the [crate review](PLANS/standardize-crates.md).
+The [math](crates/vonk-math/BENCHMARKS.md), [collection](crates/vonk-collection/BENCHMARKS.md)
+and [session](crates/vonk-session/BENCHMARKS.md) guides explain how the benchmark
+fixtures separate setup from the operations under measurement.
 
 See the [CI guide](.github/CI.md) for tool requirements, coverage reports,
 dependency policy, API compatibility and how to rerun a failed job locally.

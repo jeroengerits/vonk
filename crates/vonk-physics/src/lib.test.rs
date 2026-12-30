@@ -1,8 +1,93 @@
 use vonk_math::{Point2, Vector2};
 use vonk_physics::{Body, Collider, step};
 
+#[path = "../tests/support/motion.rs"]
+mod motion;
+
+#[test]
+fn new_body_starts_at_rest_and_impulse_only_changes_velocity() {
+    let body = Body::new(Point2::new(-3., 5.), Collider::Circle(1.5), 2.);
+    assert_eq!(
+        body,
+        Body {
+            position: Point2::new(-3., 5.),
+            collider: Collider::Circle(1.5),
+            mass: 2.,
+            velocity: Vector2::ZERO,
+            force: Vector2::ZERO,
+            restitution: 0.,
+        }
+    );
+    let mut moving = motion::moving_body();
+    moving.impulse(Vector2::new(6., -4.));
+    assert_eq!(
+        moving,
+        Body {
+            velocity: Vector2::new(4., -4.),
+            force: Vector2::new(8., 0.),
+            ..body
+        }
+    );
+}
+
+#[test]
+fn unequal_masses_split_overlap_and_bounce_once_after_a_rejected_step() {
+    let mut pair = motion::approaching_pair();
+    let gravity = Vector2::new(0., 2.);
+    pair[1].restitution = 1.5;
+    let rejected = pair;
+    assert!(matches!(
+        step(&mut pair, gravity, 0.5),
+        Err(vonk_collision::CollisionError::InvalidInput)
+    ));
+    assert_eq!(pair, rejected);
+    pair[1].restitution = 0.5;
+    let [light, heavy] = pair;
+    assert_eq!(step(&mut pair, gravity, 0.5).unwrap(), 1);
+    let after = [
+        Body {
+            position: Point2::new(0.625, 0.5),
+            velocity: Vector2::new(-0.25, 1.),
+            force: Vector2::ZERO,
+            ..light
+        },
+        Body {
+            position: Point2::new(2.625, 0.5),
+            velocity: Vector2::new(0.75, 1.),
+            ..heavy
+        },
+    ];
+    assert_eq!(pair, after);
+    assert_eq!(step(&mut pair, gravity, 0.5).unwrap(), 0);
+    assert_eq!(
+        pair,
+        [
+            Body {
+                position: Point2::new(0.5, 1.5),
+                velocity: Vector2::new(-0.25, 2.),
+                ..after[0]
+            },
+            Body {
+                position: Point2::new(3., 1.5),
+                velocity: Vector2::new(0.75, 2.),
+                ..after[1]
+            },
+        ]
+    );
+}
+
 fn ball(x: f32) -> Body {
     Body::new(Point2::new(x, 0.), Collider::Circle(1.), 1.)
+}
+
+#[test]
+fn later_pairs_see_corrections_without_revisiting_earlier_pairs() {
+    let mut forward = [ball(0.), ball(1.), ball(3.)];
+    let mut reverse = [ball(3.), ball(1.), ball(0.)];
+    assert_eq!(step(&mut forward, Vector2::ZERO, 0.5).unwrap(), 2);
+    assert_eq!(forward, [ball(-0.5), ball(1.25), ball(3.25)]);
+    assert_eq!(step(&mut reverse, Vector2::ZERO, 0.5).unwrap(), 2);
+    assert_eq!(reverse, [ball(3.), ball(1.5), ball(-0.5)]);
 }
 
 #[test]

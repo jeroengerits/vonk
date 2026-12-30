@@ -6,6 +6,9 @@ use sdl2::mouse::MouseButton;
 use vonk_input::{Button, Key};
 use vonk_window::{Error, Event, Window};
 
+#[path = "../tests/support/fixtures.rs"]
+mod fixtures;
+
 #[test]
 fn dimensions_are_checked_before_video_startup() {
     assert!(matches!(Window::new("test", 0, 4), Err(Error::Dimensions)));
@@ -32,18 +35,36 @@ fn dummy_desktop() -> Result<(), Box<dyn std::error::Error>> {
         Window::new("invalid\0title", 8, 6),
         Err(Error::Video(_))
     ));
-    let mut window = Window::new("smoke", 8, 6)?;
+    let mut window = Window::new("Frame", 8, 6)?;
     assert!(Window::new("second pump", 8, 6).is_err());
     let rgb = [127; 8 * 6 * 3];
-    assert!(matches!(
+    assert_eq!(
         window.present(&rgb[1..]),
-        Err(Error::FrameLength { .. })
-    ));
+        Err(Error::FrameLength {
+            expected: 144,
+            actual: 143
+        })
+    );
+    assert_eq!(
+        window.present(&[0; 145]),
+        Err(Error::FrameLength {
+            expected: 144,
+            actual: 145
+        })
+    );
     window.present(&rgb)?;
     window.present(&rgb)?;
     #[cfg(feature = "gpu")]
     {
         use vonk_render::{Camera, Canvas, Color, Paint, Rect, Scene, Sprite, Texture};
+
+        let background = Color::rgb(1, 2, 3);
+        assert!(window.present_scene(&mut fixtures::layers(), background, None)?);
+        let mut pixels = Vec::new();
+        assert!(window.present_scene(&mut fixtures::layers(), background, Some(&mut pixels))?);
+        let mut expected = [1, 2, 3].repeat(48);
+        expected[..6].copy_from_slice(&[0, 255, 0, 255, 0, 0]);
+        assert_eq!(pixels, expected);
         let texture = Texture::new(2, 1, vec![255, 0, 0, 255, 255, 255, 255, 128]).unwrap();
         let mut scene = Scene::default();
         let clear = Color::rgb(0, 0, 0);
@@ -81,7 +102,11 @@ fn dummy_desktop() -> Result<(), Box<dyn std::error::Error>> {
     }
     #[cfg(feature = "audio")]
     {
-        window.audio().queue_audio(&[0.0; 48_000]);
+        let audio = window.audio();
+        assert!(std::ptr::eq(audio, window.audio()));
+        audio.clear_audio();
+        assert_eq!(audio.queued_samples(), 0);
+        audio.queue_audio(&[0.0; 48_000]);
         let queued = window.audio().queued_samples();
         assert!(queued <= 4_800);
         if std::env::var("SDL_AUDIODRIVER")? == "dummy" {
@@ -96,6 +121,18 @@ fn dummy_desktop() -> Result<(), Box<dyn std::error::Error>> {
     let _ = window.poll();
     let sdl = sdl2::init()?;
     let events = sdl.event()?;
+    for event in fixtures::focus_events() {
+        events.push_event(event)?;
+    }
+    assert_eq!(
+        window.poll(),
+        [
+            Event::Focus(false),
+            Event::Focus(true),
+            Event::Button(Button::Key(Key::W), true),
+        ]
+    );
+    assert!(window.poll().is_empty());
     #[cfg(feature = "gpu")]
     {
         assert!(window.present_scene(
@@ -118,6 +155,52 @@ fn dummy_desktop() -> Result<(), Box<dyn std::error::Error>> {
         keymod: Mod::NOMOD,
         repeat,
     };
+    use vonk_window::UiEvent;
+    let _ = window.poll_ui();
+    for event in fixtures::focus_events() {
+        events.push_event(event)?;
+    }
+    assert_eq!(
+        window.poll_ui(),
+        [
+            UiEvent::Platform(Event::Focus(false)),
+            UiEvent::Platform(Event::Focus(true)),
+            UiEvent::Backspace,
+            UiEvent::Platform(Event::Button(Button::Key(Key::W), true)),
+        ]
+    );
+    assert!(window.poll_ui().is_empty());
+    for event in [
+        key(Scancode::Tab, false),
+        key(Scancode::Backspace, true),
+        Native::MouseWheel {
+            timestamp: 0,
+            window_id: 1,
+            which: 0,
+            x: 0,
+            y: -2,
+            direction: sdl2::mouse::MouseWheelDirection::Normal,
+            precise_x: 0.,
+            precise_y: -2.,
+            mouse_x: 1,
+            mouse_y: 1,
+        },
+        win(WindowEvent::FocusLost),
+        key(Scancode::Tab, false),
+        win(WindowEvent::FocusGained),
+    ] {
+        events.push_event(event)?;
+    }
+    assert_eq!(
+        window.poll_ui(),
+        [
+            UiEvent::Tab(false),
+            UiEvent::Backspace,
+            UiEvent::Wheel(2),
+            UiEvent::Platform(Event::Focus(false)),
+            UiEvent::Platform(Event::Focus(true))
+        ]
+    );
     for event in [
         key(Scancode::W, false),
         key(Scancode::Left, false),
@@ -192,6 +275,39 @@ fn dummy_desktop() -> Result<(), Box<dyn std::error::Error>> {
             Event::Resized(0, 0),
         ]
     );
+    let axis = |value| Native::ControllerAxisMotion {
+        timestamp: 0,
+        which: 7,
+        axis: sdl2::controller::Axis::LeftX,
+        value,
+    };
+    for event in [
+        axis(8191),
+        axis(16384),
+        axis(14000),
+        axis(8192),
+        axis(i16::MIN),
+        axis(i16::MAX),
+        Native::ControllerDeviceRemoved {
+            timestamp: 0,
+            which: 7,
+        },
+    ] {
+        events.push_event(event)?;
+    }
+    let positive = Button::Axis(controller, 0, true);
+    let negative = Button::Axis(controller, 0, false);
+    assert_eq!(
+        window.poll(),
+        [
+            Event::Button(positive, true),
+            Event::Button(positive, false),
+            Event::Button(negative, true),
+            Event::Button(negative, false),
+            Event::Button(positive, true),
+            Event::Button(positive, false),
+        ]
+    );
     window.present(&rgb)?;
     #[cfg(feature = "gpu")]
     assert!(!window.present_scene(
@@ -209,6 +325,12 @@ fn dummy_desktop() -> Result<(), Box<dyn std::error::Error>> {
             None
         )?);
         window.invalidate_renderer();
+        window.present(&rgb)?;
+        assert!(!window.present_scene(
+            &mut fixtures::layers(),
+            vonk_render::Color::rgb(1, 2, 3),
+            None
+        )?);
         assert!(!window.present_scene(
             &mut vonk_render::Scene::default(),
             vonk_render::Color::rgb(0, 0, 0),

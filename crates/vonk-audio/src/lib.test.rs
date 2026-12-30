@@ -1,4 +1,105 @@
-use vonk_audio::{Cue, Mixer, SAMPLE_RATE};
+use vonk_audio::{Cue, Mixer, SAMPLE_RATE, Tone};
+
+#[test]
+fn tone_adds_to_existing_samples_and_stops_inside_the_second_block() {
+    for hz in [0., -1., 24_000., f32::NAN, f32::INFINITY] {
+        assert!(Tone::new(hz, 480).is_none());
+    }
+    assert!(Tone::new(440., 0).is_none());
+    let mut reference = Tone::new(440., 480).unwrap();
+    let mut signal = [0.; 480];
+    assert!(reference.mix(&mut signal[..479]));
+    assert!(!reference.mix(&mut signal[479..]));
+    assert_eq!(signal[0], 0.);
+    assert!((signal[64] + 0.071_371_764).abs() < 1e-6);
+    assert!(signal[479] > 0.);
+
+    for base in [0.98, -0.98] {
+        let mut tone = Tone::new(440., 480).unwrap();
+        let mut prefix = [0.; 64];
+        assert!(tone.mix(&mut prefix));
+        assert_eq!(prefix, signal[..64]);
+        let mut block = [base; 480];
+        assert!(!tone.mix(&mut block));
+        for (&sample, &value) in block.iter().zip(&signal[64..]) {
+            assert_eq!(sample, (base + value).clamp(-1., 1.));
+        }
+        assert!(block.contains(&base.signum()));
+        assert_eq!(block[416..], [base; 64]);
+        let mut idle = [0.25; 4];
+        assert!(!tone.mix(&mut idle));
+        assert_eq!(idle, [0.25; 4]);
+    }
+}
+
+#[test]
+fn falling_sweep_distinguishes_pitch_from_noise_and_releases_at_480() {
+    let mut mixer = Mixer::new(2);
+    assert!(mixer.sweep(480, 1000., 0., 0.125));
+    let mut output = [f32::NAN; 481];
+    mixer.render(&mut output);
+    assert_eq!(output[0], 0.);
+    assert!((output[240] + 0.145_430_28).abs() < 1e-6);
+    assert!(output[479].is_finite() && output[479] != 0.);
+    assert_eq!(output[480], 0.);
+    assert!(mixer.play(Cue::Rise));
+    assert!(mixer.play(Cue::Impact));
+
+    let mut clean = Mixer::new(2);
+    assert!(clean.sweep(480, 1000., 0., 0.));
+    let mut pure = [0.; 481];
+    clean.render(&mut pure);
+    assert!((pure[240] + 0.1375).abs() < 1e-6);
+    assert!((output[240] - pure[240]).abs() < 0.015625);
+}
+
+#[test]
+fn half_gain_overlap_releases_only_the_finished_impact() {
+    let mut mixer = Mixer::new(2);
+    let mut idle = [1.; 8];
+    mixer.render(&mut idle);
+    assert_eq!(idle, [0.; 8]);
+    assert!(mixer.play(Cue::Rise));
+    assert!(mixer.play(Cue::Impact));
+    assert!(!mixer.play(Cue::Rumble));
+    let mut prefix = [0.; 2701];
+    mixer.render(&mut prefix);
+    let rise = render(&[Cue::Rise], 3181);
+    let impact = render(&[Cue::Impact], 3181);
+    for (i, &sample) in prefix.iter().enumerate() {
+        assert_eq!(sample, (rise[i] + impact[i]).clamp(-1., 1.));
+    }
+    assert!(mixer.set_volume(0.5));
+    assert!(!mixer.set_volume(1.01));
+    let mut block = [f32::NAN; 482];
+    mixer.render(&mut block[1..481]);
+    assert!(block[0].is_nan() && block[481].is_nan());
+    for (i, &sample) in (2701..3181).zip(&block[1..481]) {
+        assert_eq!(sample, 0.5 * (rise[i] + impact[i]));
+    }
+    assert_eq!(block[180], 0.5 * rise[2880]);
+    assert!(mixer.play(Cue::Impact));
+    assert!(!mixer.play(Cue::Rumble));
+}
+
+#[test]
+fn clearing_two_active_voices_keeps_half_gain_for_the_next_cue() {
+    let mut mixer = Mixer::new(2);
+    assert!(mixer.play(Cue::Rise));
+    assert!(mixer.play(Cue::Impact));
+    mixer.render(&mut [0.; 2701]);
+    assert!(mixer.set_volume(0.5));
+    mixer.clear();
+    let mut block = [f32::NAN; 482];
+    mixer.render(&mut block);
+    assert_eq!(block, [0.; 482]);
+    assert!(mixer.play(Cue::Rise));
+    mixer.render(&mut block);
+    for (sample, full) in block.into_iter().zip(render(&[Cue::Rise], 482)) {
+        assert_eq!(sample, 0.5 * full);
+    }
+    assert!(mixer.play(Cue::Impact));
+}
 
 #[test]
 fn custom_voices_validate_and_stop_at_the_last_sample() {

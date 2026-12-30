@@ -3,6 +3,30 @@
 //! the level set.
 
 use vonk_geometry::GeometryError;
+
+#[test]
+fn eight_sample_ramp_crosses_halfway_between_columns() {
+    use vonk_geometry::{marching_cubes, marching_squares};
+    let samples: Vec<_> = (0..512).map(|i| (i % 8) as f32).collect();
+    let lines = marching_squares(&samples[..64], [8, 8], 3.5).unwrap();
+    assert_eq!(lines.len(), 7);
+    let mut starts = Vec::new();
+    for line in lines {
+        assert_eq!((line.start().x, line.end().x), (3.5, 3.5));
+        assert_eq!(line.length(), 1.);
+        starts.push(line.start().y.min(line.end().y));
+    }
+    starts.sort_by(f32::total_cmp);
+    assert_eq!(starts, [0., 1., 2., 3., 4., 5., 6.]);
+    let mesh = marching_cubes(&samples, [8; 3], 3.5).unwrap().unwrap();
+    assert_eq!(mesh.vertices().len(), 64);
+    assert_eq!(mesh.indices().len(), 98);
+    assert!(mesh.vertices().iter().all(|v| v.x == 3.5));
+    assert_eq!(mesh.area(), 49.);
+    for i in 0..98 {
+        assert_eq!(mesh.triangle(i).unwrap().normal(), -vonk_math::Vector3::X);
+    }
+}
 use vonk_math::Scalar;
 
 const TOLERANCE: Scalar = 1e-6;

@@ -1,0 +1,30 @@
+[package]
+name = "second-hand"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "Diagnose mechanical watches and run a repair workshop"
+publish = false
+
+[lints]
+workspace = true
+
+[features]
+default = ["desktop"]
+desktop = ["vonk-core/desktop"]
+
+[dependencies]
+vonk-core = { path = "../../crates/vonk-core", version = "0.1.0", default-features = false, features = ["platform", "presentation", "audio"] }
+
+[[test]]
+name = "game"
+path = "src/game.test.rs"
+
+[[test]]
+name = "main"
+path = "src/main.test.rs"
+
+[[test]]
+name = "render"
+path = "src/render.test.rs"

@@ -4,6 +4,82 @@
 //! Reconstructing the hit from its vertex weights checks both barycentric order
 //! and the inclusion of shared edges.
 
+#[test]
+fn square_faces_distinguish_diagonal_contact_and_interior_hits() {
+    use vonk_geometry::*;
+    use vonk_math::*;
+    macro_rules! faces {
+        ($p:ident,$v:ident,$tri:ident,$quad:ident,$iso:ident,$rotation:ident,$ray:expr,$entry:expr,$height:expr) => {{
+            let a = $p::ORIGIN;
+            let b = a + 2. * $v::X;
+            let d = a + 2. * $v::Y;
+            let c = b + 2. * $v::Y;
+            let q = a + 0.5 * $v::ONE;
+            let foot = a + 0.5 * ($v::X + $v::Y);
+            let tri = $tri::try_new(a, b, c).unwrap();
+            let quad = $quad::try_new(a, b, c, d).unwrap();
+            assert!($tri::try_new(a, b, b).is_none());
+            assert!($quad::try_new(a, b, c, c).is_none());
+            assert_eq!(tri.vertices(), [a, b, c]);
+            assert_eq!(tri.area(), 2.);
+            assert_eq!(quad.area(), 4.);
+            let halves = quad.triangles();
+            assert_eq!(halves.map(|t| t.area()), [2., 2.]);
+            for corner in [a, b, c, d] {
+                assert!(halves.iter().any(|t| t.vertices().contains(&corner)));
+            }
+            assert_eq!(tri.closest_point(q), foot);
+            assert_eq!(quad.closest_point(q), foot);
+            assert_eq!(tri.distance(q), $height);
+            assert_eq!(quad.distance(q), $height);
+            assert_eq!(tri.closest_point(d), a + $v::X + $v::Y);
+            assert_eq!(quad.closest_point(d), d);
+            assert_eq!(tri.ray_intersection($ray), Some($entry));
+            assert_eq!(quad.ray_intersection($ray), Some(1.));
+            let pose = $iso::new($v::X, $rotation::IDENTITY);
+            assert_eq!(tri.transformed($iso::IDENTITY), Some(tri));
+            assert_eq!(quad.transformed($iso::IDENTITY), Some(quad));
+            assert_eq!(
+                tri.transformed(pose).unwrap().vertices(),
+                [a + $v::X, b + $v::X, c + $v::X]
+            );
+            assert_eq!(quad.transformed(pose).unwrap().distance(a), 1.);
+        }};
+    }
+    let ray2 = Ray2::try_new(Point2::new(-1., 0.5), Vector2::X).unwrap();
+    let ray3 = Ray3::try_new(Point3::new(1.5, 0.5, 1.), -Vector3::Z).unwrap();
+    faces!(
+        Point2, Vector2, Triangle2, Quad2, Isometry2, Rotation2, ray2, 1.5, 0.
+    );
+    faces!(
+        Point3, Vector3, Triangle3, Quad3, Isometry3, Rotation3, ray3, 1., 0.5
+    );
+    let a = Point2::ORIGIN;
+    let b = Point2::new(2., 0.);
+    let c = Point2::new(2., 2.);
+    let d = Point2::new(0., 2.);
+    let tri = Triangle2::try_new(a, b, c).unwrap();
+    let quad = Quad2::try_new(a, b, c, d).unwrap();
+    let q = Point2::new(0.5, 0.5);
+    assert!(tri.contains(q) && quad.contains(q));
+    assert!(!tri.contains(d) && quad.contains(d));
+    assert!(!quad.contains(Point2::new(3., 1.)));
+    let face = Triangle3::try_new(
+        Point3::ORIGIN,
+        Point3::new(2., 0., 0.),
+        Point3::new(2., 2., 0.),
+    )
+    .unwrap();
+    assert_eq!(face.normal(), Vector3::Z);
+    let (t, weights) = face.ray_hit(ray3).unwrap();
+    assert_eq!(t, 1.);
+    assert_eq!(weights.weights(), [0.25, 0.5, 0.25]);
+    assert!(
+        face.ray_hit(Ray3::try_new(ray3.origin(), Vector3::Z).unwrap())
+            .is_none()
+    );
+}
+
 use vonk_geometry::{
     BoundingVolume, Centroid, Contains, Quad2, Quad3, Ray2, Ray3, RayCast, SampleSurface,
     SupportMap, SurfaceArea, Triangle2, Triangle3,

@@ -287,7 +287,7 @@ impl Application for Game {
                             _ => return,
                         }
                     }
-                    Button::Mouse(_) => return,
+                    Button::Mouse(_) | Button::Axis(..) => return,
                 };
                 self.press(key);
             }

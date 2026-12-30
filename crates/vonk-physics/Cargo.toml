@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 repository.workspace = true
 rust-version.workspace = true
-description = "Fixed-step planar body dynamics and contact response"
+description = "Fixed-step 2D and 3D body dynamics and contact response"
 
 [lints]
 workspace = true
@@ -15,7 +15,11 @@ vonk-geometry.workspace = true
 vonk-math.workspace = true
 
 [dev-dependencies]
-criterion = { version = "0.8", default-features = false, features = ["cargo_bench_support"] }
+criterion.workspace = true
+
+[[test]]
+name = "character"
+path = "src/character.test.rs"
 
 [[bench]]
 name = "vonk-physics"
@@ -24,3 +28,7 @@ harness = false
 [[test]]
 name = "lib"
 path = "src/lib.test.rs"
+
+[[test]]
+name = "rigid"
+path = "src/rigid.test.rs"

@@ -35,6 +35,10 @@ assert_eq!(timer.state().elapsed_ns, step_ns);
 too, skip the fixed-step call while paused. `timer.set_paused(true)` freezes an
 individual timer. `timer.reset()` clears progress and preserves its pause state.
 
+Use `Clock` to scale elapsed time, `FixedStep` to budget updates and `Timer`
+for deadlines. Apply the scale once before passing elapsed time to the other
+two.
+
 ## Checkpoint and resume
 
 Save each `state()` with the simulation and restore it with `from_state`.
@@ -61,3 +65,11 @@ assert_eq!(resumed.sample(8)?, 1);
 
 Run `cargo run --locked -p vonk-time --example deadline` to follow a deadline
 through ticks 120–123 and compare it with a restored run.
+
+## Integration and checks
+
+For `vonk_core::time`, enable `simulation` or `foundation` on `vonk-core`.
+
+```sh
+cargo test --locked -p vonk-time
+```

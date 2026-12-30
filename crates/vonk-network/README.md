@@ -38,6 +38,9 @@ zero-based outgoing ordinal. Supply `u64` costs and capacities separately;
 flatten by source then ordinal for flow. Rebuild the mapping and advance the
 consumer's snapshot revision after edits.
 
+Keep junction IDs in editor selections. Rebuild dense indices for routing after
+a topology edit, then translate the result back through the same snapshot.
+
 ## Edit guarantees
 
 IDs belong to a single network history. Successful edits retire replaced
@@ -51,3 +54,11 @@ Choose representable points: rounding an interpolated point can move it off
 the line. A merge requires exactly two segments with the junction strictly
 between their outer endpoints on the same line. Rejected edits, including
 stale handles and ID exhaustion, preserve the entire network and its next ID.
+
+## Integration and checks
+
+For `vonk_core::network`, enable `network` on `vonk-core`.
+
+```sh
+cargo test --locked -p vonk-network
+```

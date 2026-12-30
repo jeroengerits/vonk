@@ -3,6 +3,14 @@
 
 use vonk_string::{collapse_whitespace, to_kebab_case, to_snake_case};
 
+#[test]
+fn whitespace_and_identifier_boundaries_differ_on_the_same_label() {
+    let label = "\tÉté--TopBar \u{2003}\n猫２ / 12!  ";
+    assert_eq!(collapse_whitespace(label), "Été--TopBar 猫２ / 12!");
+    assert_eq!(to_snake_case(label), "été_topbar_猫２_12");
+    assert_eq!(to_kebab_case(label), "été-topbar-猫２-12");
+}
+
 /// Checks that whitespace normalization leaves non-whitespace content intact.
 #[test]
 fn whitespace_cleanup_preserves_case_and_punctuation() {

@@ -21,3 +21,11 @@ before indexing it.
 Use [`tween`](src/lib.rs) for values such as panel position. Progress is
 clamped to `0..=1`; choose linear motion for constant speed or smoothstep
 to start and finish at rest.
+
+## Integration and checks
+
+For `vonk_core::animation`, enable `presentation` on `vonk-core`.
+
+```sh
+cargo test --locked -p vonk-animation
+```

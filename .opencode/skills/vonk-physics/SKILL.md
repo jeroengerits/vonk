@@ -5,6 +5,23 @@ description: Diagnose or change Vonk 2D rigid body motion, fixed-step gravity, a
 
 # Reproduce one physics step
 
+For `Character3` run `bash scripts/verify.sh --package vonk-physics --test character`.
+Compare the bottom center, vertical speed and support before and after
+the first differing input. Check overhead clearance, slope limits and
+the [recorded GPU course](../../../docs/3d.md#character-controller).
+
+For `step3_with_joints`, reconstruct each world anchor from the body's
+position plus its rotated local offset. Check both hinge stops, the rod
+length, loaded spring equilibrium and contact with an unlinked floor.
+Run the [joint demo](../../../docs/3d.md#joints) to measure drift over time.
+
+For 3D use `bash scripts/verify.sh --package vonk-physics --test rigid`.
+Compare the torque from an offset impulse with the rotated inverse inertia,
+then check both operand orders against a rotated wall. Measure stack drift
+over 600 ticks at 120 Hz. For a visual check run the
+[GPU example](../../../docs/3d.md#rigid-bodies) and compare the reported
+heights and rebound velocity. The single-pass notes below apply to 2D.
+
 Start with `crates/vonk-physics/src/lib.rs` and `src/lib.test.rs` in that crate. Capture the ordered body slice, circle radii or box dimensions, masses, velocities, forces, restitution, gravity and `dt`. Compare the returned pair count and every body's state before and after `step`.
 
 1. **Motion:** Remove contacts. With mass 2, horizontal force 8, zero initial velocity and gravity, a half-second step gives velocity 2 and displacement 1. Repeat without adding force: velocity persists and displacement is again 1. Contrast an impulse applied once with a force reapplied each tick. A failed step must preserve all bodies and pending forces.

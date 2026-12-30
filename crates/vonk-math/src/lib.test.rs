@@ -6,6 +6,39 @@
 
 use vonk_math::prelude::*;
 
+#[test]
+fn coordinate_and_rotation_conversions_preserve_the_same_displacement() {
+    use vonk_math::{Cylindrical, EulerAngles, EulerOrder, Polar, Translation3};
+    let polar = Polar::try_new(2., Radians::ZERO).unwrap();
+    assert!(Cylindrical::try_new(polar, f32::NAN).is_none());
+    let offset = Cylindrical::try_new(polar, -3.).unwrap().to_cartesian();
+    let translated = Translation3::new(offset)
+        .to_affine()
+        .transform_point(Point3::ORIGIN);
+    assert_eq!(translated, Point3::new(2., 0., -3.));
+    let rotation = UnitQuaternion::from_rotation_z(Radians::new(0.5));
+    let angles = EulerAngles::from_rotation(EulerOrder::ZYX, rotation);
+    assert_eq!(angles.order(), EulerOrder::ZYX);
+    assert!(angles.to_rotation().rotation_eq(rotation, 1e-6));
+}
+
+#[test]
+fn matrix_constructors_preserve_diagonal_and_rotation_conventions() {
+    use vonk_math::ProductSum;
+    let m = Matrix2::new(Vector2::X * 2., Vector2::Y * 5.);
+    assert_eq!(m.trace(), 7.);
+    assert_eq!(
+        Matrix4::from_diagonal(Vector4::new(1., 2., 4., 8.)).trace(),
+        15.
+    );
+    assert_eq!(
+        Matrix3::from_angle(Radians::new(0.75)),
+        Matrix3::from_rotation(0.75)
+    );
+    assert_eq!(f32::sum_products([2., 3.], [4., -1.]), 5.);
+    assert_eq!(f32::sum_products([], []), 0.);
+}
+
 /// Uses both dimensional size types through the same prelude import.
 #[test]
 fn prelude_exports_both_size_types() {

@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 repository.workspace = true
 rust-version.workspace = true
-description = "Noise: reproducible world generation"
+description = "Seeded 2D noise and fractal sampling for procedural terrain"
 
 [lints]
 workspace = true

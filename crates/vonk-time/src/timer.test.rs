@@ -1,6 +1,63 @@
 use vonk_time::{Timer, TimerError, TimerState};
 
 #[test]
+fn paused_completion_and_partial_repetition_have_distinct_deadlines() {
+    let mut once = Timer::once(10).unwrap();
+    let initial = TimerState {
+        period_ns: 10,
+        elapsed_ns: 0,
+        repeating: false,
+        paused: false,
+    };
+    assert_eq!(once.state(), initial);
+    assert_eq!(once.advance(25), 1);
+    once.set_paused(true);
+    let saved = TimerState {
+        elapsed_ns: 10,
+        paused: true,
+        ..initial
+    };
+    assert_eq!(once.state(), saved);
+    let mut restored = Timer::from_state(saved).unwrap();
+    assert_eq!(restored.state(), saved);
+    restored.set_paused(false);
+    assert_eq!(restored.advance(10), 0);
+    assert_eq!(restored.state().elapsed_ns, 10);
+    once.reset();
+    assert_eq!(
+        once.state(),
+        TimerState {
+            paused: true,
+            ..initial
+        }
+    );
+    assert_eq!(once.advance(10), 0);
+    once.set_paused(false);
+    assert_eq!(once.advance(9), 0);
+    assert_eq!(once.advance(1), 1);
+
+    let mut repeating = Timer::repeating(10).unwrap();
+    assert_eq!(
+        repeating.state(),
+        TimerState {
+            repeating: true,
+            ..initial
+        }
+    );
+    assert_eq!(repeating.advance(8), 0);
+    let mut paused = repeating;
+    paused.set_paused(true);
+    assert_eq!(paused.advance(25), 0);
+    assert_eq!(paused.state().elapsed_ns, 8);
+    paused.set_paused(false);
+    assert_eq!(paused.advance(2), 1);
+    assert_eq!(repeating.advance(25), 3);
+    assert_eq!(repeating.state().elapsed_ns, 3);
+    assert_eq!(repeating.advance(7), 1);
+    assert_eq!(repeating.state().elapsed_ns, 0);
+}
+
+#[test]
 fn both_modes_require_a_positive_period() {
     assert_eq!(Timer::once(0), Err(TimerError::ZeroPeriod));
     assert_eq!(Timer::repeating(0), Err(TimerError::ZeroPeriod));

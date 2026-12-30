@@ -3,6 +3,37 @@
 
 use std::collections::BTreeSet;
 use vonk_geometry::{Aabb2, GeometryError, delaunay2, voronoi2};
+
+#[test]
+fn five_sites_partition_the_unit_square() {
+    let sites = [
+        p(0.1, 0.2),
+        p(0.8, 0.1),
+        p(0.9, 0.8),
+        p(0.3, 0.9),
+        p(0.5, 0.4),
+    ];
+    check_delaunay(&sites, &[0, 1, 2, 3]);
+    let triangles = delaunay2(&sites).unwrap();
+    assert_eq!(triangles.len(), 4);
+    assert!(triangles.iter().all(|t| t.contains(&4)));
+    let domain = Aabb2::try_new(p(0., 0.), p(1., 1.)).unwrap();
+    let cells = voronoi2(&sites, domain).unwrap();
+    assert_eq!(cells.len(), sites.len());
+    let mut area = 0.;
+    for (cell, owner) in cells.into_iter().zip(sites) {
+        let cell = cell.unwrap();
+        assert!(cell.contains(owner));
+        for &vertex in cell.vertices() {
+            assert!(domain.contains(vertex));
+            for site in sites {
+                assert!(vertex.distance(owner) <= vertex.distance(site) + 1e-6);
+            }
+        }
+        area += cell.area();
+    }
+    assert!((area - 1.).abs() < 1e-6);
+}
 use vonk_math::Point2;
 
 const TOLERANCE: f64 = 1e-5;

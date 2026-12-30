@@ -1,4 +1,8 @@
-//! Uniform-cost movement on finite boards.
+//! Uniform-cost movement on boards, graphs and optional 3D navigation meshes.
+//!
+//! Use `next_step` on a rectangular board and `next_step_by` for custom
+//! neighbors. Handle arrival separately if the caller needs to distinguish it
+//! from an unreachable goal.
 //!
 //! ```
 //! let map = [[0,0],[1,0]];
@@ -6,6 +10,11 @@
 //! ```
 #![forbid(unsafe_code)]
 use std::collections::{HashSet, VecDeque};
+
+#[cfg(feature = "ai")]
+mod navigation;
+#[cfg(feature = "ai")]
+pub use navigation::{Agent, Behavior, NavMesh, Status, visible};
 
 /// Returns the first step of a shortest passable path, or `None` if no step exists.
 ///
@@ -30,7 +39,16 @@ pub fn next_step<T, const W: usize>(
 pub fn next_step_by<N: Copy + Eq + std::hash::Hash, I: IntoIterator<Item = N>>(
     start: N,
     goal: N,
+    neighbors: impl FnMut(N) -> I,
+) -> Option<N> {
+    search(start, goal, neighbors, |_, _| {})
+}
+
+fn search<N: Copy + Eq + std::hash::Hash, I: IntoIterator<Item = N>>(
+    start: N,
+    goal: N,
     mut neighbors: impl FnMut(N) -> I,
+    mut discover: impl FnMut(N, N),
 ) -> Option<N> {
     if start == goal {
         return None;
@@ -42,6 +60,7 @@ pub fn next_step_by<N: Copy + Eq + std::hash::Hash, I: IntoIterator<Item = N>>(
             if !seen.insert(p) {
                 continue;
             }
+            discover(cell, p);
             let step = if cell == start { p } else { first };
             if p == goal {
                 return Some(step);

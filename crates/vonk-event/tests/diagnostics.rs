@@ -1,6 +1,182 @@
 use vonk_event::dispatcher::{Expected, Outbox, Producer};
 use vonk_event::{PublishReason, ReadError, diagnostics::Inspector, prelude::*};
 
+#[path = "support/lag.rs"]
+mod lag;
+
+#[test]
+fn lagged_readers_skip_different_counts_at_now_and_oldest() {
+    let (bus, mut cursor, mut inspector) = lag::lagged();
+    let lag = ReadError::Lagged { missed: 1 };
+    assert_eq!(
+        bus.read(&mut cursor).err(),
+        Some(ReadError::Lagged { missed: 1 })
+    );
+    assert_eq!(inspector.poll(&bus, .., None), Err(lag));
+    assert_eq!(bus.recover(&mut cursor, Start::Now), Ok(3));
+    assert_eq!(
+        bus.read(&mut cursor).unwrap().next().map(|r| *r.event),
+        None
+    );
+    assert_eq!(
+        bus.recover(&mut cursor, Start::Now),
+        Err(ReadError::Healthy)
+    );
+    assert_eq!(inspector.recover(&bus), Ok(1));
+    assert_eq!(inspector.recover(&bus), Err(ReadError::Healthy));
+    assert_eq!(inspector.stats().missed, 1);
+    assert_eq!(inspector.poll(&bus, .., None), Ok(2));
+    assert_eq!(
+        inspector.entries().map(|e| e.sequence).collect::<Vec<_>>(),
+        [Sequence(1), Sequence(2)]
+    );
+}
+
+#[test]
+fn sixty_four_bytes_become_visible_in_order_only_after_commit() {
+    use vonk_event::RegisterError;
+    let mut bus = EventBus::new();
+    assert_eq!(bus.unregistered_attempts(), 0);
+    assert_eq!(bus.stats::<u8>().unwrap_err(), ReadError::Unregistered);
+    let config = ChannelConfig {
+        max_pending: 64,
+        history: 128,
+    };
+    bus.register::<u8>(config).unwrap();
+    assert_eq!(bus.register::<u8>(config), Err(RegisterError::Duplicate));
+    assert_eq!(bus.stats::<u8>().unwrap().step, None);
+    let mut cursor = bus.subscribe::<u8>(Start::Now).unwrap();
+    for n in 0..64u8 {
+        bus.try_publish(n).unwrap();
+    }
+    assert_eq!(bus.remaining_pending::<u8>(), Ok(0));
+    assert_eq!(bus.read(&mut cursor).unwrap().count(), 0);
+    let step = Step::new(1, 0);
+    bus.commit(step).unwrap();
+    assert_eq!(bus.remaining_pending::<u8>(), Ok(64));
+    let stats = bus.stats::<u8>().unwrap();
+    assert_eq!(stats.step, Some(step));
+    assert_eq!(
+        (stats.pending, stats.high_water, stats.retained),
+        (0, 64, 64)
+    );
+    assert_eq!(
+        (stats.accepted, stats.committed, stats.evicted),
+        (64, 64, 0)
+    );
+    assert_eq!((stats.base, stats.end), (Sequence(0), Sequence(64)));
+    let mut late = bus.subscribe::<u8>(Start::Now).unwrap();
+    assert_eq!(bus.read(&mut late).unwrap().count(), 0);
+    let first = bus.read(&mut cursor).unwrap().next().unwrap();
+    assert_eq!((*first.event, first.sequence), (0, Sequence(0)));
+    let rest: Vec<_> = bus
+        .read(&mut cursor)
+        .unwrap()
+        .map(|r| {
+            assert_eq!((r.step, r.sequence), (step, Sequence(u64::from(*r.event))));
+            *r.event
+        })
+        .collect();
+    assert_eq!(rest, (1..64u8).collect::<Vec<_>>());
+    let mut all = bus.subscribe::<u8>(Start::Oldest).unwrap();
+    assert_eq!(
+        bus.read(&mut all)
+            .unwrap()
+            .map(|r| u32::from(*r.event))
+            .sum::<u32>(),
+        2016
+    );
+    bus.try_publish(1u8).unwrap();
+    assert_eq!(bus.remaining_pending::<u8>(), Ok(63));
+    assert_eq!(bus.commit(step), Err(vonk_event::CommitError::InvalidStep));
+    assert_eq!(bus.stats::<u8>().unwrap().pending, 1);
+    bus.commit(Step::new(1, 1)).unwrap();
+    assert_eq!(
+        bus.read(&mut late).unwrap().next().unwrap().sequence,
+        Sequence(64)
+    );
+}
+
+#[test]
+fn full_publisher_counts_discards_separately_from_unknown_topics() {
+    let mut bus = topic::<u8>(16);
+    assert_eq!(
+        bus.try_publish(1u16).unwrap_err().reason,
+        PublishReason::Unregistered
+    );
+    assert_eq!(bus.unregistered_attempts(), 1);
+    assert_eq!(bus.publisher::<u16>().err(), Some(ReadError::Unregistered));
+    let error = {
+        let mut publisher = bus.publisher::<u8>().unwrap();
+        for _ in 0..16 {
+            publisher.try_publish(1).unwrap();
+        }
+        assert_eq!(publisher.remaining_pending(), 0);
+        publisher.try_publish(2).unwrap_err()
+    };
+    assert_eq!((error.reason, error.event), (PublishReason::Full, 2));
+    assert_eq!(bus.stats::<u8>().unwrap().discarded, 0);
+    bus.discard(error);
+    let stats = bus.stats::<u8>().unwrap();
+    assert_eq!((stats.rejected, stats.discarded, stats.pending), (1, 1, 16));
+    assert_eq!(bus.unregistered_attempts(), 1);
+    let mut cursor = bus.subscribe::<u8>(Start::Now).unwrap();
+    assert_eq!(bus.read(&mut cursor).unwrap().count(), 0);
+    bus.commit(Step::new(1, 0)).unwrap();
+    assert_eq!(
+        bus.read(&mut cursor)
+            .unwrap()
+            .map(|r| *r.event)
+            .collect::<Vec<_>>(),
+        [1; 16]
+    );
+}
+
+#[test]
+fn single_byte_topic_has_independent_read_and_preview_cursors() {
+    let mut bus = topic::<u8>(16);
+    bus.try_publish(1u8).unwrap();
+    let step = Step::new(1, 0);
+    bus.commit(step).unwrap();
+    let reader = bus.reader::<u8>().unwrap();
+    assert_eq!(bus.reader::<u16>().err(), Some(ReadError::Unregistered));
+    let mut foreign = topic::<u8>(16).subscribe::<u8>(Start::Oldest).unwrap();
+    assert_eq!(reader.read(&mut foreign).err(), Some(ReadError::WrongBus));
+    let mut cursor = bus.subscribe::<u8>(Start::Oldest).unwrap();
+    let record = reader.read(&mut cursor).unwrap().next().unwrap();
+    assert_eq!(
+        (record.sequence, record.step, *record.event),
+        (Sequence(0), step, 1)
+    );
+    assert_eq!(reader.read(&mut cursor).unwrap().count(), 0);
+    let mut view = Inspector::<u8>::new(&bus, Start::Oldest, 16).unwrap();
+    assert_eq!(view.entries().len(), 0);
+    assert_eq!(view.poll(&bus, .., None), Ok(1));
+    assert_eq!(view.poll(&bus, .., None), Ok(0));
+    let stats = view.stats();
+    assert_eq!(
+        (
+            stats.inspected,
+            stats.selected,
+            stats.overflow,
+            stats.missed,
+            stats.format_errors
+        ),
+        (1, 1, 0, 0, 0)
+    );
+    let e = view.entries().next().unwrap();
+    assert_eq!((e.sequence, e.step, e.producer), (Sequence(0), step, None));
+    assert!(e.preview.is_none());
+    let mut preview = Inspector::<u8>::new(&bus, Start::Oldest, 16).unwrap();
+    assert_eq!(
+        preview.poll_with_preview(&bus, .., None, 8, |e, w| write!(w, "{e}")),
+        Ok(1)
+    );
+    let text = preview.entries().next().unwrap().preview.as_ref().unwrap();
+    assert_eq!(text.text, "1");
+    assert!(!text.truncated);
+}
+
 fn topic<E: Event>(history: usize) -> EventBus {
     let mut bus = EventBus::new();
     bus.register::<E>(ChannelConfig {

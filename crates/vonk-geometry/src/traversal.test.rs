@@ -3,6 +3,44 @@
 //! octant.
 
 use vonk_geometry::{Ray2, Ray3, bresenham, dda2, dda3};
+
+#[test]
+fn shallow_raster_and_axis_rays_visit_every_expected_cell() {
+    let pixels: Vec<_> = bresenham([0, 0], [23, 9]).collect();
+    assert_eq!(
+        pixels,
+        (0..=23).map(|x| [x, (9 * x + 11) / 23]).collect::<Vec<_>>()
+    );
+    let ray2 = Ray2::try_new(Point2::new(-1., 0.5), Vector2::X).unwrap();
+    let ray3 = Ray3::try_new(Point3::new(-1., 0.5, 0.5), Vector3::X).unwrap();
+    assert_eq!(
+        dda2(ray2, [8; 2]).unwrap().collect::<Vec<_>>(),
+        (0..8).map(|x| [x, 0]).collect::<Vec<_>>()
+    );
+    assert_eq!(
+        dda3(ray3, [8; 3]).unwrap().collect::<Vec<_>>(),
+        (0..8).map(|x| [x, 0, 0]).collect::<Vec<_>>()
+    );
+}
+
+#[test]
+fn tolerance_discards_only_the_small_excursion() {
+    use vonk_geometry::{simplify_polyline2, simplify_polyline3};
+    let p = Point2::new;
+    let a = [p(0., 0.), p(1., 0.01), p(2., 0.), p(2., 2.), p(0., 2.)];
+    let p = Point3::new;
+    let b = [
+        p(0., 0., 0.),
+        p(1., 0., 0.01),
+        p(2., 0., 0.),
+        p(0., 2., 0.),
+        p(0., 0., 2.),
+    ];
+    assert_eq!(simplify_polyline2(&a, 0.05).unwrap(), [0, 2, 3, 4]);
+    assert_eq!(simplify_polyline3(&b, 0.05).unwrap(), [0, 2, 3, 4]);
+    assert_eq!(simplify_polyline2(&a, 0.).unwrap(), [0, 1, 2, 3, 4]);
+    assert_eq!(simplify_polyline3(&b, 0.).unwrap(), [0, 1, 2, 3, 4]);
+}
 use vonk_math::{Point2, Point3, Vector2, Vector3};
 
 /// Checks grid dimensions against index overflow and exact plane-coordinate representation.

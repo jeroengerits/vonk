@@ -158,3 +158,68 @@ fn generated_operations_match_live_set_and_restored_suffix() {
         }
     }
 }
+
+#[path = "../tests/support/pool.rs"]
+mod pool;
+
+#[test]
+fn reconstructed_parts_identify_only_the_current_occupant() {
+    let mut pool = HandlePool::<u8>::from_snapshot(pool::image()).unwrap();
+    assert_eq!(Handle::<u8>::from_parts(1, 0), None);
+    let live = Handle::from_parts(1, 7).unwrap();
+    assert_eq!(live.slot(), 1);
+    assert_eq!(live.generation(), 7);
+    assert!(pool.contains(live));
+    for (slot, generation) in [(1, 6), (1, 8), (0, 4), (4, 1), (5, 1)] {
+        let invalid = Handle::from_parts(slot, generation).unwrap();
+        assert!(!pool.contains(invalid));
+        assert!(!pool.release(invalid));
+    }
+    assert_eq!(pool.snapshot(), pool::image());
+    assert!(pool.release(live));
+    assert!(!pool.release(live));
+    let replacement = pool.allocate().unwrap();
+    assert_eq!((replacement.slot(), replacement.generation()), (1, 8));
+    assert!(!pool.contains(live));
+    assert!(pool.contains(replacement));
+}
+
+#[test]
+fn mixed_image_preserves_free_stack_and_skips_retired_slots() {
+    let mut empty = HandlePool::<u8>::default();
+    assert_eq!(empty.allocate(), Handle::from_parts(0, 1));
+    let mut original = HandlePool::<u8>::from_snapshot(pool::image()).unwrap();
+    let image = original.snapshot();
+    assert_eq!(image, pool::image());
+    let mut replay = HandlePool::<u8>::from_snapshot(image).unwrap();
+    for expected in [(3, 5), (0, 4), (2, 2), (5, 1)] {
+        let next = original.allocate().unwrap();
+        assert_eq!((next.slot(), next.generation()), expected);
+        assert_eq!(replay.allocate(), Some(next));
+    }
+    let mut invalid = pool::image();
+    invalid.free[2] = 2;
+    assert!(matches!(
+        HandlePool::<u8>::from_snapshot(invalid),
+        Err(PoolSnapshotError::InvalidFreeList)
+    ));
+}
+
+#[test]
+fn replacing_a_live_pool_validates_the_entire_free_stack_first() {
+    let mut destination = HandlePool::<u8>::default();
+    let previous = destination.allocate().unwrap();
+    let before = destination.snapshot();
+    let mut invalid = pool::image();
+    invalid.free[2] = 4;
+    assert_eq!(
+        destination.restore(invalid),
+        Err(PoolSnapshotError::InvalidFreeList)
+    );
+    assert_eq!(destination.snapshot(), before);
+    assert!(destination.contains(previous));
+    destination.restore(pool::image()).unwrap();
+    assert!(!destination.contains(previous));
+    assert!(destination.contains(Handle::from_parts(1, 7).unwrap()));
+    assert_eq!(destination.allocate(), Handle::from_parts(3, 5));
+}

@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "nodes": [
+    {"depth":0,"components":{"name":"Canopy","mesh":"@canopy.gltf","scale":[200,200,200]}},
+    {"depth":1,"components":{"name":"Metal panel","mesh":"@metal.gltf","position":[2,0,0],"rotation":[0,-10,0],"scale":[75,75,75]}},
+    {"depth":1,"components":{"name":"Marker","position":[-2,0,0],"scale":[60,60,60]}}
+  ]
+}

@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 repository.workspace = true
 rust-version.workspace = true
-description = "Placement: construction previews"
+description = "Rotated footprint previews with occupancy and terrain checks"
 
 [lints]
 workspace = true

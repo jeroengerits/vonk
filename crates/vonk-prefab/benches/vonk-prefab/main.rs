@@ -2,6 +2,8 @@ use criterion::{BatchSize, Criterion, criterion_group, criterion_main};
 use vonk_ecs::World;
 use vonk_prefab::Prefab;
 fn benches(c: &mut Criterion) {
+    #[cfg(feature = "document")]
+    document::benches(c);
     c.bench_function("Prefab/with", |b| {
         b.iter_batched(Prefab::default, |p| p.with(1), BatchSize::SmallInput)
     });
@@ -19,3 +21,6 @@ fn benches(c: &mut Criterion) {
 }
 criterion_group!(group, benches);
 criterion_main!(group);
+
+#[cfg(feature = "document")]
+mod document;

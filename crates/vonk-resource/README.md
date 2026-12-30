@@ -34,3 +34,14 @@ outputs; an output cannot supply an input. Either slice may be empty.
 The first error leaves the entire store unchanged. A subtraction below zero
 reports insufficient supply. Addition checks for `u64` overflow before testing
 the inclusive capacity limit.
+
+Use `available` for a preview. At commit time, handle the result of `consume`
+because an earlier request in the same tick may have used the remaining supply.
+
+## Integration and checks
+
+For `vonk_core::resource`, enable `resource` on `vonk-core`.
+
+```sh
+cargo test --locked -p vonk-resource
+```

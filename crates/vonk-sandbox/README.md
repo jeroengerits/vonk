@@ -9,10 +9,12 @@ the dependency and its [entry point](src/main.rs) is intentionally empty.
 Run from the workspace root:
 
 ```sh
+cargo check --locked -p vonk-sandbox
 cargo run --locked -p vonk-sandbox
 ```
 
-Cargo builds and links the executable. A successful run exits immediately
+Use `check` to verify the dependency in isolation. Use `run` to build and
+link the executable. A successful run exits immediately
 without printing game output or opening a window.
 
 For a working example, try the [core examples](../vonk-core/README.md#pick-a-build).

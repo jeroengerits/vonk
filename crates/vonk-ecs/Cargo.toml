@@ -9,10 +9,19 @@ description = "Deterministic component storage and phased game systems"
 [lints]
 workspace = true
 
+[features]
+tasks = []
+
+[[test]]
+name = "tasks"
+path = "src/tasks.test.rs"
+required-features = ["tasks"]
+
 [dependencies]
 vonk-id.workspace = true
 
 [dev-dependencies]
+criterion.workspace = true
 vonk-event.workspace = true
 vonk-random.workspace = true
 vonk-session.workspace = true
@@ -39,3 +48,7 @@ path = "src/schedule.test.rs"
 [[test]]
 name = "commands"
 path = "src/commands.test.rs"
+
+[[bench]]
+name = "vonk-ecs"
+harness = false

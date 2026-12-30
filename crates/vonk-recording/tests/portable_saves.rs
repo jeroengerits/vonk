@@ -63,6 +63,26 @@ fn recording() -> (InMemoryEventStore, Replay, Snapshot) {
 }
 
 #[test]
+fn standalone_records_check_framing_and_timeline_linkage() {
+    let (store, _, image) = recording();
+    let limits = Limits::default();
+    let original = header();
+    let mut bytes = original.encode();
+    assert_eq!(original.validate(&limits).unwrap(), bytes.len());
+    assert_eq!(StreamHeader::decode(&bytes, &limits).unwrap(), original);
+    bytes.push(0);
+    assert!(StreamHeader::decode(&bytes, &limits).is_err());
+
+    let mut bytes = image.encode();
+    let restored = Snapshot::decode(&bytes, &limits).unwrap();
+    assert_eq!(restored.state, [18]);
+    assert!(restored.validate(&store).is_ok());
+    assert!(restored.validate(&InMemoryEventStore::new(limits)).is_err());
+    bytes[0] ^= 1;
+    assert!(Snapshot::decode(&bytes, &limits).is_err());
+}
+
+#[test]
 fn golden_files_freeze_header_batches_and_checkpoint() {
     let (store, replay, image) = recording();
     let mut bytes = vec![];

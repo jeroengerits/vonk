@@ -4,6 +4,88 @@
 //! A reversed face and an inward dent test separate requirements for a
 //! convex polyhedron: consistent winding and convexity.
 
+#[test]
+fn tetrahedron_surface_and_solid_have_different_interior_distances() {
+    use vonk_geometry::*;
+    use vonk_math::*;
+    let vertices = [
+        Point3::ORIGIN,
+        Point3::new(2., 0., 0.),
+        Point3::new(0., 2., 0.),
+        Point3::new(0., 0., 2.),
+    ];
+    let indices = [[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]];
+    let mesh = TriangleMesh::try_new(vertices.to_vec(), indices.to_vec()).unwrap();
+    assert_eq!(mesh.vertices(), vertices);
+    assert_eq!(mesh.indices(), indices);
+    assert_eq!(
+        mesh.triangle(0).unwrap().vertices(),
+        [vertices[0], vertices[2], vertices[1]]
+    );
+    assert!(mesh.triangle(4).is_none());
+    assert!(mesh.area().approx_eq(6. + 2. * 3_f32.sqrt()));
+    let q = Point3::new(0.5, 0.5, 0.5);
+    let ray = Ray3::try_new(Point3::new(-1., 0.5, 0.5), Vector3::X).unwrap();
+    assert!(
+        mesh.closest_point(q)
+            .approx_eq(Point3::ORIGIN + Vector3::ONE * (2. / 3.))
+    );
+    assert!(mesh.distance(q).approx_eq(0.5 / 3_f32.sqrt()));
+    assert_eq!(mesh.ray_intersection(ray), Some(1.));
+    let pose = Isometry3::new(Vector3::X, Rotation3::IDENTITY);
+    assert_eq!(
+        mesh.transformed(Isometry3::IDENTITY).unwrap().vertices(),
+        vertices
+    );
+    assert_eq!(
+        mesh.transformed(pose).unwrap().vertices(),
+        vertices.map(|p| p + Vector3::X)
+    );
+    let solid = ConvexPolyhedron::try_new(mesh).unwrap();
+    assert_eq!(solid.mesh().indices(), indices);
+    let hull = ConvexPolyhedron::try_from_points(&vertices).unwrap();
+    for body in [&solid, &hull] {
+        assert_eq!(body.mesh().indices().len(), 4);
+        assert!(body.volume().approx_eq(4. / 3.));
+        assert!(body.contains(q) && !body.contains(Point3::new(1., 1., 1.)));
+        assert_eq!(body.closest_point(q), q);
+        assert_eq!(body.distance(q), 0.);
+        assert_eq!(body.distance(ray.origin()), 1.);
+        assert_eq!(body.ray_intersection(ray), Some(1.));
+        assert!(body.transformed(Isometry3::IDENTITY).unwrap().contains(q));
+        assert!(!body.transformed(pose).unwrap().contains(q));
+    }
+}
+
+#[test]
+fn sloping_height_samples_keep_x_and_z_distinct() {
+    use vonk_geometry::HeightField;
+    let field = HeightField::try_new(2, 2, vec![0., 1., 2., 3.]).unwrap();
+    assert!(HeightField::try_new(2, 2, vec![0.; 3]).is_none());
+    assert_eq!(field.dimensions(), [2, 2]);
+    assert_eq!(field.samples(), [0., 1., 2., 3.]);
+    assert_eq!(field.height_at(0.25, 0.75), Some(1.75));
+    assert_eq!(field.height_at(0.75, 0.25), Some(1.25));
+    assert_eq!(field.height_at(1., 1.), Some(3.));
+    assert_eq!(field.height_at(1., 1.25), None);
+    let mesh = field.to_mesh();
+    assert_eq!(mesh.indices().len(), 2);
+    assert_eq!(
+        mesh.vertices(),
+        [
+            Point3::ORIGIN,
+            Point3::new(1., 1., 0.),
+            Point3::new(0., 2., 1.),
+            Point3::new(1., 3., 1.)
+        ]
+    );
+    assert!((mesh.area() - 6_f32.sqrt()).abs() < 1e-6);
+    let wide = HeightField::try_new(3, 2, vec![0., 1., 2., 3., 4., 5.]).unwrap();
+    assert_eq!(wide.dimensions(), [3, 2]);
+    assert_eq!(wide.height_at(2., 1.), Some(5.));
+    assert_eq!(wide.height_at(1., 2.), None);
+}
+
 use vonk_geometry::{
     BoundingVolume, Centroid, ClosestPoint, Contains, ConvexPolyhedron, Distance, HeightField,
     Ray3, RayCast, SupportMap, SurfaceArea, Transformable, TriangleMesh, Volume,

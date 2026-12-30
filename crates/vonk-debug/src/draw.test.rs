@@ -1,5 +1,47 @@
 use vonk_debug::*;
 use vonk_render::*;
+
+#[test]
+fn marker_limit_preserves_first_row_and_clips_both_edges() {
+    let mut list = DrawList::new(32);
+    let red = Color::rgb(255, 0, 0);
+    let camera = Camera::new(Rect::new(8, 10, 250, 160), [125., 0.], 1., 0.).unwrap();
+    let mut canvas = Canvas::new(320, 180).unwrap();
+    for x in 0..32 {
+        list.push(Shape::Marker([f64::from(x * 8), 0.]), red);
+    }
+    assert_eq!(list.dropped(), 0);
+    for x in [0., 8.] {
+        list.push(Shape::Marker([x, 12.]), red);
+    }
+    assert_eq!(list.dropped(), 2);
+    list.draw(&mut canvas, camera);
+    for (i, &pixel) in canvas.pixels().as_chunks::<3>().0.iter().enumerate() {
+        let (x, y) = (i % 320, i / 320);
+        let cross = (8..258).contains(&x)
+            && ((y == 90 && matches!(x%8,0..=2 | 6..=7)) || (x % 8 == 0 && (88..=92).contains(&y)));
+        assert_eq!(
+            pixel,
+            if cross { [255, 0, 0] } else { [0; 3] },
+            "pixel ({x},{y})"
+        );
+    }
+    list.clear();
+    assert_eq!(list.dropped(), 0);
+    canvas.clear(Color::rgb(0, 0, 0));
+    list.draw(&mut canvas, camera);
+    assert!(canvas.pixels().iter().all(|&b| b == 0));
+    for x in 0..16 {
+        list.push(Shape::Marker([f64::from(x * 8), 0.]), red);
+    }
+    list.push(Shape::Marker([0., 4.]), red);
+    list.draw(&mut canvas, camera);
+    assert_eq!(list.dropped(), 0);
+    assert_eq!(
+        canvas.pixels().as_chunks::<3>().0[94 * 320 + 8],
+        [255, 0, 0]
+    );
+}
 #[test]
 fn query_highlights_the_selected_cell() {
     let grid = vonk_spatial::Grid2::try_new(

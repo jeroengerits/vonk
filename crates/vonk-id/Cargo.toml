@@ -20,3 +20,10 @@ path = "src/handle.test.rs"
 [[test]]
 name = "lib"
 path = "src/lib.test.rs"
+
+[dev-dependencies]
+criterion.workspace = true
+
+[[bench]]
+name = "vonk-id"
+harness = false

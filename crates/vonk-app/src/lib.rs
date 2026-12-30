@@ -4,6 +4,9 @@
 //! of gameplay updates, stopping immediately on a modal transition. Process
 //! menus separately and present once if [`App::should_draw`] permits it.
 //!
+//! Pass elapsed time to `App::advance` once. To drain an existing backlog
+//! without counting the frame twice, pass zero on subsequent calls.
+//!
 //! ```
 //! use vonk_app::{App, FixedStepError};
 //!

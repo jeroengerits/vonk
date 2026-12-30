@@ -10,8 +10,9 @@ fn routing(c: &mut Criterion) {
     c.bench_function("Route/route", |b| {
         b.iter(|| route(black_box(&graph), 0, 255, &[]))
     });
+    let blocked = &[(128, 0)];
     c.bench_function("Route/route/blocked", |b| {
-        b.iter(|| route(black_box(&graph), 0, 255, &[(128, 0)]))
+        b.iter(|| route(black_box(&graph), 0, 255, blocked))
     });
     c.bench_function("RouteCache/default", |b| b.iter(RouteCache::default));
     c.bench_function("RouteCache/route/miss", |b| {

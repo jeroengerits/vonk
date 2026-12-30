@@ -39,3 +39,15 @@ index or row order edit. Hits trust that revision. Changing the restriction
 list alone automatically invalidates cached trips, even when reordering it.
 The cache keeps one owned result per ordered endpoint pair for the current
 snapshot. Errors leave existing entries intact.
+
+A closure identifies an edge by `(source, ordinal)`. For example, `(0, 1)`
+blocks only the second road out of node zero, even when both roads lead to
+the same destination.
+
+## Integration and checks
+
+For `vonk_core::routing`, enable `routing` on `vonk-core`.
+
+```sh
+cargo test --locked -p vonk-routing
+```

@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 repository.workspace = true
 rust-version.workspace = true
-description = "Network: editable infrastructure"
+description = "Editable planar networks with stable junction and segment IDs"
 
 [lints]
 workspace = true

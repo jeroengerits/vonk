@@ -2,6 +2,8 @@
 
 Format UTF-8 labels and match asset names without runtime dependencies.
 
+For `vonk_core::string`, enable `string` on `vonk-core`.
+
 ## Character ranges
 
 Character positions count Unicode scalar values. Combining marks and parts
@@ -18,6 +20,10 @@ assert_eq!(truncate_chars(label, 1), "🔥");
 assert_eq!(slice_chars(label, 2..6), Some("Fire"));
 assert_eq!(to_snake_case(label), "fire_shield");
 ```
+
+Use `slice_chars` for character ranges and `truncate_chars` for a prefix. A
+combining mark counts separately, so check the boundary before fitting text
+into a player-visible label.
 
 ## Display labels
 

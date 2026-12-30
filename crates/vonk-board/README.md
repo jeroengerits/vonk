@@ -21,3 +21,11 @@ Its removal and adjacency counts describe the original board.
 
 `neighbors` visits left, right, up and down, skipping out-of-bounds cells.
 [Pathfinding](../vonk-pathfinding/README.md) uses that order to break ties.
+
+## Integration and checks
+
+For `vonk_core::board`, enable `rules` on `vonk-core`.
+
+```sh
+cargo test --locked -p vonk-board
+```

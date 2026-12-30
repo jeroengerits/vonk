@@ -6,6 +6,185 @@ repository.workspace = true
 description = "Core library for the vonk game engine"
 rust-version.workspace = true
 
+[dev-dependencies]
+criterion.workspace = true
+
+[[bench]]
+name = "vonk-core"
+harness = false
+required-features = ["streaming"]
+
+[[test]]
+name = "environment"
+path = "src/environment.test.rs"
+required-features = ["simulation"]
+
+[[test]]
+name = "ability"
+path = "src/ability.test.rs"
+required-features = ["ability"]
+
+[[example]]
+name = "ability"
+required-features = ["ability","session"]
+
+[[test]]
+name = "timeline"
+path = "src/timeline.test.rs"
+required-features = ["timeline"]
+
+[[test]]
+name = "replication"
+path = "src/replication.test.rs"
+required-features = ["replication"]
+
+[[test]]
+name = "procedural"
+path = "src/procedural.test.rs"
+required-features = ["procedural"]
+
+[[test]]
+name = "water"
+path = "src/water.test.rs"
+required-features = ["terrain"]
+
+[[test]]
+name = "vegetation"
+path = "src/vegetation.test.rs"
+required-features = ["streaming"]
+
+[[test]]
+name = "streaming"
+path = "src/streaming.test.rs"
+required-features = ["streaming"]
+
+[[example]]
+name = "script"
+required-features = ["scripting"]
+
+[[test]]
+name = "script"
+path = "src/script.test.rs"
+required-features = ["scripting"]
+
+[[example]]
+name = "spatial_audio"
+required-features = ["audio"]
+
+[[example]]
+name = "water"
+required-features = ["terrain","gpu3d"]
+
+[[example]]
+name = "vegetation"
+required-features = ["streaming","gpu3d"]
+
+[[example]]
+name = "streaming"
+required-features = ["streaming","gpu3d"]
+
+[[example]]
+name = "replication"
+required-features = ["replication"]
+
+[[example]]
+name = "multiplayer"
+required-features = ["multiplayer"]
+
+[[example]]
+name = "navigation"
+required-features = ["ai","gpu3d"]
+
+[[test]]
+name = "navigation"
+path = "tests/navigation.rs"
+required-features = ["ai"]
+
+[[example]]
+name = "scene_file"
+required-features = ["scene-file"]
+
+[[test]]
+name = "editor"
+path = "tests/editor.rs"
+required-features = ["editor"]
+
+[[test]]
+name = "rollback"
+path = "tests/rollback.rs"
+required-features = ["ecs","session"]
+
+[[example]]
+name = "rollback"
+required-features = ["ecs","session"]
+
+[[test]]
+name = "plugins"
+path = "tests/plugins.rs"
+required-features = ["ecs"]
+
+[[test]]
+name = "scene_reload"
+path = "tests/scene_reload.rs"
+required-features = ["scene-file", "data"]
+
+[[example]]
+name = "detour"
+required-features = ["graph", "routing", "flow"]
+
+[[example]]
+name = "editor"
+path = "examples/editor/main.rs"
+required-features = ["editor"]
+
+[[example]]
+name = "profile"
+required-features = ["debug-tools", "gltf"]
+
+[[example]]
+name = "cooked_scene"
+required-features = ["gpu3d", "data"]
+
+[[example]]
+name = "packaged_scene"
+required-features = ["gpu3d", "data"]
+
+[[example]]
+name = "skeletal"
+required-features = ["gltf"]
+
+[[example]]
+name = "environment"
+required-features = ["simulation","gpu3d"]
+
+[[example]]
+name = "hlod"
+required-features = ["gpu3d"]
+
+[[example]]
+name = "hdr"
+required-features = ["gpu3d"]
+
+[[example]]
+name = "physics3d"
+required-features = ["physics", "gpu3d"]
+
+[[example]]
+name = "gpu_scene"
+required-features = ["gpu3d"]
+
+[[example]]
+name = "pbr"
+required-features = ["gltf"]
+
+[[example]]
+name = "lit_model"
+required-features = ["gltf"]
+
+[[example]]
+name = "gpu_mesh"
+required-features = ["gpu3d"]
+
 [[example]]
 name = "cube"
 required-features = ["render3d"]
@@ -20,12 +199,24 @@ foundation = ["math","collection","string","dep:vonk-id","dep:vonk-random","dep:
 world = ["prefab","physics","tilemap","dep:vonk-scene","dep:vonk-state"]
 audio = ["dep:vonk-audio","vonk-runtime?/audio","vonk-window?/audio"]
 full = [
+    "ability",
+    "streaming",
+    "multiplayer",
+    "replication",
+    "ai",
+    "editor",
+    "gltf",
+    "gpu3d",
+    "tasks",
+    "scene-file",
     "standard","world","collision","spatial","render3d","gpu","debug-tools",
     "camera","chunk","field","flow","graph","ledger","network","noise",
     "placement","region","resource","routing","snap","spline","terrain",
 ]
+ai = ["ecs","geometry","dep:vonk-pathfinding","vonk-pathfinding/ai"]
 camera = ["dep:vonk-camera", "math"]
 chunk = ["dep:vonk-chunk"]
+streaming = ["chunk","noise","terrain","tasks","math"]
 field = ["dep:vonk-field", "math"]
 flow = ["dep:vonk-flow"]
 graph = ["dep:vonk-graph"]
@@ -40,6 +231,14 @@ snap = ["dep:vonk-snap", "math"]
 spline = ["dep:vonk-spline", "math"]
 terrain = ["dep:vonk-terrain"]
 render3d = ["presentation", "math", "vonk-render/render3d"]
+gpu3d = ["render3d", "vonk-render/gpu3d"]
+scripting = ["scene-file","dep:serde","dep:serde_json"]
+timeline = ["dep:serde","dep:serde_json"]
+ability = ["ecs"]
+procedural = ["terrain","noise","dep:serde","dep:serde_json"]
+scalable = ["presentation", "vonk-text/scalable"]
+editor = ["scripting", "timeline", "gltf", "desktop", "data","procedural", "scalable", "vonk-input/serde"]
+gltf = ["gpu3d", "vonk-render/gltf"]
 gpu = ["desktop","presentation","vonk-runtime/gpu","vonk-window/gpu"]
 desktop = ["platform","vonk-window/desktop", "vonk-runtime/desktop"]
 simulation = ["dep:vonk-event", "dep:vonk-time", "dep:vonk-id", "dep:vonk-random", "dep:vonk-state", "dep:vonk-scene"]
@@ -48,11 +247,15 @@ presentation = ["dep:vonk-animation", "dep:vonk-particle", "dep:vonk-render", "d
 platform = ["dep:vonk-runtime", "dep:vonk-app", "dep:vonk-input", "dep:vonk-ui", "dep:vonk-window"]
 rules = ["dep:vonk-board", "dep:vonk-pathfinding", "dep:vonk-score"]
 session = ["simulation", "dep:vonk-session", "dep:vonk-recording"]
+multiplayer = ["dep:vonk-session","vonk-session/multiplayer"]
+replication = ["multiplayer","scene-file","dep:vonk-checksum","dep:serde_json","serde_json/float_roundtrip"]
 physics = ["math", "dep:vonk-physics"]
 tilemap = ["dep:vonk-tilemap"]
 ecs = ["dep:vonk-ecs"]
+tasks = ["ecs", "vonk-ecs/tasks"]
 hierarchy = ["ecs", "dep:vonk-hierarchy"]
 prefab = ["hierarchy", "dep:vonk-prefab"]
+scene-file = ["prefab", "vonk-prefab/document"]
 geometry = ["math", "dep:vonk-geometry"]
 collision = ["geometry", "dep:vonk-collision"]
 spatial = ["geometry", "dep:vonk-spatial"]
@@ -62,6 +265,8 @@ math = ["dep:vonk-math"]
 debug-tools = ["session", "presentation", "dep:vonk-debug"]
 
 [dependencies]
+serde = { version = "1", features = ["derive"], optional = true }
+serde_json = { version = "1", optional = true }
 vonk-camera = { workspace = true, optional = true }
 vonk-chunk = { workspace = true, optional = true }
 vonk-field = { workspace = true, optional = true }

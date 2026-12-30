@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "nodes": [
+    {"depth":0,"components":{
+      "name":"Lift","position":[0,0,0],"mesh":"@metal.gltf",
+      "script":{
+        "version":1,"variables":[{"Int":0},{"Int":0},{"Bool":false}],
+        "nodes":[
+          {"at":[24,100],"op":{"Event":"Run"},"next":1,"otherwise":null},
+          {"at":[228,100],"op":{"Read":["Y",0]},"next":2,"otherwise":null},
+          {"at":[432,100],"op":{"Less":[0,3,2]},"next":3,"otherwise":null},
+          {"at":[636,100],"op":{"Branch":2},"next":4,"otherwise":6},
+          {"at":[636,262],"op":{"Add":[0,1]},"next":5,"otherwise":null},
+          {"at":[432,426],"op":{"Write":["Y",0]},"next":null,"otherwise":null},
+          {"at":[228,262],"op":{"Set":[0,0]},"next":5,"otherwise":null},
+          {"at":[24,426],"op":{"Event":"Reset"},"next":6,"otherwise":null}
+        ]
+      }
+    }},
+    {"depth":1,"components":{"name":"Passenger","position":[0,1,0],"scale":[50,50,50]}}
+  ]
+}

@@ -1,24 +1,25 @@
 use criterion::{BatchSize, Criterion, criterion_group, criterion_main};
-use vonk_ecs::World;
 use vonk_hierarchy::{children, parent, reparent, world_transform};
+
+#[path = "../../tests/support/rig.rs"]
+mod rig;
+
 fn benches(c: &mut Criterion) {
-    let setup = || {
-        let mut w = World::default();
-        let a = w.spawn().unwrap();
-        let b = w.spawn().unwrap();
-        assert!(reparent(&mut w, b, Some(a)));
-        (w, a, b)
-    };
-    let (w, a, child) = setup();
-    c.bench_function("Hierarchy/parent", |b| b.iter(|| parent(&w, child)));
-    c.bench_function("Hierarchy/children", |b| b.iter(|| children(&w, a).count()));
+    let rig = rig::rig();
+    assert_eq!(parent(&rig.world, rig.lamp), Some(rig.arm));
+    c.bench_function("Hierarchy/parent", |b| {
+        b.iter(|| parent(&rig.world, rig.lamp))
+    });
+    c.bench_function("Hierarchy/children", |b| {
+        b.iter(|| children(&rig.world, rig.root).count())
+    });
     c.bench_function("Hierarchy/world_transform", |b| {
-        b.iter(|| world_transform(&w, child))
+        b.iter(|| world_transform(&rig.world, rig.lamp))
     });
     c.bench_function("Hierarchy/reparent", |b| {
         b.iter_batched_ref(
-            setup,
-            |(w, _, child)| reparent(w, *child, None),
+            rig::rig,
+            |r| reparent(&mut r.world, r.lamp, Some(r.mount)),
             BatchSize::SmallInput,
         )
     });

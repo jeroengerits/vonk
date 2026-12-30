@@ -1,5 +1,9 @@
 //! Guarded transitions for an application-defined state.
 //!
+//! Put the transition policy in the guard, including the decision to accept or
+//! reject a request for the current state. Trigger entry effects only when
+//! `transition` succeeds.
+//!
 //! ```
 //! use vonk_state::State;
 //!

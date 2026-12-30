@@ -65,6 +65,21 @@ Iterative casts tighten the distance test near impact and refine each time
 bracket before selection. If the bracket cannot be resolved within the step
 budget the query returns an error.
 
+```rust
+use vonk_collision::Query;
+use vonk_geometry::Circle;
+use vonk_math::{Point2, Vector2};
+
+let a = Circle::try_new(Point2::ORIGIN, 1.).unwrap();
+let b = Circle::try_new(Point2::new(4., 0.), 1.).unwrap();
+let q = Query::default();
+let (left, right) = q.distance(&a, &b)?.try_points()?;
+assert_eq!(right - left, Vector2::new(2., 0.));
+let hit = q.shape_cast_vector(&a, Vector2::new(4., 0.), &b)?;
+assert_eq!(hit.map(|h| h.fraction), Some(0.5));
+# Ok::<(), vonk_collision::CollisionError>(())
+```
+
 ## Numerical limits
 
 Coordinates originate in `f32` geometry. Computation and result arrays use
@@ -80,3 +95,11 @@ and iterative algorithms default to 128 steps each.
 `IterationLimit` mean the query could not resolve the result. Handle these
 before advancing a simulation. Concave polygons, rotating casts, collision
 response, event delivery and persistent contacts are outside this library.
+
+## Integration and checks
+
+For `vonk_core::collision`, enable `collision` on `vonk-core`.
+
+```sh
+cargo test --locked -p vonk-collision
+```

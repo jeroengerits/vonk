@@ -14,6 +14,7 @@ vonk-math.workspace = true
 vonk-geometry.workspace = true
 
 [dev-dependencies]
+criterion.workspace = true
 vonk-spatial.workspace = true
 
 [[test]]
@@ -63,3 +64,7 @@ path = "src/math64.test.rs"
 [[test]]
 name = "shapes"
 path = "src/shapes.test.rs"
+
+[[bench]]
+name = "vonk-collision"
+harness = false

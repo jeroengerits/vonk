@@ -3,6 +3,9 @@
 //! Keep presentation draws on a separate stream so visual effects cannot
 //! change replay results. This generator is unsuitable for security purposes.
 //!
+//! Use `Random::shuffle` to permute an existing deck once. Use `ShuffleBag` for
+//! successive rounds and `peek` to show the next draw without consuming it.
+//!
 //! ```
 //! use vonk_random::Random;
 //!
@@ -98,6 +101,17 @@ impl<T: Copy, const N: usize> ShuffleBag<T, N> {
     }
 
     /// Previews the next draw without advancing the sequence.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use vonk_random::ShuffleBag;
+    ///
+    /// let mut rewards = ShuffleBag::new(42, ["key", "torch"]);
+    /// let shown = rewards.peek();
+    /// assert_eq!(rewards.peek(), shown);
+    /// assert_eq!(rewards.draw(), shown);
+    /// ```
     pub fn peek(&self) -> T {
         self.bag[self.next]
     }

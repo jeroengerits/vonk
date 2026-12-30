@@ -1,4 +1,8 @@
-//! Advance fixed-orientation bodies in small, fixed time steps.
+//! Advance planar bodies with [`step`] or rotating 3D bodies with [`step3`].
+//!
+//! Use one impulse for a jump and reapply a sustained force on each step. After
+//! a rejected step, correct the inputs before retrying because the pending
+//! forces remain on the bodies.
 //!
 //! ```
 //! use vonk_physics::{step, Body, Collider};
@@ -9,6 +13,11 @@
 //! # Ok::<(), vonk_collision::CollisionError>(())
 //! ```
 #![forbid(unsafe_code)]
+
+mod character;
+pub use character::{Character3, CharacterConfig, CharacterInput};
+mod rigid;
+pub use rigid::{Body3, Collider3, Joint3, JointKind, step3, step3_with_joints};
 use vonk_collision::{CollisionError, Query, Shape};
 use vonk_geometry::{Aabb2, Circle};
 use vonk_math::{Point2, Vector2};

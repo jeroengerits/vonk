@@ -31,3 +31,15 @@ cardinal neighbors using the previous grid. A corner keeps the shares for its
 two missing neighbors. This closed boundary conserves total influence up to
 floating-point rounding. Invalid rates, nonfinite samples or a failed buffer
 reservation return `false` and leave every cell unchanged.
+
+Use `get` for one cell and `sample` for a position between cells. Run diffusion
+once per simulation step so rendering the same frame twice leaves the field
+unchanged.
+
+## Integration and checks
+
+For `vonk_core::field`, enable `field` on `vonk-core`.
+
+```sh
+cargo test --locked -p vonk-field
+```

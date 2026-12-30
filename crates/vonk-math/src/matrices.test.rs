@@ -458,6 +458,115 @@ mod matrix4 {
 
 use vonk_math::{Matrix2, Matrix3, Matrix4, Vector3};
 
+#[path = "../tests/support/rows.rs"]
+mod rows;
+
+#[test]
+fn upper_triangles_distinguish_rows_columns_and_cofactors() {
+    use vonk_math::{Vector2, Vector4};
+    macro_rules! check {
+        ($m:ident,$v:ident,$rows:expr,$diag:expr,$trace:expr,$det:expr,$($i:literal),+) => {{
+            let rows = $rows;
+            let m = $m::from_array(rows);
+            let vectors = rows.map($v::from_array);
+            assert_eq!($m::new($(vectors[$i]),+).to_array(),rows);
+            assert_eq!(m.rows,vectors);
+            let columns = $m::from_cols(vectors);
+            let transpose = m.transpose();
+            let diag = $m::from_diagonal($v::from_array($diag));
+            let filled = $m::splat(0.5);
+            for (i,row) in rows.iter().enumerate() {
+                for (j,&entry) in row.iter().enumerate() {
+                    assert_eq!(transpose.to_array()[j][i],entry);
+                    assert_eq!(columns.to_array()[j][i],entry);
+                    assert_eq!(diag.to_array()[i][j],if i==j {$diag[i]} else {0.});
+                    assert_eq!(filled.to_array()[i][j],0.5);
+                }
+            }
+            assert!(m.is_finite() && !m.is_nan());
+            assert!(!$m::splat(f32::INFINITY).is_finite());
+            assert!($m::splat(f32::NAN).is_nan());
+            let near = m + $m::splat(0.0005);
+            assert!(m.abs_diff_eq(near,0.001));
+            assert!(!m.abs_diff_eq(near,0.0001));
+            assert_eq!(m.trace(),$trace);
+            assert_eq!(m.determinant(),$det);
+            let adj = m.adjugate();
+            assert_eq!(m*adj,$m::IDENTITY*$det);
+            assert_eq!(adj.to_array()[0][1],-$det/8.);
+            assert_eq!(adj.to_array()[1][0],0.);
+            assert_eq!(m.inverse()*m,$m::IDENTITY);
+            assert_eq!(m*m.try_inverse().unwrap(),$m::IDENTITY);
+            assert!($m::ZERO.inverse().is_nan());
+        }};
+    }
+    check!(Matrix2, Vector2, rows::TWO, [1.25, 2.5], 6., 8., 0, 1);
+    check!(
+        Matrix3,
+        Vector3,
+        rows::THREE,
+        [1.25, 2.5, 3.75],
+        14.,
+        64.,
+        0,
+        1,
+        2
+    );
+    check!(
+        Matrix4,
+        Vector4,
+        rows::FOUR,
+        [1.25, 2.5, 3.75, 4.5],
+        30.,
+        1024.,
+        0,
+        1,
+        2,
+        3
+    );
+    let a = Matrix2::from_array([[2., -3.], [1., 4.]]);
+    assert!((a * a.try_inverse().unwrap()).abs_diff_eq(Matrix2::IDENTITY, TOLERANCE));
+    let m = Matrix3::from_array([[2., -3., 1.], [1., 4., 5.], [-1., 2., 3.]]);
+    assert_eq!(m.determinant(), 34.);
+    assert!((m * m.try_inverse().unwrap()).abs_diff_eq(Matrix3::IDENTITY, TOLERANCE));
+}
+
+#[test]
+fn half_radian_columns_and_affine_offsets_follow_axis_order() {
+    use vonk_math::{Radians, Vector2, Vector4};
+    let a = Radians::new(0.5);
+    let (s, c) = 0.5_f32.sin_cos();
+    for m in [Matrix2::from_angle(a), Matrix2::from_rotation(0.5)] {
+        assert_eq!(m * Vector2::X, Vector2::new(c, s));
+    }
+    for m in [Matrix3::from_angle(a), Matrix3::from_rotation(0.5)] {
+        assert_eq!(m * Vector3::X, Vector3::new(c, s, 0.));
+        assert_eq!(m * Vector3::Z, Vector3::Z);
+    }
+    macro_rules! axes {
+        ($m:ident,$v:ident) => {{
+            let (x, y, z) = ($v::X, $v::Y, $v::Z);
+            for m in [$m::from_angle_x(a), $m::from_rotation_x(0.5)] {
+                assert_eq!(m * y, c * y + s * z);
+            }
+            for m in [$m::from_angle_y(a), $m::from_rotation_y(0.5)] {
+                assert_eq!(m * z, c * z + s * x);
+            }
+            for m in [$m::from_angle_z(a), $m::from_rotation_z(0.5)] {
+                assert_eq!(m * x, c * x + s * y);
+            }
+        }};
+    }
+    axes!(Matrix3, Vector3);
+    axes!(Matrix4, Vector4);
+    let xy = Vector2::new(1.25, 2.5);
+    let xyz = xy.extend(3.75);
+    assert_eq!(Matrix3::from_translation(xy) * Vector3::Z, xy.extend(1.));
+    assert_eq!(Matrix4::from_translation(xyz) * Vector4::W, xyz.extend(1.));
+    assert_eq!(Matrix3::from_scale(xy) * Vector3::ONE, xy.extend(1.));
+    assert_eq!(Matrix4::from_scale(xyz) * Vector4::ONE, xyz.extend(1.));
+}
+
 /// Checks trace and adjugate independently of whether a matrix can be inverted.
 #[test]
 fn singular_diagonal_matrix_has_a_trace_and_nonzero_adjugate() {

@@ -5,6 +5,10 @@
 //! The first elapsed interval after resuming is discarded so the game does
 //! not catch up on wall time spent inspecting a frame.
 //!
+//! Apply controls before advancing the game. Keep debugger actions out of the
+//! gameplay command batch so stepping through a replay preserves its recorded
+//! input.
+//!
 //! ```
 //! use vonk_debug::{Action, Advance, Controls};
 //!
@@ -26,9 +30,11 @@ mod controls;
 mod draw;
 mod metrics;
 mod overlay;
+mod profile;
 mod replay;
 pub use controls::{Action, Advance, Controls};
 pub use draw::{DrawList, Shape};
 pub use metrics::{Metrics, Sample};
 pub use overlay::overlay;
+pub use profile::Profile;
 pub use replay::{Inspector, Mismatch, diagnostics};

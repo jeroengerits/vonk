@@ -10,18 +10,23 @@ description = "Frame metrics, simulation controls and replay inspection"
 workspace = true
 
 [dependencies]
+serde_json = "1"
 vonk-render.workspace = true
 vonk-text.workspace = true
 vonk-session.workspace = true
 vonk-checksum.workspace = true
 
 [dev-dependencies]
+criterion.workspace = true
 vonk-spatial.workspace = true
 vonk-math.workspace = true
 
 [[test]]
 name = "lib"
 path = "src/lib.test.rs"
+[[test]]
+name = "profile"
+path = "src/profile.test.rs"
 [[test]]
 name = "metrics"
 path = "src/metrics.test.rs"
@@ -37,3 +42,7 @@ path = "src/overlay.test.rs"
 [[test]]
 name = "replay"
 path = "src/replay.test.rs"
+
+[[bench]]
+name = "vonk-debug"
+harness = false

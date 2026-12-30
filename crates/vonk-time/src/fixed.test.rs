@@ -1,6 +1,40 @@
 use vonk_time::{FixedStep, FixedStepError, FixedStepState};
 
 #[test]
+fn restoring_a_budget_limited_batch_preserves_whole_and_partial_ticks() {
+    let mut fixed = FixedStep::new(10, 3).unwrap();
+    let initial = FixedStepState {
+        step_ns: 10,
+        budget: 3,
+        tick: 0,
+        backlog_ns: 0,
+    };
+    assert_eq!(fixed.state(), initial);
+    assert_eq!(fixed.advance(57), Ok(3));
+    let saved = FixedStepState {
+        tick: 3,
+        backlog_ns: 27,
+        ..initial
+    };
+    assert_eq!(fixed.state(), saved);
+    let mut restored = FixedStep::from_state(saved).unwrap();
+    for step in [&mut fixed, &mut restored] {
+        assert_eq!(step.advance(0), Ok(2));
+        assert_eq!(
+            step.state(),
+            FixedStepState {
+                tick: 5,
+                backlog_ns: 7,
+                ..initial
+            }
+        );
+        assert_eq!(step.advance(2), Ok(0));
+        assert_eq!(step.advance(1), Ok(1));
+        assert_eq!(step.state(), FixedStepState { tick: 6, ..initial });
+    }
+}
+
+#[test]
 fn requires_nonzero_step_and_budget() {
     assert_eq!(FixedStep::new(0, 1), Err(FixedStepError::ZeroStep));
     assert_eq!(FixedStep::new(1, 0), Err(FixedStepError::ZeroBudget));

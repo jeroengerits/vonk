@@ -1,0 +1,114 @@
+{
+  "Silver fir": {
+    "objects": 2,
+    "vertices": 16734,
+    "triangles": 15978,
+    "uv": 2,
+    "modifiers": 0,
+    "degenerate": 0
+  },
+  "Downy oak": {
+    "objects": 2,
+    "vertices": 18529,
+    "triangles": 18314,
+    "uv": 2,
+    "modifiers": 1,
+    "degenerate": 0
+  },
+  "Cypress": {
+    "objects": 2,
+    "vertices": 6231,
+    "triangles": 6300,
+    "uv": 2,
+    "modifiers": 1,
+    "degenerate": 0
+  },
+  "Lavender": {
+    "objects": 1,
+    "vertices": 2890,
+    "triangles": 3944,
+    "uv": 1,
+    "modifiers": 0,
+    "degenerate": 0
+  },
+  "Limestone": {
+    "objects": 1,
+    "vertices": 100,
+    "triangles": 180,
+    "uv": 1,
+    "modifiers": 1,
+    "degenerate": 0
+  },
+  "Mas": {
+    "objects": 3,
+    "vertices": 7752,
+    "triangles": 11690,
+    "uv": 3,
+    "modifiers": 3,
+    "degenerate": 0
+  },
+  "Tricolore": {
+    "objects": 1,
+    "vertices": 116,
+    "triangles": 176,
+    "uv": 1,
+    "modifiers": 1,
+    "degenerate": 0
+  },
+  "Crowd rail": {
+    "objects": 1,
+    "vertices": 156,
+    "triangles": 198,
+    "uv": 1,
+    "modifiers": 1,
+    "degenerate": 0
+  },
+  "Bollard": {
+    "objects": 1,
+    "vertices": 32,
+    "triangles": 48,
+    "uv": 1,
+    "modifiers": 1,
+    "degenerate": 0
+  },
+  "Arrivee": {
+    "objects": 1,
+    "vertices": 2408,
+    "triangles": 3820,
+    "uv": 1,
+    "modifiers": 1,
+    "degenerate": 0
+  },
+  "Road": {
+    "objects": 1,
+    "vertices": 238,
+    "triangles": 112,
+    "uv": 1,
+    "modifiers": 0,
+    "degenerate": 0
+  },
+  "Dash": {
+    "objects": 1,
+    "vertices": 4,
+    "triangles": 2,
+    "uv": 1,
+    "modifiers": 0,
+    "degenerate": 0
+  },
+  "Line": {
+    "objects": 1,
+    "vertices": 69,
+    "triangles": 88,
+    "uv": 1,
+    "modifiers": 0,
+    "degenerate": 0
+  },
+  "Alps": {
+    "objects": 1,
+    "vertices": 4097,
+    "triangles": 7680,
+    "uv": 1,
+    "modifiers": 1,
+    "degenerate": 0
+  }
+}

@@ -2,16 +2,19 @@ use criterion::{BatchSize, Criterion, criterion_group, criterion_main};
 use std::hint::black_box;
 use vonk_terrain::HeightMap;
 
+#[path = "../../tests/support/surface.rs"]
+mod surface;
+
 fn terrain(c: &mut Criterion) {
-    let samples: Vec<f32> = (0..4096).map(|i| (i % 23) as f32).collect();
+    let samples = surface::ramp_with_peak();
     c.bench_function("HeightMap/new", |b| {
         b.iter_batched(
             || samples.clone(),
-            |values| HeightMap::new(64, 64, values).unwrap(),
+            |values| HeightMap::new(64, 48, values).unwrap(),
             BatchSize::LargeInput,
         )
     });
-    let map = HeightMap::new(64, 64, samples).unwrap();
+    let map = HeightMap::new(64, 48, samples).unwrap();
     c.bench_function("HeightMap/dimensions", |b| {
         b.iter(|| black_box(&map).dimensions())
     });
@@ -27,7 +30,7 @@ fn terrain(c: &mut Criterion) {
     c.bench_function("HeightMap/deform", |b| {
         b.iter_batched_ref(
             || map.clone(),
-            |surface| surface.deform(32., 32., 8., 3.).unwrap(),
+            |surface| surface.deform(23., 30., 5., -10.).unwrap(),
             BatchSize::LargeInput,
         )
     });

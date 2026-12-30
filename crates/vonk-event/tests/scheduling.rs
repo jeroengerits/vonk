@@ -356,3 +356,63 @@ fn run_model(seed: u64) {
         assert_eq!(scheduler.checkpoint(), expected, "{context}");
     }
 }
+
+#[path = "support/clock.rs"]
+mod clock;
+
+#[test]
+fn relative_and_absolute_deadlines_agree_only_after_initializing_the_clock() {
+    let mut fresh = TickScheduler::<u8>::new(16);
+    let error = fresh.schedule_after(3, 10).unwrap_err();
+    assert_eq!(error.reason, ScheduleReason::Uninitialized);
+    assert_eq!(error.command, 10);
+    let mut scheduler = clock::at_four();
+    let first = scheduler.schedule_after(3, 10).unwrap();
+    let second = scheduler.schedule_at(7, 20).unwrap();
+    assert_eq!((first.sequence(), second.sequence()), (0, 1));
+    assert!(scheduler.advance_to(6).unwrap().is_empty());
+    assert_eq!(scheduler.advance_to(7).unwrap(), [10, 20]);
+    assert!(scheduler.advance_to(7).unwrap().is_empty());
+    for value in 0..16 {
+        fresh.schedule_at(7, value).unwrap();
+    }
+    assert_eq!(
+        fresh.schedule_at(7, 16).unwrap_err().reason,
+        ScheduleReason::Full
+    );
+}
+
+#[test]
+fn byte_checkpoint_preserves_delivery_order_and_renews_cancellation_authority() {
+    let (mut original, old) = clock::pending();
+    assert_eq!(old.sequence(), 1);
+    let image = original.checkpoint();
+    assert_eq!(image.current_tick, Some(4));
+    assert_eq!(image.next_sequence, 4);
+    assert_eq!(
+        image
+            .pending
+            .iter()
+            .map(|e| (e.due_tick, e.sequence, e.command))
+            .collect::<Vec<_>>(),
+        [(7, 1, 10), (7, 2, 20), (9, 0, 30)]
+    );
+    let mut restored = TickScheduler::restore(16, image).unwrap();
+    assert_eq!(restored.cancel(&old), None);
+    let handles: Vec<_> = restored.handles().collect();
+    assert_eq!(
+        handles
+            .iter()
+            .map(ScheduleHandle::sequence)
+            .collect::<Vec<_>>(),
+        [1, 2, 0]
+    );
+    assert_eq!(restored.cancel(&handles[0]), Some(10));
+    assert_eq!(restored.cancel(&handles[0]), None);
+    assert_eq!(restored.schedule_after(3, 50).unwrap().sequence(), 4);
+    assert_eq!(restored.advance_to(7).unwrap(), [20, 50]);
+    assert_eq!(original.advance_to(7).unwrap(), [10, 20]);
+    assert_eq!(original.cancel(&old), None);
+    assert_eq!(original.advance_to(9).unwrap(), [30]);
+    assert_eq!(restored.advance_to(9).unwrap(), [30]);
+}

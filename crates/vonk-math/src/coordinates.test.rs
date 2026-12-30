@@ -29,6 +29,136 @@ fn barycentric_coordinates_match_scaled_cartesian_grid() {
 
 const TOLERANCE: f32 = 1e-6;
 
+#[test]
+fn weighted_triangle_keeps_vertex_order() {
+    let edge = Barycentric::try_new(0., 1.).unwrap();
+    assert_eq!(edge.weights(), [0., 1., 0.]);
+    let p = Point2::new(0.25, 0.25);
+    let b =
+        Barycentric::try_from_triangle(p, Point2::ORIGIN, Point2::new(1., 0.), Point2::new(0., 1.))
+            .unwrap();
+    assert_eq!(b.weights(), [0.5, 0.25, 0.25]);
+    let areas = Barycentric::try_from_signed_areas([1., 2., 3.], 6.).unwrap();
+    assert_eq!(areas.weights(), [1. / 6., 1. / 3., 0.5]);
+    let blend = Barycentric::try_new(0.25, 0.5).unwrap();
+    assert_eq!(blend.weights(), [0.25, 0.5, 0.25]);
+    assert_eq!(blend.interpolate(0., 1., 0.5), 0.625);
+}
+
+#[test]
+fn inclined_radius_distinguishes_planar_and_full_lengths() {
+    let xy = Vector2::new(1.25, 2.5);
+    let xyz = xy.extend(3.75);
+    let p = Polar::from_cartesian(xy).unwrap();
+    assert!(p.radius().approx_eq(7.8125_f32.sqrt()));
+    assert!(p.angle().to_radians().approx_eq(1.1071488));
+    let cylinder = Cylindrical::from_cartesian(xyz).unwrap();
+    assert_eq!(cylinder.planar(), p);
+    assert_eq!(cylinder.height(), 3.75);
+    let sphere = Spherical::from_cartesian(xyz).unwrap();
+    assert!(sphere.radius().approx_eq(21.875_f32.sqrt()));
+    assert!(sphere.azimuth().approx_eq(p.angle()));
+    assert!(
+        sphere
+            .elevation()
+            .to_radians()
+            .approx_eq((3. / 5_f32.sqrt()).atan())
+    );
+    let a = Radians::new(0.5);
+    let e = Radians::new(-0.25);
+    let planar = Polar::try_new(2., a).unwrap();
+    assert_eq!(planar.radius(), 2.);
+    assert!(planar.angle().approx_eq(a));
+    let expected = Vector2::new(1.7551651, 0.9588511);
+    assert!(planar.to_cartesian().abs_diff_eq(expected, TOLERANCE));
+    let column = Cylindrical::try_new(planar, 0.5).unwrap();
+    assert_eq!(column.planar(), planar);
+    assert_eq!(column.height(), 0.5);
+    assert!(
+        column
+            .to_cartesian()
+            .abs_diff_eq(expected.extend(0.5), TOLERANCE)
+    );
+    let globe = Spherical::try_new(2., a, e).unwrap();
+    assert_eq!(globe.radius(), 2.);
+    assert!(globe.azimuth().approx_eq(a));
+    assert_eq!(globe.elevation(), e);
+    assert!(
+        globe
+            .to_cartesian()
+            .abs_diff_eq(Vector3::new(1.7006013, 0.9290427, -0.49480793), TOLERANCE)
+    );
+}
+
+#[test]
+fn positions_and_extents_preserve_order_across_conversions() {
+    macro_rules! check {
+        ($p:ident,$v:ident,$size:ident,$other:expr,$distance:expr,$mid:expr,$($x:expr),+) => {{
+            let a = [$($x),+];
+            let v = $v::new($($x),+);
+            assert_eq!($p::new($($x),+).to_array(),a);
+            assert_eq!($p::from_array(a).to_vector(),v);
+            assert_eq!($p::from_vector(v).to_array(),a);
+            let point = $p::from_vector($v::X);
+            assert_eq!(point.to_vector(),$v::X);
+            assert_eq!(point.to_array(),$v::X.to_array());
+            assert_eq!(point.distance($other),$distance);
+            assert_eq!(point.lerp($other,0.5),$mid);
+            let size = $size::new($($x),+);
+            assert_eq!(size.to_array(),a);
+            assert_eq!($size::from_vector(v),size);
+            assert_eq!(size.to_vector(),v);
+            assert!(!size.is_empty());
+        }};
+    }
+    check!(
+        Point2,
+        Vector2,
+        Size2,
+        Point2::new(4., 4.),
+        5.,
+        Point2::new(2.5, 2.),
+        1.25,
+        2.5
+    );
+    check!(
+        Point3,
+        Vector3,
+        Size3,
+        Point3::new(3., 3., 6.),
+        7.,
+        Point3::new(2., 1.5, 3.),
+        1.25,
+        2.5,
+        3.75
+    );
+    assert!(Size3::new(1.25_f32, 2.5, 0.).is_empty());
+}
+
+#[test]
+fn weighted_coordinates_divide_only_positions() {
+    macro_rules! check {
+        ($h:ident,$p:ident,$v:ident,$input:expr) => {{
+            let v = $input;
+            let d = $h::from_direction(v);
+            assert_eq!(d.try_direction(), Some(v));
+            assert_eq!(d.try_point(), None);
+            assert_eq!(d.to_vector(), v.extend(0.));
+            let point = $p::from_vector($v::X);
+            let unit = $h::from_point(point);
+            assert_eq!(unit.to_vector(), $v::X.extend(1.));
+            assert_eq!(unit.try_point(), Some(point));
+            assert_eq!(unit.try_direction(), None);
+            let weighted = $h::new(v, 0.5);
+            assert_eq!(weighted.to_vector(), v.extend(0.5));
+            assert_eq!(weighted.try_point(), Some($p::from_vector(2. * v)));
+            assert_eq!(weighted.try_direction(), None);
+        }};
+    }
+    check!(Homogeneous2, Point2, Vector2, Vector2::new(1.25, 2.5));
+    check!(Homogeneous3, Point3, Vector3, Vector3::new(1.25, 2.5, 3.75));
+}
+
 /// Checks signed barycentric weights near an edge under reversal of winding.
 #[test]
 fn signed_areas_preserve_winding_and_near_edge_weights() {

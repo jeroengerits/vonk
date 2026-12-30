@@ -18,6 +18,7 @@ vonk-checksum.workspace = true
 rusqlite = { version = "0.44", optional = true, features = ["bundled"] }
 
 [dev-dependencies]
+criterion.workspace = true
 vonk-event.workspace = true
 tempfile = "3"
 
@@ -75,3 +76,7 @@ path = "tests/reconstruction.rs"
 [[test]]
 name = "game_saves"
 path = "tests/game_saves.rs"
+
+[[bench]]
+name = "vonk-recording"
+harness = false

@@ -5,6 +5,37 @@ use vonk_event::{
     filter,
 };
 
+#[test]
+fn byte_predicates_distinguish_value_equality_and_inclusive_step_bounds() {
+    let mut bus = topic::<u8>(16);
+    let step = Step::new(1, 0);
+    for (at, value) in [
+        (Step::new(0, u16::MAX), 2u8),
+        (step, 1),
+        (Step::new(1, 1), 0),
+    ] {
+        bus.try_publish(value).unwrap();
+        bus.commit(at).unwrap();
+    }
+    let mut cursor = bus.subscribe::<u8>(Start::Oldest).unwrap();
+    let mut positive = filter::payload(|e: &u8| *e > 0);
+    let mut target = filter::target(1, |e: &u8| *e);
+    let steps = filter::steps(step..);
+    let outcomes: Vec<_> = bus
+        .read(&mut cursor)
+        .unwrap()
+        .map(|r| (positive(&r), target(&r), steps(&r)))
+        .collect();
+    assert_eq!(
+        outcomes,
+        [
+            (true, false, false),
+            (true, true, true),
+            (false, false, true)
+        ]
+    );
+}
+
 fn topic<E: Event>(capacity: usize) -> EventBus {
     let mut bus = EventBus::new();
     bus.register::<E>(ChannelConfig {
@@ -315,5 +346,45 @@ fn rule_denials_stay_separate_from_full_channel_rejections() {
     assert_eq!(
         pipeline.rule_rejections().collect::<Vec<_>>(),
         [("positive", 1), ("cap", 2)]
+    );
+}
+
+#[test]
+fn byte_pipeline_counts_denials_without_consuming_pending_slots() {
+    let mut bus = topic::<u8>(16);
+    let mut cursor = bus.subscribe::<u8>(Start::Now).unwrap();
+    let mut rules = PublishPipeline::<u8>::new();
+    assert_eq!(rules.rule_rejections().next(), None);
+    {
+        let mut publisher = bus.publisher::<u8>().unwrap();
+        assert_eq!(publisher.remaining_pending(), 16);
+        rules.try_publish(&mut publisher, 0).unwrap();
+        assert_eq!(publisher.remaining_pending(), 15);
+        rules.add_rule("positive", |v| if *v > 0 { Ok(()) } else { Err("zero") });
+        rules.try_publish(&mut publisher, 1).unwrap();
+        rules.add_rule("cap", |v| if *v <= 10 { Ok(()) } else { Err("over cap") });
+        for (event, expected) in [(0, "positive"), (11, "cap"), (12, "cap")] {
+            assert!(matches!(
+                rules.try_publish(&mut publisher, event),
+                Err(PipelineError::Denied { rule, event: returned, .. })
+                    if rule == expected && returned == event
+            ));
+        }
+        assert_eq!(publisher.remaining_pending(), 14);
+    }
+    assert_eq!(rules.rejected(), 3);
+    assert_eq!(
+        rules.rule_rejections().collect::<Vec<_>>(),
+        [("positive", 1), ("cap", 2)]
+    );
+    assert_eq!(bus.read(&mut cursor).unwrap().len(), 0);
+    bus.commit(Step::new(1, 0)).unwrap();
+    assert_eq!(bus.publisher::<u8>().unwrap().remaining_pending(), 16);
+    assert_eq!(
+        bus.read(&mut cursor)
+            .unwrap()
+            .map(|r| *r.event)
+            .collect::<Vec<_>>(),
+        [0, 1]
     );
 }

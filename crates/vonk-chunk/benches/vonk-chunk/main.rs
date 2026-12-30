@@ -1,20 +1,11 @@
 use std::hint::black_box;
 
 use criterion::{BatchSize, Criterion, criterion_group, criterion_main};
-use vonk_chunk::{ChunkKey, ChunkMap};
+use vonk_chunk::ChunkMap;
 
-const KEY: ChunkKey = (-2, 1);
-
-fn empty() -> ChunkMap<u32> {
-    ChunkMap::new(16).unwrap()
-}
-
-fn loaded() -> ChunkMap<u32> {
-    let mut chunks = empty();
-    chunks.load(KEY, 42);
-    chunks.drain_dirty();
-    chunks
-}
+#[path = "../../tests/support/chunks.rs"]
+mod chunks;
+use chunks::{KEY, dirty, empty, loaded};
 
 fn benchmarks(c: &mut Criterion) {
     let chunks = loaded();
@@ -44,17 +35,7 @@ fn benchmarks(c: &mut Criterion) {
         b.iter_batched_ref(loaded, |map| map.unload(KEY), BatchSize::SmallInput)
     });
     c.bench_function("ChunkMap/drain_dirty", |b| {
-        b.iter_batched_ref(
-            || {
-                let mut map = empty();
-                for x in -32..32 {
-                    map.load((x, 0), 42);
-                }
-                map
-            },
-            ChunkMap::drain_dirty,
-            BatchSize::LargeInput,
-        )
+        b.iter_batched_ref(dirty, ChunkMap::drain_dirty, BatchSize::LargeInput)
     });
 }
 

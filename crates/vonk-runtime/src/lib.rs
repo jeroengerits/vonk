@@ -4,6 +4,9 @@
 //! loop with presentation. The default `audio` feature adds the mono mixer
 //! and, with `desktop`, playback buffering. Disable defaults for silent builds.
 //!
+//! Use `advance` for a headless replay. Supply the events in recorded order and
+//! stop feeding frames once the returned decision requests shutdown.
+//!
 //! ```
 //! use vonk_runtime::{advance, Application, Event};
 //!
@@ -203,6 +206,8 @@ pub fn run<A: Application>(
     use std::time::{Duration, Instant};
     let mut last = Instant::now();
     let mut presented = last;
+    let mut deadline = last;
+    let profile = std::env::var_os("VONK_FRAME_STATS").is_some();
     #[cfg(feature = "audio")]
     let mut samples = [0.; 1600];
     for i in 0..limit.unwrap_or(usize::MAX) {
@@ -219,11 +224,25 @@ pub fn run<A: Application>(
             || frame.refresh
             || now.duration_since(presented) >= Duration::from_secs(1)
         {
+            let pre = profile.then(Instant::now);
             window.present(view.pixels())?;
+            if let Some(pre) = pre {
+                let end = Instant::now();
+                eprintln!(
+                    "loop {i} {delta} {} {}",
+                    end.duration_since(now).as_nanos(),
+                    end.duration_since(pre).as_nanos()
+                );
+            }
             presented = now;
         }
         if Some(i + 1) != limit {
-            std::thread::sleep(period.saturating_sub(now.elapsed()));
+            let finished = Instant::now();
+            deadline = deadline
+                .checked_add(period)
+                .unwrap_or(finished)
+                .max(finished);
+            std::thread::sleep(deadline.saturating_duration_since(finished));
         }
     }
     Ok(())

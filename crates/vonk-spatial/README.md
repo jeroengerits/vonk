@@ -5,6 +5,8 @@ or `DynamicAabbTree<3>` for moving boxes. `Octree` partitions a fixed root
 region. `Grid3`, `VoxelGrid` and `SparseVoxelOctree` store cell data.
 See [ray candidates](src/bvh.test.rs) and [voxel tests](src/voxels.test.rs).
 
+For `vonk_core::spatial`, enable `spatial` on `vonk-core`.
+
 `AabbQuery<Aabb2>` returns each matching ID once, in unspecified order.
 Touching bounds count as intersections, including flat boxes and points.
 Queries use the latest bounds even when an update keeps an object in the

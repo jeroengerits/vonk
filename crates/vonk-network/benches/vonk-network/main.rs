@@ -7,8 +7,16 @@ fn network(c: &mut Criterion) {
     let mut net = Network::new();
     let a = net.add_junction(Point2::new(0., 0.)).unwrap();
     let b = net.add_junction(Point2::new(4., 2.)).unwrap();
-    let edge = net.add_segment(a, b).unwrap();
-    let point = Point2::new(2., 1.);
+    let edge = net.add_segment(b, a).unwrap();
+    let low = net.add_junction(Point2::new(1., -2.)).unwrap();
+    let high = net.add_junction(Point2::new(1., 3.)).unwrap();
+    net.add_segment(low, high).unwrap();
+    net.add_segment(high, low).unwrap();
+    let west = net.add_junction(Point2::new(20., 8.)).unwrap();
+    let east = net.add_junction(Point2::new(24., 8.)).unwrap();
+    net.add_segment(west, east).unwrap();
+    let point = Point2::new(1., 0.5);
+    net.add_junction(point).unwrap();
     let mut split = net.clone();
     let (mid, _) = split.split(edge, point).unwrap();
 

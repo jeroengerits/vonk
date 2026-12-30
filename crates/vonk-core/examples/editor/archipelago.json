@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "nodes": [
+    {"depth":0,"components":{
+      "name":"Four islands",
+      "world":{
+        "version":2,"seed":87,"output":12,
+        "nodes":[
+          {"Island":{"radius":27}},
+          {"Noise":{"frequency":5}},
+          {"Mix":{"a":0,"b":1,"percent":36}},
+          {"Terrace":{"input":2,"steps":9}},
+          {"Island":{"radius":21}},
+          {"Noise":{"frequency":3}},
+          {"Mix":{"a":4,"b":5,"percent":42}},
+          {"Join":{"a":3,"b":6,"along_z":false,"blend":6}},
+          {"Noise":{"frequency":8}},
+          {"Mix":{"a":0,"b":8,"percent":55}},
+          {"Terrace":{"input":6,"steps":5}},
+          {"Join":{"a":10,"b":9,"along_z":false,"blend":8}},
+          {"Join":{"a":7,"b":11,"along_z":true,"blend":6}}
+        ]
+      }
+    }}
+  ]
+}

@@ -32,3 +32,15 @@ zero and π radians.
 All inputs must be finite. Choose `0 < min ≤ distance ≤ max`. Invalid
 requests return `None` and leave camera state unchanged. Matrix queries
 can also return `None` when the result exceeds the available precision.
+
+For a top-down editor, use `Projection::Orthographic` to keep equal lengths at
+different depths the same size. Choose perspective when depth should change
+apparent size.
+
+## Integration and checks
+
+For `vonk_core::camera`, enable `camera` on `vonk-core`.
+
+```sh
+cargo test --locked -p vonk-camera
+```

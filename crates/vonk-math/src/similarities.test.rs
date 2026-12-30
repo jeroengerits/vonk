@@ -6,6 +6,111 @@
 
 use vonk_math::*;
 
+#[test]
+fn nonuniform_offsets_separate_local_and_world_axes() {
+    macro_rules! check {
+        ($v:ident,$n:ident,$basis:ident,$iso:ident,$scale:ident,$sim:ident,$translation:ident,$point:ident,$a:expr,$r:expr,$matrix:expr,$norm:expr) => {{
+            let a = $a;
+            let r = $r;
+            let m = $matrix;
+            let n = $n::try_new(a).unwrap();
+            assert!(n.to_vector().approx_eq(a / $norm));
+            assert!($n::try_new($v::ZERO).is_none());
+            let basis = $basis::from_rotation(r);
+            assert_eq!(basis.to_rotation(), r);
+            for (got, want) in basis.axes().into_iter().zip(m.transpose().rows) {
+                assert!(got.approx_eq(want));
+            }
+            assert!(basis.to_world(a).approx_eq(m * a));
+            assert!(basis.to_local(a).approx_eq(m.transpose() * a));
+            let pose = $iso::new(a, r);
+            let image = a + m * $v::X;
+            assert!(pose.to_affine().$point($v::X).approx_eq(image));
+            assert!(pose.inverse().to_affine().$point(image).approx_eq($v::X));
+            let scale = $scale::new(a);
+            assert_eq!(scale.to_affine().$point($v::ONE), a);
+            assert!((scale.try_inverse().unwrap() * a).approx_eq($v::ONE));
+            assert!($scale::new($v::X).try_inverse().is_none());
+            let similarity = $sim::new(a, r, 0.5);
+            let image = a + 0.5 * (m * $v::X);
+            assert!(similarity.to_affine().$point($v::X).approx_eq(image));
+            assert!(
+                similarity
+                    .try_inverse()
+                    .unwrap()
+                    .to_affine()
+                    .$point(image)
+                    .approx_eq($v::X)
+            );
+            let shift = $translation::new(a);
+            assert_eq!(shift.to_affine().$point($v::X), a + $v::X);
+            assert_eq!(shift.inverse().to_affine().$point(a), $v::ZERO);
+        }};
+    }
+    check!(
+        Vector2,
+        Normal2,
+        OrthonormalBasis2,
+        Isometry2,
+        Scale2,
+        Similarity2,
+        Translation2,
+        transform_point2,
+        Vector2::new(1.25, 2.5),
+        Rotation2::try_new(Radians::new(0.3)).unwrap(),
+        Matrix2::from_rotation(0.3),
+        7.8125_f32.sqrt()
+    );
+    check!(
+        Vector3,
+        Normal3,
+        OrthonormalBasis3,
+        Isometry3,
+        Scale3,
+        Similarity3,
+        Translation3,
+        transform_point3,
+        Vector3::new(1.25, 2.5, 3.75),
+        UnitQuaternion::from_rotation_y(Radians::new(0.2)),
+        Matrix3::from_rotation_y(0.2),
+        21.875_f32.sqrt()
+    );
+    let (x, y) = (Vector2::X, Vector2::Y);
+    assert_eq!(OrthonormalBasis2::try_new(x, y).unwrap().axes(), [x, y]);
+    assert!(OrthonormalBasis2::try_new(x, -y).is_none());
+    assert_eq!(
+        Shear2::new(0.5).to_affine().transform_vector2(y),
+        y + 0.5 * x
+    );
+    let shear = Shear2::new(0.25);
+    assert_eq!(shear.to_affine().transform_vector2(y), y + 0.25 * x);
+    assert_eq!(
+        shear.inverse().to_affine().transform_vector2(y),
+        y - 0.25 * x
+    );
+    let (x, y, z) = (Vector3::X, Vector3::Y, Vector3::Z);
+    assert_eq!(
+        OrthonormalBasis3::try_new(x, y, z).unwrap().axes(),
+        [x, y, z]
+    );
+    assert!(OrthonormalBasis3::try_new(x, y, -z).is_none());
+    let view = OrthonormalBasis3::look_at(z, y).unwrap();
+    assert_eq!(view.axes(), [-x, y, -z]);
+    let shear = Shear3::new(0.1, 0.2, 0.3);
+    assert_eq!(shear.to_affine().transform_vector3(y), y + 0.1 * x);
+    assert_eq!(
+        shear.to_affine().transform_vector3(z),
+        Vector3::new(0.2, 0.3, 1.)
+    );
+    assert!(
+        shear
+            .inverse()
+            .to_affine()
+            .transform_vector3(z)
+            .approx_eq(Vector3::new(-0.17, -0.3, 1.))
+    );
+}
+
 /// Checks the planar basis using its action on local coordinate directions.
 #[test]
 fn planar_basis_preserves_orientation_and_maps_local_axes_to_world_axes() {

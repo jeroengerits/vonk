@@ -45,3 +45,26 @@ fn restore_rejects_zero_and_replays_the_same_suffix() {
         assert_eq!(restored.issue(), Id::new(expected));
     }
 }
+
+#[test]
+fn high_raw_names_and_saved_cursors_keep_all_sixty_four_bits() {
+    let raw = (1_u64 << 40) + 7;
+    assert_eq!(Id::<u8>::new(0), None);
+    let id = Id::<u8>::new(raw).unwrap();
+    assert_eq!(id.get(), raw);
+    assert_ne!(id, Id::new(7).unwrap());
+    assert!(IdGenerator::<u8>::from_snapshot(Some(0)).is_err());
+    let mut ids = IdGenerator::<u8>::from_snapshot(Some(raw)).unwrap();
+    assert_eq!(ids.issue(), Some(id));
+    assert_eq!(ids.snapshot(), Some(raw + 1));
+    let mut replay = IdGenerator::<u8>::from_snapshot(ids.snapshot()).unwrap();
+    assert_eq!(replay.issue().unwrap().get(), raw + 1);
+    assert_eq!(ids.issue().unwrap().get(), raw + 1);
+    let mut last = IdGenerator::<u8>::from_snapshot(Some(u64::MAX)).unwrap();
+    assert_eq!(last.issue().unwrap().get(), u64::MAX);
+    assert_eq!(last.snapshot(), None);
+    assert_eq!(
+        IdGenerator::<u8>::from_snapshot(None).unwrap().issue(),
+        None
+    );
+}

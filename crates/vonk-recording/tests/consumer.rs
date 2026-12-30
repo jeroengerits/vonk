@@ -38,7 +38,7 @@ fn selected_backend_runs_the_same_public_game_loop() {
     ] {
         assert!(
             guide.contains(&format!(
-                "cargo run -p vonk-recording {feature} --example save_load -- {backend}"
+                "cargo run --locked -p vonk-recording {feature} --example save_load -- {backend}"
             )),
             "missing {backend} save instructions"
         );

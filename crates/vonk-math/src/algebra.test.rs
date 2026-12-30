@@ -5,6 +5,37 @@
 
 use vonk_math::*;
 
+#[test]
+fn compact_rows_and_products_retain_distinct_entries() {
+    let a = Matrix2x3::from_array([[1., -2., 3.], [4., 5., -6.]]);
+    assert_eq!(a.transpose().to_array(), [[1., 4.], [-2., 5.], [3., -6.]]);
+    assert_eq!(
+        a.to_matrix3().to_array(),
+        [[1., -2., 3.], [4., 5., -6.], [0., 0., 1.]]
+    );
+    let b = Matrix3x4::from_array([[1., 0., 0., 1.], [0., 1., 0., 2.], [0., 0., 1., 3.]]);
+    assert_eq!(
+        b.to_matrix4().to_array(),
+        [
+            [1., 0., 0., 1.],
+            [0., 1., 0., 2.],
+            [0., 0., 1., 3.],
+            [0., 0., 0., 1.]
+        ]
+    );
+    let symmetric = SymmetricMatrix3::new(1., 2., 3., 4., 5., 6.);
+    let expanded = Matrix3::from_array([[1., 2., 3.], [2., 4., 5.], [3., 5., 6.]]);
+    assert_eq!(symmetric.to_matrix3(), expanded);
+    assert_eq!(
+        SymmetricMatrix3::try_from_matrix3(expanded),
+        Some(symmetric)
+    );
+    assert_eq!(SymmetricMatrix3::try_from_matrix3(a.to_matrix3()), None);
+    assert_eq!(f32::sum_products([16777216., 1., -16777216.], [1.; 3]), 1.);
+    let v = VectorN::from_array([1_f32, -2., 3.]);
+    assert_eq!(v.dot(VectorN::from_array([3., 2., 1.])), 2.);
+}
+
 const TOLERANCE: f32 = 1e-6;
 
 /// Checks that a failed affine conversion identifies the homogeneous-row constraint.
@@ -127,4 +158,16 @@ fn symmetry_and_products() {
     let mut m = s.to_matrix3();
     m.rows[1].x = 0.;
     assert!(SymmetricMatrix3::try_from_matrix3(m).is_none());
+}
+
+#[test]
+fn float_arrays_preserve_row_and_component_positions() {
+    let rows = [[1_f32, -2., 3.], [4., 5., -6.]];
+    let matrix = Matrix::from_array(rows);
+    assert_eq!(matrix[0], [1., -2., 3.]);
+    assert_eq!(matrix[1], [4., 5., -6.]);
+    assert_eq!(Matrix::from(rows).to_array(), rows);
+    let vector = VectorN::from_array(rows[0]);
+    assert_eq!([vector[0], vector[1], vector[2]], [1., -2., 3.]);
+    assert_eq!(VectorN::from(rows[0]).to_array(), [1., -2., 3.]);
 }

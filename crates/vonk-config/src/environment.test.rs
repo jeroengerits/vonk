@@ -153,6 +153,18 @@ fn diagnostics_identify_the_field_and_omit_values_and_malformed_text() {
     }
 }
 
+#[path = "../tests/support/health.rs"]
+mod health;
+use health::Health;
+
+#[test]
+fn health_environment_strips_only_the_selected_prefix() {
+    let supplied = [("HEALTH", "30")];
+    let vars = [("GAME_HEALTH", "45"), ("OTHER_HEALTH", "invalid")];
+    assert_eq!(from_env::<Health>(&supplied, "GAME_", vars), Ok(Health(45)));
+    assert_eq!(from_env::<Health>(&supplied, "NONE_", vars), Ok(Health(30)));
+}
+
 #[test]
 fn child_reads_real_process_overrides() {
     const CHILD: &str = "VONK_CONFIG_CHILD_TEST";
@@ -160,6 +172,12 @@ fn child_reads_real_process_overrides() {
         let result = from_process::<Host>(&[("PORT", "2")], "GAME_").unwrap();
         assert_eq!(result.port, 42);
         assert_eq!(result.name, "child");
+        let supplied = [("HEALTH", "30")];
+        assert_eq!(
+            from_process::<Health>(&supplied, "VONK_BENCH_"),
+            Ok(Health(45))
+        );
+        assert_eq!(from_process::<Health>(&supplied, "NONE_"), Ok(Health(30)));
         println!("verified child settings");
         return;
     }
@@ -174,6 +192,7 @@ fn child_reads_real_process_overrides() {
         .env(CHILD, "1")
         .env("GAME_PORT", "42")
         .env("GAME_NAME", "child")
+        .env("VONK_BENCH_HEALTH", "45")
         .env("OTHER_PORT", "invalid")
         .output()
         .unwrap();

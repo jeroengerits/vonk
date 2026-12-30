@@ -4,6 +4,8 @@ Import `vonk_collection::CollectionExt` or `vonk_collection::prelude::*`
 to group, index and rank iterator items. The crate uses safe Rust and has
 no runtime dependencies.
 
+For `vonk_core::collection`, enable `collection` on `vonk-core`.
+
 ```rust
 use vonk_collection::prelude::*;
 
@@ -18,6 +20,10 @@ result. Selectors receive a reference to the iterator item. Prefer `unique_by`
 and `duplicates_by` with a small key for large records. `unique` clones each
 input for tracking. `duplicates` retains the first item for each value and
 yields the second without requiring `Clone`.
+
+Use `try_key_by` for an inventory that requires unique IDs. When several rows
+intentionally share an ID, `group_by_key` preserves the input order within each
+group.
 
 ## Choosing an operation
 
@@ -49,6 +55,9 @@ when capacity reuse matters. These helpers create fresh results. For a single
 lookup, `find` avoids building an index.
 
 ## Examples and checks
+
+See `crates/vonk-collection/BENCHMARKS.md` for input distributions and
+the distinction between building and consuming an iterator.
 
 From the workspace root:
 

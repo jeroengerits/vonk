@@ -4,6 +4,9 @@
 //! independently of the live simulation. A changed rule or codec needs a new
 //! version so saves with different semantics are rejected.
 //!
+//! Use `CommandTape` for a cursor over individual bytes. Use `Session` when
+//! empty ticks and multiple commands in one tick must survive playback.
+//!
 //! ```
 //! use vonk_session::{Session, Simulation};
 //!
@@ -30,6 +33,11 @@
 //! # Ok::<(), vonk_recording::store::StoreError>(())
 //! ```
 #![forbid(unsafe_code)]
+
+#[cfg(feature = "multiplayer")]
+pub mod multiplayer;
+mod rollback;
+pub use rollback::{Checkpoint, Checkpointed, Rollback, RollbackError};
 use std::path::Path;
 use vonk_recording::{
     replay::{Replay, portable},
@@ -65,11 +73,24 @@ impl CommandTape {
     pub fn bytes(&self) -> &[u8] {
         &self.bytes
     }
-    /// Counts all recorded ticks, including consumed ticks.
+    /// Counts all command bytes, including those already consumed.
     pub fn len(&self) -> usize {
         self.bytes.len()
     }
-    /// Reports whether any command has ever been recorded.
+    /// Returns `true` when the recording contains no commands.
+    ///
+    /// Use [`Self::remaining`] to check whether playback has finished.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use vonk_session::CommandTape;
+    ///
+    /// let mut tape = CommandTape::from_bytes(&[7]);
+    /// assert_eq!(tape.step(), Some(7));
+    /// assert_eq!(tape.remaining(), 0);
+    /// assert!(!tape.is_empty());
+    /// ```
     pub fn is_empty(&self) -> bool {
         self.bytes.is_empty()
     }

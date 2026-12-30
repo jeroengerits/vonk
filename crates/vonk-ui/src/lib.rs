@@ -1,5 +1,9 @@
 //! Keyboard navigation and pointer selection for indexed menus.
 //!
+//! Use `hit_test` to map a pointer to a row, then check `select` before
+//! activating it. Otherwise a rejected click could activate the previously
+//! selected item.
+//!
 //! ```
 //! use vonk_ui::Menu;
 //!
@@ -15,6 +19,8 @@
 //! ```
 
 #![forbid(unsafe_code)]
+
+pub mod widgets;
 
 use std::ops::Range;
 
@@ -123,11 +129,11 @@ pub fn vertical<const N: usize>(
     height: u32,
     stride: i32,
 ) -> [(Range<i32>, Range<i32>); N] {
-    std::array::from_fn(|i| {
-        let top = y.saturating_add(stride.saturating_mul(i32::try_from(i).unwrap_or(i32::MAX)));
-        (
-            x..x.saturating_add_unsigned(width),
-            top..top.saturating_add_unsigned(height),
-        )
+    let clip = |edge: i128| edge.clamp(i128::from(i32::MIN), i128::from(i32::MAX)) as i32;
+    let mut top = i128::from(y);
+    std::array::from_fn(|_| {
+        let row = clip(top)..clip(top + i128::from(height));
+        top += i128::from(stride);
+        (x..x.saturating_add_unsigned(width), row)
     })
 }

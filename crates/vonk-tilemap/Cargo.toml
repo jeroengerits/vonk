@@ -13,7 +13,7 @@ workspace = true
 vonk-animation.workspace = true
 
 [dev-dependencies]
-criterion = { version = "0.8", default-features = false, features = ["cargo_bench_support"] }
+criterion.workspace = true
 
 [[bench]]
 name = "vonk-tilemap"

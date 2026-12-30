@@ -10,6 +10,46 @@ use vonk_math::*;
 const TOLERANCE: f64 = 2e-12;
 
 #[test]
+fn dense_solves_and_symmetric_spectra_recover_the_input() {
+    let a = Matrix::from_array([[4., 1., -2.], [1., 5., 3.], [-2., 3., 7.]]);
+    let rhs = VectorN::from_array([1., 2., 3.]);
+    let lu = LUDecomposition::try_new(a).unwrap();
+    let qr = QRDecomposition::try_new(a).unwrap();
+    close(qr.q() * qr.r(), a);
+    for x in [lu.solve(rhs).unwrap(), qr.solve_least_squares(rhs).unwrap()] {
+        for (got, want) in x.to_array().into_iter().zip([0.6, -7. / 65., 42. / 65.]) {
+            assert!((got - want).abs() < TOLERANCE);
+        }
+    }
+    let eigen = EigenDecomposition::try_new(a).unwrap();
+    orthogonal(eigen.vectors());
+    close(
+        eigen.vectors() * eigen.diagonal() * eigen.vectors().transpose(),
+        a,
+    );
+    let tri = Matrix::from_array([[4., 1., 0.], [1., 3., 1.], [0., 1., 2.]]);
+    assert_eq!(
+        EigenDecomposition::with_max_sweeps(tri, 0).unwrap_err(),
+        DecompositionError::NoConvergence
+    );
+    for e in [
+        EigenDecomposition::try_new(tri).unwrap(),
+        EigenDecomposition::with_max_sweeps(tri, 16).unwrap(),
+    ] {
+        let root = 3_f64.sqrt();
+        let values = [3. + root, 3., 3. - root];
+        for (i, want) in values.into_iter().enumerate() {
+            assert!((e.values()[i] - want).abs() < TOLERANCE);
+            for (j, &entry) in e.diagonal().to_array()[i].iter().enumerate() {
+                assert!((entry - if i == j { want } else { 0. }).abs() < TOLERANCE);
+            }
+        }
+        orthogonal(e.vectors());
+        close(e.vectors() * e.diagonal() * e.vectors().transpose(), tri);
+    }
+}
+
+#[test]
 fn numerical_rank_at_adjacent_representable_pivots() {
     let pivot = 2. * f64::EPSILON;
     for t in [pivot.next_down(), pivot, pivot.next_up()] {
@@ -300,4 +340,73 @@ fn deterministic_scaled_reconstructions() {
             orthogonal(e.vectors());
         }
     }
+}
+
+#[path = "../tests/support/factors.rs"]
+mod factors;
+
+#[test]
+fn three_row_cycle_exposes_permutation_direction_and_triangles() {
+    let a = factors::PIVOTED;
+    let lu = LUDecomposition::try_new(a).unwrap();
+    assert_eq!(lu.permutation(), [1, 2, 0]);
+    close(
+        lu.lower(),
+        Matrix::from_array([[1., 0., 0.], [0.25, 1., 0.], [0., 4. / 11., 1.]]),
+    );
+    close(
+        lu.upper(),
+        Matrix::from_array([[4., 1., 0.], [0., 2.75, 1.], [0., 0., 18. / 11.]]),
+    );
+    close(
+        lu.lower() * lu.upper(),
+        Matrix::from_array([a[1], a[2], a[0]]),
+    );
+}
+
+#[test]
+fn square_qr_recovers_each_pivoted_column() {
+    let a = factors::PIVOTED;
+    let qr = QRDecomposition::try_new(a).unwrap();
+    orthogonal(qr.q());
+    close(qr.q() * qr.r(), a);
+    let r = qr.r();
+    assert_eq!([r[1][0], r[2][0], r[2][1]], [0.; 3]);
+}
+
+#[test]
+fn row_permutation_preserves_the_tridiagonal_singular_values() {
+    let a = factors::PIVOTED;
+    assert_eq!(
+        SingularValueDecomposition::with_max_sweeps(a, 0).unwrap_err(),
+        DecompositionError::NoConvergence
+    );
+    let root = 3_f64.sqrt();
+    let expected = Matrix::from_array([[3. + root, 0., 0.], [0., 3., 0.], [0., 0., 3. - root]]);
+    for svd in [
+        SingularValueDecomposition::try_new(a).unwrap(),
+        SingularValueDecomposition::with_max_sweeps(a, 16).unwrap(),
+    ] {
+        assert_eq!(svd.rank(), 3);
+        orthogonal(svd.u());
+        orthogonal(svd.v());
+        close(svd.sigma(), expected);
+        close(a * svd.v(), svd.u() * expected);
+        close(svd.u() * svd.sigma() * svd.v().transpose(), a);
+    }
+    let deficient = Matrix::from_array([a[0], a[1], a[0]]);
+    assert_eq!(
+        SingularValueDecomposition::try_new(deficient)
+            .unwrap()
+            .rank(),
+        2
+    );
+}
+
+#[test]
+fn dense_svd_recovers_the_signed_three_by_three_input() {
+    let a = Matrix::from_array([[4., 1., -2.], [1., 5., 3.], [-2., 3., 7.]]);
+    let svd = SingularValueDecomposition::try_new(a).unwrap();
+    assert_eq!(svd.rank(), 3);
+    close(svd.u() * svd.sigma() * svd.v().transpose(), a);
 }

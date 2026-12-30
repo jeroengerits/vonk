@@ -5,6 +5,8 @@ description: Plan or review Vonk crate boundaries, package splits, dependency di
 
 # Verify a package boundary
 
+Consult the relevant [decision record](../../../docs/decisions/README.md) for the constraint, alternative and reason to revisit it. Verify the current manifests before relying on a record.
+
 1. Find the responsibility in the [package index](../../../README.md#packages). Record the current and proposed owner, one concrete consumer, public import path and minimum feature set. Check the root and both package manifests, including dev dependencies, examples and test gates. For a review, cite the affected paths and a distinguishing consumer.
 2. Trace the dependency direction. Keep math runtime-independent, geometry over math, and spatial and collision over both. Collision can use spatial for development. Keep `vonk-core` as the consumer-facing entry point and `vonk-sandbox` as a minimal linkage check. Keep game policy local.
 3. Check optional dependency edges against `cfg` exports and target `required-features`. For example, `rules` exposes scores and `data` enables persistence only if scores are present. Test both separately and together. For recording changes, follow `vonk-session` into `vonk-recording` and check that `vonk-event` remains independent of storage.

@@ -1,5 +1,9 @@
 //! Manage a stack of loaded scenes at simulation boundaries.
 //!
+//! Push a pause overlay when the level should resume later. Replace the active
+//! scene when it should unload immediately. Clear the stack to leave all scenes
+//! without briefly resuming each one.
+//!
 //! ```
 //! use vonk_scene::{SceneStack, Transition};
 //! let mut scenes = SceneStack::default();

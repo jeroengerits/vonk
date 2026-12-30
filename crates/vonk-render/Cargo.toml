@@ -11,9 +11,47 @@ workspace = true
 
 [features]
 render3d = ["dep:vonk-math"]
+gpu3d = ["render3d", "dep:wgpu", "dep:pollster", "dep:vonk-particle"]
+gltf = ["gpu3d", "dep:gltf", "dep:base64", "dep:image"]
 
 [dependencies]
+vonk-particle = { workspace = true, optional = true }
+gltf = { version = "1.4", default-features = false, features = ["utils"], optional = true }
+base64 = { version = "0.22", optional = true }
+image = { version = "0.25", default-features = false, features = ["png","jpeg"], optional = true }
+wgpu = { version = "26", optional = true }
+pollster = { version = "0.4", optional = true }
 vonk-math = { workspace = true, optional = true }
+
+[[test]]
+name = "cooked_skin"
+path = "src/cooked_skin.test.rs"
+required-features = ["gpu3d"]
+
+[[test]]
+name = "skin"
+path = "src/skin.test.rs"
+required-features = ["gltf"]
+
+[[test]]
+name = "model"
+path = "src/model.test.rs"
+required-features = ["gltf"]
+
+[[test]]
+name = "hlod"
+path = "src/hlod.test.rs"
+required-features = ["gpu3d"]
+
+[[test]]
+name = "gpu"
+path = "src/gpu.test.rs"
+required-features = ["gpu3d"]
+
+[[test]]
+name = "film"
+path = "src/film.test.rs"
+required-features = ["gpu3d"]
 
 [[test]]
 name = "raster"
@@ -23,6 +61,10 @@ required-features = ["render3d"]
 [dev-dependencies]
 criterion.workspace = true
 vonk-animation.workspace = true
+
+[[example]]
+name = "particles"
+required-features = ["gpu3d"]
 
 [[bench]]
 name = "vonk-render"

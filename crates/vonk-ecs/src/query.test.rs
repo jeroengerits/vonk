@@ -1,5 +1,47 @@
 use vonk_ecs::*;
 
+#[path = "../tests/support/scene.rs"]
+mod scene;
+
+#[test]
+fn sparse_visits_follow_slots_and_mutate_only_the_intersection() {
+    let (mut world, _) = scene::scene();
+    assert_eq!(
+        world
+            .query::<u32>()
+            .map(|(e, x)| (e.parts(), *x))
+            .collect::<Vec<_>>(),
+        [((0, 1), 40), ((2, 1), 30), ((4, 2), 10)]
+    );
+    assert_eq!(
+        world
+            .join::<u32, u16>()
+            .map(|(e, x, y)| (e.parts(), *x, *y))
+            .collect::<Vec<_>>(),
+        [((0, 1), 40, 3), ((4, 2), 10, 2)]
+    );
+    let mut visits = Vec::new();
+    world
+        .each_mut::<u32, u16>(|e, x, y| {
+            visits.push(e.parts());
+            *x += u32::from(*y);
+        })
+        .unwrap();
+    assert_eq!(visits, [(0, 1), (4, 2)]);
+    assert_eq!(
+        world.query::<u32>().map(|(_, x)| *x).collect::<Vec<_>>(),
+        [43, 30, 12]
+    );
+    assert_eq!(
+        world.query::<u16>().map(|(_, y)| *y).collect::<Vec<_>>(),
+        [3, 7, 2]
+    );
+    assert_eq!(
+        world.each_mut::<u32, u32>(|_, _, _| panic!()),
+        Err(Error::Aliased)
+    );
+}
+
 #[test]
 fn equivalent_histories_produce_identical_visits() {
     let visit = |churn: bool| {

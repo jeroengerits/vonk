@@ -4,6 +4,17 @@
 
 ### Added
 
+- Mono tests and benchmarks cover a tone ending inside a nonzero buffer,
+  a falling sweep with noise, and a half-volume mix where one cue ends
+  while another continues.
+
+- Import PCM16 WAV samples or stream them incrementally into `StereoMixer`.
+  Route voices through gain buses, move sources and listeners, and export
+  48 kHz stereo WAV files. The mono `Mixer` retains its existing behavior.
+
+- Guidance on handling mixer capacity and overlapping cues. Added a [benchmark
+  target](benches/vonk-audio/main.rs).
+
 - [Mixing guide](README.md) with a bounded voice pool and sample buffer.
 
 ### Changed

@@ -108,3 +108,19 @@ mod two {
         Vector2::new(3., 1.)
     );
 }
+
+#[test]
+fn three_signed_factors_expand_and_invert_independently() {
+    let d = DiagonalMatrix::new([2., -4., 8.]);
+    assert_eq!(
+        d.to_matrix().to_array(),
+        [[2., 0., 0.], [0., -4., 0.], [0., 0., 8.]]
+    );
+    assert_eq!(
+        d.try_inverse().unwrap().to_matrix().to_array(),
+        [[0.5, 0., 0.], [0., -0.25, 0.], [0., 0., 0.125]]
+    );
+    for bad in [0., f32::INFINITY, f32::from_bits(1)] {
+        assert!(DiagonalMatrix::new([2., -4., bad]).try_inverse().is_none());
+    }
+}

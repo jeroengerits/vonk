@@ -12,6 +12,133 @@ fn wide_box_cast_preserves_nearby_times() {
     assert_eq!(a.shape_cast_f64(&b, [0.999999999; 2]), None);
 }
 
+#[test]
+fn closed_boxes_distinguish_tangency_separation_and_forward_entry() {
+    use vonk_geometry::*;
+    use vonk_math::*;
+    macro_rules! boxes {
+        ($a:ident,$o:ident,$p:ident,$v:ident,$ray:ident,$iso:ident,$r:ident,$points:expr,$axis:expr,$delta:expr) => {{
+            let origin = $p::ORIGIN;
+            let one = $v::ONE;
+            let x = $v::X;
+            let high = origin + 2. * one;
+            let shape = $a::try_new(origin, high).unwrap();
+            assert!($a::try_new(high, origin).is_none());
+            assert_eq!($a::from_points(&$points), Some(shape));
+            assert_eq!((shape.min(), shape.max()), (origin, high));
+            assert_eq!(shape.center(), origin + one);
+            assert_eq!(shape.half_extents(), one);
+            let inside = origin + 0.5 * one;
+            let outside = inside + 3. * x;
+            assert!(shape.contains(inside) && shape.contains(high) && !shape.contains(outside));
+            assert_eq!(shape.closest_point(inside), inside);
+            assert_eq!(shape.distance(inside), 0.);
+            assert_eq!(shape.closest_point(outside), inside + 1.5 * x);
+            assert_eq!(shape.distance(outside), 1.5);
+            let adjacent = $a::try_new(origin + 2. * $axis, high + 2. * $axis).unwrap();
+            let gap = $a::try_new(origin + 2.25 * $axis, high + 2.25 * $axis).unwrap();
+            assert!(shape.intersects(adjacent));
+            assert!(!shape.intersects(gap));
+            let target = $a::try_new(origin + 4. * x, high + 4. * x).unwrap();
+            assert_eq!(shape.shape_cast_f64(&target, $delta), Some(0.5));
+            assert_eq!(target.shape_cast_f64(&shape, $delta), None);
+            let expanded = shape.try_expanded(0.5).unwrap();
+            assert_eq!(
+                (expanded.min(), expanded.max()),
+                (origin - 0.5 * one, high + 0.5 * one)
+            );
+            let start = inside - 1.5 * x;
+            let ray = $ray::try_new(start, x).unwrap();
+            assert!(shape.intersects_ray(ray));
+            assert_eq!(shape.ray_intersection(ray), Some(1.));
+            let miss = $ray::try_new(start + 3. * $v::Y, x).unwrap();
+            assert!(!shape.intersects_ray(miss));
+            assert_eq!(shape.ray_intersection(miss), None);
+            let pose = $iso::new(3. * x, $r::IDENTITY);
+            assert_eq!(
+                shape.transformed(pose).unwrap().center(),
+                origin + one + 3. * x
+            );
+            assert_eq!(
+                shape.transformed($iso::IDENTITY).unwrap().center(),
+                origin + one
+            );
+            let obb = $o::try_new(origin, one, $r::IDENTITY).unwrap();
+            assert_eq!(obb.center(), origin);
+            assert_eq!(obb.rotation(), $r::IDENTITY);
+            assert_eq!(obb.half_extents(), one);
+            assert!(obb.contains(inside) && !obb.contains(outside));
+            assert_eq!(obb.closest_point(inside), inside);
+            assert_eq!(obb.distance(inside), 0.);
+            assert_eq!(obb.closest_point(outside), inside + 0.5 * x);
+            assert_eq!(obb.distance(outside), 2.5);
+            assert_eq!(
+                obb.ray_intersection($ray::try_new(start - x, x).unwrap()),
+                Some(1.)
+            );
+            assert_eq!(obb.ray_intersection(miss), None);
+            assert_eq!(obb.transformed($iso::IDENTITY).unwrap(), obb);
+            assert_eq!(obb.transformed(pose).unwrap().center(), origin + 3. * x);
+        }};
+    }
+    boxes!(
+        Aabb2,
+        Obb2,
+        Point2,
+        Vector2,
+        Ray2,
+        Isometry2,
+        Rotation2,
+        [Point2::ORIGIN, Point2::new(2., 0.), Point2::new(0., 2.)],
+        Vector2::X,
+        [4., 0.]
+    );
+    boxes!(
+        Aabb3,
+        Obb3,
+        Point3,
+        Vector3,
+        Ray3,
+        Isometry3,
+        Rotation3,
+        [
+            Point3::ORIGIN,
+            Point3::new(2., 0., 0.),
+            Point3::new(0., 2., 0.),
+            Point3::new(0., 0., 2.)
+        ],
+        Vector3::Z,
+        [4., 0., 0.]
+    );
+    let small = Aabb2::try_new(Point2::ORIGIN, Point2::new(1., 1.)).unwrap();
+    assert!(small.intersects_ray(Ray2::try_new(Point2::new(-2., 0.), Vector2::X).unwrap()));
+}
+
+#[test]
+fn identity_clip_has_asymmetric_depth_and_six_inward_planes() {
+    use vonk_geometry::*;
+    use vonk_math::*;
+    let f = Frustum::try_new(Matrix4::IDENTITY).unwrap();
+    assert!(Frustum::try_new(Matrix4::ZERO).is_none());
+    let (x, y, z) = (Vector3::X, Vector3::Y, Vector3::Z);
+    assert_eq!(f.planes().map(|p| p.normal()), [x, -x, y, -y, z, -z]);
+    assert!(f.contains(Point3::new(0.5, 0.5, 0.5)));
+    assert!(!f.contains(Point3::new(0.5, 0.5, -0.5)));
+    for (depth, expected) in [(0., true), (2., true), (2.25, false)] {
+        assert_eq!(
+            f.intersects_sphere(Sphere::try_new(Point3::ORIGIN + depth * z, 1.).unwrap()),
+            expected
+        );
+    }
+    for (depth, expected) in [(0., true), (1., true), (1.25, false)] {
+        let min = Point3::ORIGIN + depth * z;
+        assert_eq!(
+            f.intersects_aabb(Aabb3::try_new(min, min + Vector3::ONE).unwrap()),
+            expected
+        );
+    }
+}
+
 use vonk_geometry::{
     Aabb2, Aabb3, BoundingVolume, Centroid, Contains, Distance, Frustum, Intersection, Intersects,
     Obb2, Obb3, Ray2, Ray3, RayCast, Rectangle, SampleInterior, SampleSurface, ShapeCast,

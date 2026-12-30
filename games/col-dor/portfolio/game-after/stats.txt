@@ -1,0 +1,4 @@
+Provence 1 98 GPU: Apple M4 Max frame vertices=255671 triangles=231299 scene_us=2805 draw_total_us=26265
+Pines 2 650 GPU: Apple M4 Max frame vertices=258889 triangles=232672 scene_us=2707 draw_total_us=24786
+Rain 2 1030 GPU: Apple M4 Max frame vertices=279335 triangles=245630 scene_us=3900 draw_total_us=26432
+Riviera 3 1380 GPU: Apple M4 Max frame vertices=284987 triangles=273120 scene_us=3301 draw_total_us=27400

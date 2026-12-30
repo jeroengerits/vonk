@@ -268,6 +268,29 @@ macro_rules! component_tests {
 
 macro_rules! geometry_tests {
     ($vector:ident, $dimensions:literal) => {
+        #[test]
+        fn component_functions_preserve_distinct_axis_values() {
+            let x = $vector::X;
+            let values = $vector::splat(4.) - x * 3.;
+            assert_eq!(values.recip(), $vector::splat(0.25) + x * 0.75);
+            assert_eq!(values.rsqrt(), $vector::splat(0.5) + x * 0.5);
+            assert_eq!((values * 0.5).fract(), x * 0.5);
+            assert!((x * 0.25).is_near_zero(0.25));
+            assert!(!(x * 0.5).is_near_zero(0.25));
+        }
+
+        #[test]
+        fn projection_and_basis_construction_handle_dependent_directions() {
+            let x = $vector::X;
+            let y = $vector::Y;
+            assert_eq!((x + y).reject(x * 2.), y);
+            assert_eq!(x.angle_between($vector::ZERO), None);
+            assert_eq!(x.nlerp(-x, 0.5), None);
+            assert_eq!(x.orthogonal().unwrap().dot(x), 0.);
+            assert_eq!(x.orthonormalize(x + y), Some([x, y]));
+            assert_eq!($vector::gram_schmidt([x, x * 2.]), None);
+        }
+
         /// Checks the scalar product with distinct contributions from each coordinate.
         #[test]
         fn dot_sums_pairwise_products() {
@@ -773,6 +796,162 @@ mod vector4 {
 }
 
 use vonk_math::{ApproxEq, PI, Vector2, Vector3, Vector4};
+
+macro_rules! check_components {
+    ($v:ident, $values:expr, $squared:expr) => {{
+        let a = $values;
+        let v = $v::from_array(a);
+        assert_eq!(v.to_array(), a);
+        assert_eq!($v::splat(0.5).to_array(), a.map(|_| 0.5));
+        assert!(v.is_finite() && !v.is_nan());
+        assert!(!$v::splat(f32::INFINITY).is_finite());
+        assert!($v::splat(f32::NAN).is_nan());
+        assert!(!v.abs_diff_eq($v::Y, 0.001));
+        assert!(v.abs_diff_eq(v + $v::X * 0.001, 0.002));
+        assert_eq!((-v).abs(), v);
+        assert_eq!(v.min($v::Y), $v::Y);
+        assert_eq!(v.max($v::Y), v);
+        assert_eq!(
+            v.clamp($v::ZERO, $v::splat(2.)).to_array(),
+            a.map(|x| x.min(2.))
+        );
+        assert_eq!(v.component_mul($v::Y), $v::Y * 2.5);
+        assert_eq!(
+            v.component_div($v::splat(2.)).to_array(),
+            a.map(|x| x * 0.5)
+        );
+        assert_eq!(v.floor().to_array(), a.map(f32::floor));
+        assert_eq!(v.ceil().to_array(), a.map(f32::ceil));
+        assert_eq!(v.round().to_array(), a.map(f32::round));
+        assert_eq!(v.fract().to_array(), a.map(|x| x - x.trunc()));
+        assert_eq!(v.recip().to_array(), a.map(|x| 1. / x));
+        assert!(
+            v.rsqrt()
+                .abs_diff_eq($v::from_array(a.map(|x| 1. / x.sqrt())), TOLERANCE)
+        );
+        assert!(!v.is_near_zero(0.001));
+        assert!($v::ZERO.is_near_zero(0.001));
+        let len2: f32 = $squared;
+        assert_eq!(v.dot($v::Y), 2.5);
+        assert_eq!(v.length_squared(), len2);
+        assert_eq!(v.distance_squared($v::Y), len2 - 4.);
+        assert!((v.length() - len2.sqrt()).abs() <= TOLERANCE);
+        assert!((v.distance($v::Y) - (len2 - 4.).sqrt()).abs() <= TOLERANCE);
+        let unit = v / len2.sqrt();
+        assert!(v.try_normalize().unwrap().abs_diff_eq(unit, TOLERANCE));
+        assert!(v.normalize().abs_diff_eq(unit, TOLERANCE));
+        assert!(v.normalize_or_zero().abs_diff_eq(unit, TOLERANCE));
+        assert_eq!($v::ZERO.normalize_or_zero(), $v::ZERO);
+        assert_eq!(v.lerp($v::Y, 0.5), (v + $v::Y) * 0.5);
+        let angle = (2.5 / len2.sqrt()).acos();
+        assert!((v.angle_between($v::Y).unwrap().to_radians() - angle).abs() <= TOLERANCE);
+        let mid = (unit + $v::Y) / (2. + 5. / len2.sqrt()).sqrt();
+        assert!(v.nlerp($v::Y, 0.5).unwrap().abs_diff_eq(mid, TOLERANCE));
+        let quarter = v.slerp($v::Y, 0.25).unwrap();
+        assert!((quarter.dot(unit) - (angle * 0.25).cos()).abs() <= TOLERANCE);
+        assert!((quarter.y - (angle * 0.75).cos()).abs() <= TOLERANCE);
+        let perpendicular = v.orthogonal().unwrap();
+        assert!(perpendicular.dot(v).abs() <= TOLERANCE);
+        assert!((perpendicular.length() - 1.).abs() <= TOLERANCE);
+        let [first, second] = v.orthonormalize($v::Y).unwrap();
+        assert!(first.abs_diff_eq(unit, TOLERANCE));
+        assert!(second.dot(first).abs() <= TOLERANCE && second.y > 0.);
+        assert_eq!(
+            $v::gram_schmidt([$v::X, $v::X + $v::Y]),
+            Some([$v::X, $v::Y])
+        );
+        assert_eq!($v::gram_schmidt([$v::X, $v::X]), None);
+        assert_eq!(v.project_onto($v::Y), 2.5 * $v::Y);
+        assert_eq!(v.project_onto(2. * $v::Y), 2.5 * $v::Y);
+        assert_eq!(v.reflect(2. * $v::Y), v - 5. * $v::Y);
+        assert!($v::ZERO.normalize().is_nan());
+        assert_eq!($v::ZERO.try_normalize(), None);
+        assert_eq!(v.project_onto_unit($v::Y), 2.5 * $v::Y);
+        assert_eq!(v.reject($v::Y), v - 2.5 * $v::Y);
+        assert_eq!(v.reflect($v::Y), v - 5. * $v::Y);
+        assert_eq!(v.reflect_unit($v::Y), v - 5. * $v::Y);
+        let mut batch = [v; 256];
+        batch[0] = $v::ZERO;
+        $v::normalize_or_zero_batch(&mut batch);
+        assert_eq!(batch[0], $v::ZERO);
+        assert!(batch[1..].iter().all(|x| x.abs_diff_eq(unit, TOLERANCE)));
+        let mut batch = [$v::X; 256];
+        $v::add_scaled_batch(&mut batch, &[$v::Y; 256], 0.25);
+        assert_eq!(batch, [$v::X + 0.25 * $v::Y; 256]);
+    }};
+}
+
+#[test]
+fn planar_components_rotation_and_transmission() {
+    use vonk_math::Radians;
+    check_components!(Vector2, [1.25, 2.5], 7.8125);
+    let v = Vector2::new(1.25, 2.5);
+    assert_eq!(v.to_array(), [1.25, 2.5]);
+    assert_eq!(v.perp(), Vector2::new(-2.5, 1.25));
+    assert_eq!(v.perp_dot(Vector2::Y), 1.25);
+    assert_eq!(v.extend(0.5).to_array(), [1.25, 2.5, 0.5]);
+    let expected = Vector2::new(-0.10158564, 2.7932384);
+    assert!(
+        v.rotate_angle(Radians::new(0.5))
+            .abs_diff_eq(expected, TOLERANCE)
+    );
+    assert!(
+        v.rotate_sin_cos(0.5_f32.sin_cos())
+            .abs_diff_eq(expected, TOLERANCE)
+    );
+    let ray = Vector2::new(3., -4.);
+    let input: [Vector2; 256] = std::array::from_fn(|i| ray * i as f32);
+    let mut batch = input;
+    Vector2::normalize_or_zero_batch(&mut batch);
+    assert_eq!(batch[0], Vector2::ZERO);
+    assert!(
+        batch[1..]
+            .iter()
+            .all(|v| v.abs_diff_eq(Vector2::new(0.6, -0.8), TOLERANCE))
+    );
+    batch = input;
+    Vector2::add_scaled_batch(&mut batch, &input, 0.016);
+    assert_eq!(batch[0], Vector2::ZERO);
+    assert_eq!(batch[125], Vector2::new(381., -508.));
+    assert!(batch[255].approx_eq(Vector2::new(777.24, -1036.32)));
+    let n = Vector2::new(1., 2.);
+    assert_eq!(ray.dot(n), -5.);
+    assert_eq!(ray.try_normalize(), Some(Vector2::new(0.6, -0.8)));
+    assert!(
+        ray.rotate(0.7)
+            .abs_diff_eq(Vector2::new(4.8713975, -1.126716), TOLERANCE)
+    );
+    assert!(ray.refract(n, 0.75).unwrap().dot(n) < 0.);
+    assert_eq!(ray.refract(n, 2.), None);
+    assert_eq!(ray.refract(n, 1.), ray.try_normalize());
+}
+
+#[test]
+fn spatial_components_cross_and_incident_normal() {
+    check_components!(Vector3, [1.25, 2.5, 3.75], 21.875);
+    let v = Vector3::new(1.25, 2.5, 3.75);
+    assert_eq!(v.to_array(), [1.25, 2.5, 3.75]);
+    assert_eq!(v.cross(Vector3::Y).to_array(), [-3.75, 0., 1.25]);
+    assert_eq!(
+        Vector3::cross_f64([1., 2., 3.], [3., 2., 1.]),
+        [-4., 8., -4.]
+    );
+    assert_eq!(v.truncate().to_array(), [1.25, 2.5]);
+    assert_eq!(v.extend(0.5).to_array(), [1.25, 2.5, 3.75, 0.5]);
+    assert_eq!(v.refract(Vector3::Y, 0.5), None);
+    let ray = v.refract(-Vector3::Y, 0.5).unwrap();
+    assert!(ray.y > 0. && (ray.length() - 1.).abs() <= TOLERANCE);
+    assert!((ray.x - 0.5 / 14_f32.sqrt()).abs() <= TOLERANCE);
+    assert!((ray.z - 1.5 / 14_f32.sqrt()).abs() <= TOLERANCE);
+}
+
+#[test]
+fn four_components_include_w_until_truncation() {
+    check_components!(Vector4, [1.25, 2.5, 3.75, 4.5], 42.125);
+    let v = Vector4::new(1.25, 2.5, 3.75, 4.5);
+    assert_eq!(v.to_array(), [1.25, 2.5, 3.75, 4.5]);
+    assert_eq!(v.truncate().to_array(), [1.25, 2.5, 3.75]);
+}
 
 /// Combines signed and exceptional values to verify componentwise behavior at numeric limits.
 #[test]

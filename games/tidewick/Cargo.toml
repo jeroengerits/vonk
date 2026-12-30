@@ -1,0 +1,30 @@
+[package]
+name = "tidewick"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "Grow a riverside town around a connected street network"
+publish = false
+
+[lints]
+workspace = true
+
+[features]
+default = ["desktop"]
+desktop = ["vonk-core/desktop"]
+
+[dependencies]
+vonk-core.workspace = true
+
+[[test]]
+name = "game"
+path = "src/game.test.rs"
+
+[[test]]
+name = "main"
+path = "src/main.test.rs"
+
+[[test]]
+name = "render"
+path = "src/render.test.rs"

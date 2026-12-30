@@ -22,3 +22,11 @@ assert_eq!(map.frame(1, 3, 2, 100), None);
   south uses entry `6`. Reuse the same tile ID for connected terrain.
 
 Pass resolved indices to an atlas in [vonk-render](../vonk-render/README.md).
+
+## Integration and checks
+
+For `vonk_core::tilemap`, enable `tilemap` on `vonk-core`.
+
+```sh
+cargo test --locked -p vonk-tilemap
+```

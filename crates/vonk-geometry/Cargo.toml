@@ -63,3 +63,10 @@ path = "src/subdivisions.test.rs"
 [[test]]
 name = "algorithms"
 path = "src/algorithms.test.rs"
+
+[dev-dependencies]
+criterion.workspace = true
+
+[[bench]]
+name = "vonk-geometry"
+harness = false

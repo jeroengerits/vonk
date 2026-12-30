@@ -1,30 +1,183 @@
 use vonk_event::trace::first_difference;
 use vonk_recording::{replay::*, snapshot::*, store::*, stream::*};
 const ID: StreamId = StreamId(17);
-struct Counter(u8);
-impl GameDriver for Counter {
-    fn supports(version: u32) -> bool {
-        version == 1
-    }
-    fn restore(h: &StreamHeader, at: Option<&Snapshot>) -> Result<Self, DriverError> {
-        if h.rules != 1 {
-            return Err(DriverError::Incompatible);
-        }
-        match at.map_or(h.initial.as_slice(), |s| &s.state) {
-            [hp] => Ok(Self(*hp)),
-            _ => Err(DriverError::InvalidState),
-        }
-    }
-    fn tick(&mut self, b: &TickBatch, mode: ExecutionMode) -> Result<(), DriverError> {
-        assert_eq!(mode, ExecutionMode::Replay);
-        for (i, e) in b.events.iter().enumerate() {
-            if e.version != 1 || e.payload.len() != 1 {
-                return Err(DriverError::Decode { index: i });
-            }
-            self.0 = self.0.saturating_sub(e.payload[0]);
-        }
-        Ok(())
-    }
+#[path = "support/damage.rs"]
+mod damage;
+use damage::Counter;
+
+#[test]
+fn memory_backend_starts_without_a_database_or_a_stream() {
+    let mut store = open_store(StoreConfig::Memory, Limits::default()).unwrap();
+    assert_eq!(store.database_path(), None);
+    assert!(store.head(damage::ID).is_err());
+    store.create_stream(damage::ID, damage::header()).unwrap();
+    assert_eq!(store.head(damage::ID), Ok(damage::ZERO));
+}
+
+#[cfg(feature = "sqlite")]
+#[test]
+fn a_new_database_cannot_be_created_twice() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("store.db");
+    let mut store = SqliteEventStore::open(&path, OpenMode::CreateNew, Limits::default()).unwrap();
+    store.create_stream(damage::ID, damage::header()).unwrap();
+    drop(store);
+    assert!(matches!(
+        SqliteEventStore::open(&path, OpenMode::CreateNew, Limits::default()),
+        Err(StoreError::Duplicate)
+    ));
+    let restored =
+        SqliteEventStore::open(&path, OpenMode::OpenExisting, Limits::default()).unwrap();
+    assert_eq!(restored.header(damage::ID).unwrap(), damage::header());
+}
+
+#[test]
+fn snapshot_import_requires_the_confirmed_prefix() {
+    use damage::{END, ID, ZERO};
+    let source = damage::recorded();
+    let image = source.load_snapshot(ID, END).unwrap();
+    let mut missing = InMemoryEventStore::new(Limits::default());
+    assert!(missing.import_snapshot(image.clone()).is_err());
+    let mut target = damage::written();
+    assert_eq!(target.latest_at_or_before(ID, END).unwrap(), None);
+    target.import_snapshot(image.clone()).unwrap();
+    assert_eq!(target.latest_at_or_before(ID, ZERO).unwrap(), None);
+    assert_eq!(
+        target.latest_at_or_before(ID, END).unwrap(),
+        Some(image.clone())
+    );
+    assert_eq!(target.load_snapshot(ID, END).unwrap(), image);
+    assert_eq!(target.head(ID).unwrap(), END);
+}
+
+#[test]
+fn one_event_stream_preserves_framing_and_named_prefix() {
+    use damage::{END, ID, ZERO};
+    let limits = Limits::default();
+    let mut s = InMemoryEventStore::new(limits);
+    assert!(s.head(ID).is_err());
+    let h = damage::header();
+    let header = h.encode();
+    assert_eq!(h.validate(&limits).unwrap(), header.len());
+    assert_eq!(StreamHeader::decode(&header, &limits).unwrap(), h);
+    s.create_stream(ID, h.clone()).unwrap();
+    assert_eq!(s.head(ID).unwrap(), ZERO);
+    assert_eq!(s.header(ID).unwrap(), h);
+    assert_eq!(s.prefix(ID, ZERO).unwrap(), h.prefix());
+    let input = damage::batch();
+    let bytes = input.encode();
+    assert_eq!(input.validate(&limits).unwrap(), bytes.len() + 8);
+    assert_eq!(TickBatch::decode(&bytes, &limits).unwrap(), input);
+    assert_eq!(ZERO.advance(None, &input).unwrap(), END);
+    assert_eq!(s.append(ID, ZERO, input.clone()).unwrap(), END);
+    assert_eq!(s.prefix(ID, END).unwrap(), input.prefix(h.prefix()));
+    assert_eq!(
+        reconcile_append(&s, ID, ZERO, &input),
+        Ok(AppendStatus::Committed(END))
+    );
+    s.save_replay(2, ID, END).unwrap();
+    let replay = s.load_replay(2).unwrap();
+    assert_eq!(replay.target, END);
+    assert_eq!(
+        replay.read_range(&s, ZERO, END).unwrap().batches,
+        std::slice::from_ref(&input)
+    );
+    let mut copy = InMemoryEventStore::new(limits);
+    copy.import_replay(&s, &replay, None).unwrap();
+    assert_eq!(copy.load_replay(2).unwrap(), replay);
+    assert_eq!(copy.read_range(ID, ZERO, END).unwrap().batches, [input]);
+    assert_eq!(copy.latest_at_or_before(ID, END).unwrap(), None);
+}
+
+#[test]
+fn portable_files_preserve_the_same_checkpoint_as_the_stream_encoders() {
+    use damage::{END, ID};
+    use vonk_recording::{replay::portable::*, snapshot::portable::*};
+    let mut s = damage::written();
+    let limits = s.limits();
+    let image = Snapshot::capture(&s, ID, END, 1, vec![1]).unwrap();
+    assert_eq!((image.last_tick, image.revision), (1, END));
+    assert_eq!(image.branch().initial, [1]);
+    assert_eq!(Snapshot::decode(&image.encode(), &limits).unwrap(), image);
+    image.validate(&s).unwrap();
+    s.save_snapshot(image.clone()).unwrap();
+    s.save_replay(1, ID, END).unwrap();
+    let replay = s.load_replay(1).unwrap();
+    let mut bytes = Vec::new();
+    let mut snapshot = Vec::new();
+    save_replay_to(&s, &replay, Some(&image), &mut bytes).unwrap();
+    save_snapshot_to(&s, &image, &mut snapshot).unwrap();
+    let loaded = load_replay_from(bytes.as_slice(), limits, |_| true).unwrap();
+    assert_eq!(loaded.descriptor(), &replay);
+    assert_eq!(loaded.embedded_snapshot(), Some(&image));
+    assert_eq!(
+        load_snapshot_from(snapshot.as_slice(), limits, |_| true).unwrap(),
+        image
+    );
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("replay");
+    let save = dir.path().join("snapshot");
+    std::fs::write(&file, b"old").unwrap();
+    std::fs::write(&save, b"old").unwrap();
+    save_replay_path(&s, &replay, Some(&image), &file).unwrap();
+    save_snapshot_path(&s, &image, &save).unwrap();
+    assert_eq!(std::fs::read(&file).unwrap(), bytes);
+    assert_eq!(std::fs::read(&save).unwrap(), snapshot);
+    let disk = load_replay_path(&file, limits, |_| true).unwrap();
+    assert_eq!(disk.descriptor(), &replay);
+    assert_eq!(disk.embedded_snapshot(), Some(&image));
+    assert_eq!(load_snapshot_path(&save, limits, |_| true).unwrap(), image);
+}
+
+#[test]
+fn a_pending_byte_is_either_rewound_or_confirmed_once() {
+    let mut effects = EffectBuffer::new(10);
+    effects.push(1, 1, 1u8).unwrap();
+    assert_eq!(effects.rewind(0), Ok(1));
+    assert_eq!(effects.confirm(1).unwrap(), []);
+    let mut effects = EffectBuffer::new(10);
+    effects.push(1, 1, 1u8).unwrap();
+    assert_eq!(effects.confirm(1).unwrap(), [1]);
+    assert_eq!(effects.confirm(1).unwrap(), []);
+}
+
+#[test]
+fn replay_damage_once_from_header_or_checkpoint() {
+    use damage::{END, ZERO};
+    let store = damage::recorded();
+    let header = store.header(damage::ID).unwrap();
+    assert!(Counter::supports(1));
+    assert!(!Counter::supports(2));
+    let mut game = Counter::restore(&header, None).unwrap();
+    assert_eq!(game.0, 3);
+    let mut input = damage::batch();
+    game.tick(&input, ExecutionMode::Replay).unwrap();
+    assert_eq!(game.0, 1);
+    input.events.clear();
+    input.tick += 1;
+    game.tick(&input, ExecutionMode::Replay).unwrap();
+    assert_eq!(game.0, 1);
+    let replay = store.load_replay(1).unwrap();
+    let full = ReplayRunner::from_start::<Counter>(&store, &replay).unwrap();
+    let play = ReplayRunner::play::<Counter>(&store, &replay, Some(END)).unwrap();
+    let seek = ReplayRunner::seek::<Counter>(&store, damage::ID, END).unwrap();
+    assert_eq!((full.from, full.game.0), (ZERO, 1));
+    assert_eq!((play.from, play.game.0), (END, 1));
+    assert_eq!((seek.from, seek.game.0), (END, 1));
+    let mut snapshot = store.load_snapshot(damage::ID, END).unwrap();
+    assert_eq!(Counter::restore(&header, Some(&snapshot)).unwrap().0, 1);
+    snapshot.state_version = 2;
+    assert!(matches!(
+        Counter::restore(&header, Some(&snapshot)),
+        Err(DriverError::Incompatible)
+    ));
+    let mut invalid = damage::batch();
+    invalid.events.push(invalid.events[0].clone());
+    invalid.events[1].payload.clear();
+    assert_eq!(
+        game.tick(&invalid, ExecutionMode::Replay),
+        Err(DriverError::Decode { index: 1 })
+    );
 }
 fn journal() -> InMemoryEventStore {
     let mut s = InMemoryEventStore::new(Limits {
@@ -63,6 +216,28 @@ fn journal() -> InMemoryEventStore {
     s.save_replay(5, ID, Revision(2)).unwrap();
     s
 }
+#[test]
+fn memory_journal_preserves_header_and_replay_boundary() {
+    let s = journal();
+    assert_eq!(s.database_path(), None);
+    assert_eq!(s.limits().page, 1);
+    let header = s.header(ID).unwrap();
+    assert_eq!(header.initial, [30]);
+    assert_eq!(s.prefix(ID, Revision(0)).unwrap(), header.prefix());
+    assert_eq!(s.head(ID).unwrap(), Revision(3));
+    assert_eq!(s.load_replay(5).unwrap().target, Revision(2));
+    assert!(s.latest_at_or_before(ID, Revision(2)).unwrap().is_none());
+    assert!(Counter::supports(header.state_version));
+    assert!(!Counter::supports(2));
+    let mut counter = Counter::restore(&header, None).unwrap();
+    assert_eq!(counter.0, 30);
+    let page = s.read_range(ID, Revision(0), Revision(1)).unwrap();
+    counter
+        .tick(&page.batches[0], ExecutionMode::Replay)
+        .unwrap();
+    assert_eq!(counter.0, 18);
+}
+
 #[test]
 fn replay_from_s1_matches_full_replay_suffix() {
     let mut s = journal();

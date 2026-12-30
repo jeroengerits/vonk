@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 repository.workspace = true
 rust-version.workspace = true
-description = "Field: influence and heatmaps"
+description = "Grid sampling, scalar diffusion and heatmap normalization"
 
 [lints]
 workspace = true

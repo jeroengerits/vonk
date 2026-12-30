@@ -2,11 +2,11 @@ use criterion::{BatchSize, Criterion, criterion_group, criterion_main};
 use std::hint::black_box;
 use vonk_resource::ResourceStore;
 
+#[path = "../../tests/support/stock.rs"]
+mod stock;
+
 fn resources(c: &mut Criterion) {
-    let mut store = ResourceStore::new();
-    store.declare(0, "g", 100).unwrap();
-    store.declare(1, "bar", 10).unwrap();
-    store.produce(0, 50).unwrap();
+    let store = stock::store();
 
     let mut group = c.benchmark_group("ResourceStore");
     group.bench_function("new", |b| b.iter(ResourceStore::<i32>::new));
@@ -34,9 +34,8 @@ fn resources(c: &mut Criterion) {
             BatchSize::SmallInput,
         )
     });
-    let inputs = [(0, 10), (0, 20)];
-    for (case, last) in [("success", 3), ("rollback", 10)] {
-        let outputs = [(1, 2), (0, 5), (1, last)];
+    let inputs = stock::INPUTS;
+    for (case, outputs) in stock::OUTPUTS {
         group.bench_function(format!("convert/{case}"), |b| {
             b.iter_batched_ref(
                 || store.clone(),

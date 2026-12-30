@@ -1,0 +1,18 @@
+{
+  "Rider": {
+    "objects": 195,
+    "vertices": 5256,
+    "triangles": 9502,
+    "uv": 195,
+    "modifiers": 179,
+    "degenerate": 0
+  },
+  "Supporter": {
+    "objects": 43,
+    "vertices": 1260,
+    "triangles": 2348,
+    "uv": 43,
+    "modifiers": 43,
+    "degenerate": 0
+  }
+}

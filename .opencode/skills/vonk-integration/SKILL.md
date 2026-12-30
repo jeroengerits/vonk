@@ -5,6 +5,10 @@ description: Verify Vonk consumer imports, minimal builds, desktop and GPU platf
 
 # Verify the application boundary
 
+For [profiling](../../../crates/vonk-debug/README.md#capture-a-profile),
+run the `profile` test in `vonk-debug`. Compare ordinary and instrumented
+pixels and count GPU samples separately from host scopes and dropped events.
+
 Identify the consumer and its enabled features. Compare its manifest with the owning crate's public exports. Exercise the smallest consumer that can observe the issue.
 
 From the root isolate the failed configuration:

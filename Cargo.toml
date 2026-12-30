@@ -77,12 +77,15 @@ members = [
 
     # Games
     "games/abyss",
+    "games/col-dor",
     "games/emberfall",
     "games/lantern",
     "games/neon-descent",
     "games/relay",
     "games/ricochet",
+    "games/second-hand",
     "games/starbounder",
+    "games/tidewick",
 ]
 resolver = "3"
 
@@ -108,6 +111,7 @@ vonk-routing = { path = "crates/vonk-routing", version = "0.1.0" }
 vonk-snap = { path = "crates/vonk-snap", version = "0.1.0" }
 vonk-spline = { path = "crates/vonk-spline", version = "0.1.0" }
 vonk-terrain = { path = "crates/vonk-terrain", version = "0.1.0" }
+ab_glyph = "0.2.32"
 criterion = { version = "0.8", default-features = false, features = ["cargo_bench_support"] }
 vonk-physics = { path = "crates/vonk-physics", version = "0.1.0" }
 vonk-hierarchy = { path = "crates/vonk-hierarchy", version = "0.1.0" }

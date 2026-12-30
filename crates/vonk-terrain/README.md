@@ -35,3 +35,14 @@ the rate times the excess height difference downhill. All transfers use
 the same starting surface. No height crosses the border, and total height
 is conserved up to floating-point rounding. Invalid edits, including brush
 overflow, leave the entire grid unchanged.
+
+Use `elevation` to place an object and `slope` to evaluate the grade. After
+deforming a hill, resample both before accepting a building site.
+
+## Integration and checks
+
+For `vonk_core::terrain`, enable `terrain` on `vonk-core`.
+
+```sh
+cargo test --locked -p vonk-terrain
+```

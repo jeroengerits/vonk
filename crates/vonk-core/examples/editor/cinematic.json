@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "nodes": [
+    {"depth":0,"components":{"name":"Solar mobile","mesh":"@metal.gltf","scale":[145,145,145],"timeline":{
+      "version":1,"duration":4000,
+      "tracks":[
+        {"channel":"Yaw","keys":[{"time":0,"value":-36,"curve":"Smooth"},{"time":2000,"value":34,"curve":"Smooth"},{"time":4000,"value":-36,"curve":"Smooth"}]},
+        {"channel":"Pitch","keys":[{"time":0,"value":-16,"curve":"Smooth"},{"time":2000,"value":14,"curve":"Smooth"},{"time":4000,"value":-16,"curve":"Smooth"}]},
+        {"channel":"Zoom","keys":[{"time":0,"value":130,"curve":"Smooth"},{"time":2000,"value":185,"curve":"Smooth"},{"time":4000,"value":130,"curve":"Smooth"}]},
+        {"channel":{"RotateZ":0},"keys":[{"time":0,"value":0,"curve":"Linear"},{"time":4000,"value":360,"curve":"Linear"}]},
+        {"channel":{"X":1},"keys":[{"time":0,"value":2,"curve":"Smooth"},{"time":2000,"value":1,"curve":"Smooth"},{"time":4000,"value":2,"curve":"Smooth"}]},
+        {"channel":{"RotateY":1},"keys":[{"time":0,"value":0,"curve":"Linear"},{"time":4000,"value":720,"curve":"Linear"}]},
+        {"channel":{"ScaleY":2},"keys":[{"time":0,"value":35,"curve":"Smooth"},{"time":2000,"value":90,"curve":"Smooth"},{"time":4000,"value":35,"curve":"Smooth"}]}
+      ],
+      "markers":[{"time":0,"name":"Reveal"},{"time":1000,"name":"First orbit"},{"time":2000,"name":"Close up"},{"time":3000,"name":"Pull back"},{"time":4000,"name":"End"}]
+    }}},
+    {"depth":1,"components":{"name":"Sail","mesh":"@canopy.gltf","position":[2,0,0],"scale":[80,80,80]}},
+    {"depth":1,"components":{"name":"Counterweight","position":[-2,0,0],"scale":[30,35,30]}}
+  ]
+}

@@ -40,3 +40,15 @@ order. The complete minimum cut also includes supply at nodes outside the
 set and demand at nodes inside it. These three contributions sum to
 `total_delivered`. If supply runs out, demand can remain unmet even when
 the bottleneck list is empty.
+
+Use `max_flow` for the amount a network can deliver. To choose a single least-
+cost path for a vehicle, use `vonk-routing` with travel costs instead of
+capacities.
+
+## Integration and checks
+
+For `vonk_core::flow`, enable `flow` on `vonk-core`.
+
+```sh
+cargo test --locked -p vonk-flow
+```

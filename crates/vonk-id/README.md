@@ -37,6 +37,10 @@ then returns `None`. Slots start at zero. Each release makes the slot next
 in line for reuse with an incremented generation. Releasing generation
 `u32::MAX` retires the slot permanently.
 
+Store a durable ID in a save or delayed message. Resolve it to a live handle in
+the destination world before applying the command, even when the slot number
+looks familiar.
+
 ## Save and restore
 
 Persist `IdGenerator::snapshot()` (next raw ID or `None` for exhaustion),
@@ -58,3 +62,11 @@ check an application-owned timeline identifier before accepting it.
 
 Run `cargo run --locked -p vonk-id --example identity` for a checkpoint and
 replay with a delayed contact.
+
+## Integration and checks
+
+For `vonk_core::id`, enable `simulation` or `foundation` on `vonk-core`.
+
+```sh
+cargo test --locked -p vonk-id
+```

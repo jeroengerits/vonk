@@ -1,9 +1,31 @@
 # Measuring vonk-math
 
-The `vonk-math` Criterion target measures scalar vector operations, batches
-of 256 vectors, planar transforms, matrix products and inverses, and small
-dense factorizations. Solve cases reuse precomputed factors. Batch inputs
-reset outside the timed section. Criterion is a development dependency.
+The `vonk-math` Criterion target covers scalar arithmetic, angles, coordinate
+conversions, 2D and 3D transforms, vector and matrix operations, rotations
+and dense factorizations. Cases use `Type/operation` names, with a suffix
+for an input size or branch. Choose a filter such as `Vector3/dot` for one
+operation or `UnitQuaternion/` for the whole family.
+
+Vector batches contain 256 values. The timed loop receives a fresh copy.
+Solve cases reuse precomputed factors. Compare those with `try_new` cases
+to separate factorization from solving. Criterion is a development dependency.
+
+The [triangular inputs](tests/support/rows.rs) have ones above the diagonal
+so transposition changes the result. The [transform inputs](tests/support/maps.rs)
+translate along X and scale each axis differently. Normal conversion uses
+the corresponding affine matrix, and projection starts at nonzero depth.
+The projected point for `unproject` is prepared before timing.
+
+Scalar easing uses a quarter step to distinguish the cubic and quintic
+curves. Vector and quaternion spherical interpolation also use one quarter
+of the arc, where normalized linear interpolation gives a different result.
+
+The LU, QR and SVD accessor cases use [one matrix](tests/support/factors.rs)
+factored before timing. Its rows cycle back into tridiagonal order under
+LU pivoting. The permutation preserves singular values `3 + √3`, `3` and
+`3 − √3`, while making the left and right bases distinguishable. The
+16-sweep SVD case factors this matrix inside the callback. The default
+SVD constructor uses a separate dense symmetric matrix with signed entries.
 
 Compile without measuring:
 

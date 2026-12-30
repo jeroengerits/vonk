@@ -4,7 +4,7 @@ Use `vonk_event` for live delivery and `vonk_event::trace` to compare observed e
 For durable input streams, snapshots, replay and SQLite, use `vonk-recording`.
 
 ```sh
-cargo run -p vonk-event --example headless
+cargo run --locked -p vonk-event --example headless
 ```
 
 In `examples/headless.rs`, two hits take health from 30 to 18
@@ -50,6 +50,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 ```
+
+Give each independent observer its own reader. If both sound and scoring need a
+hit, advancing the sound reader should leave scoring free to read the same hit.
 
 ## Live delivery
 
@@ -171,3 +174,11 @@ the speculative world and bus together. On success append the corrected input
 and confirm effects once. Confirmation is process-local. For durable rewards
 use a persistent idempotency key (timeline, tick, occurrence) at the sink.
 The journal never stores pending side effects.
+
+## Integration and checks
+
+For `vonk_core::event`, enable `simulation` on `vonk-core`.
+
+```sh
+cargo test --locked -p vonk-event
+```

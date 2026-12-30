@@ -6,6 +6,24 @@
 
 use vonk_math::*;
 
+#[test]
+fn quarter_steps_differ_and_negative_periods_wrap() {
+    assert_eq!(clamp(3., 0., 2.), 2.);
+    assert_eq!(saturate(-0.5), 0.);
+    assert_eq!(sign(0.5), 1.);
+    assert_eq!(sign(-0.).to_bits(), (-0_f32).to_bits());
+    assert!(!is_near_zero(0.5, 0.001));
+    assert!(is_near_zero(-0.001, 0.001));
+    assert!(rsqrt(0.5).approx_eq(2_f32.sqrt()));
+    assert_eq!(wrap(-4.5, 0., 2.), 1.5);
+    assert_eq!(wrap(2., 0., 2.), 0.);
+    assert_eq!(lerp(-2., 4., 0.75), 2.5);
+    assert_eq!(inverse_lerp(-2., 4., 2.5), 0.75);
+    assert_eq!(remap(0.5, 0., 1., -2., 4.), 1.);
+    assert_eq!(smoothstep(0., 1., 0.25), 5. / 32.);
+    assert_eq!(smootherstep(0., 1., 0.25), 53. / 512.);
+}
+
 const TOLERANCE: f32 = 1e-6;
 
 #[test]

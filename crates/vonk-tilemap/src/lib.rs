@@ -1,5 +1,8 @@
 //! Sparse tile layers sharing a tileset of atlas frame indices.
 //!
+//! Store tile IDs in the map and resolve the frame at draw time. A neighbor edit
+//! can change the visible frame even when the tile itself keeps its ID.
+//!
 //! ```
 //! use vonk_tilemap::{Tile, TileMap};
 //! let mut map = TileMap::new(10, 5, 2).ok_or("invalid dimensions")?;

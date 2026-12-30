@@ -19,3 +19,11 @@ the previous scene before loading the overlay. Popping unloads the overlay
 before resuming the scene underneath. Clearing unloads from the top down.
 
 For a single value with guarded changes, see [vonk-state](../vonk-state/README.md).
+
+## Integration and checks
+
+For `vonk_core::scene`, enable `simulation` or `world` on `vonk-core`.
+
+```sh
+cargo test --locked -p vonk-scene
+```

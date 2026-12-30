@@ -1,0 +1,43 @@
+[package]
+name = "col-dor"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+description = "A three-stage road cycling race through the French countryside"
+publish = false
+
+[lints]
+workspace = true
+
+[features]
+default = ["desktop", "accelerated"]
+desktop = ["vonk-core/desktop"]
+accelerated = ["vonk-core/gpu3d"]
+
+[dependencies]
+vonk-core = { path = "../../crates/vonk-core", version = "0.1.0", default-features = false, features = ["platform", "simulation", "render3d", "audio", "rules", "data", "noise"] }
+
+[[test]]
+name = "race"
+path = "src/race.test.rs"
+
+[[test]]
+name = "sound"
+path = "src/sound.test.rs"
+
+[[test]]
+name = "main"
+path = "src/main.test.rs"
+
+[[test]]
+name = "view"
+path = "src/view.test.rs"
+
+[[test]]
+name = "world"
+path = "src/world.test.rs"
+
+[[test]]
+name = "peloton"
+path = "src/peloton.test.rs"

@@ -36,3 +36,10 @@ path = "src/sets.test.rs"
 [[test]]
 name = "aggregation"
 path = "src/aggregation.test.rs"
+
+[dev-dependencies]
+criterion.workspace = true
+
+[[bench]]
+name = "vonk-collection"
+harness = false

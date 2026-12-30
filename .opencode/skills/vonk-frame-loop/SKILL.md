@@ -5,6 +5,17 @@ description: Trace Vonk fixed updates, deferred ticks, missed or repeated input,
 
 # Reproduce a frame sequence
 
+For [play in editor](../../../docs/editor.md#play-in-editor), check taps
+across the 100 ms boundary and a focus loss before the next tick. Run
+`bash scripts/verify.sh --package vonk-core --features editor --test editor`.
+On a GPU host include the ignored editor tests for exact restoration.
+
+For retained forms run `bash scripts/verify.sh --package vonk-ui --test widgets`.
+Compare layout before and after the responsive breakpoint. Test release
+outside the original button, blur during a drag and focus reveal after
+scrolling. For desktop text, trace `Window::poll_ui` through the
+[properties panel](../../../docs/editor.md#entity-properties).
+
 Write down ordered events, elapsed nanoseconds, updates actually run and presentation decisions per frame. Start with `vonk-runtime`'s windowless `advance` for event delivery. Supply fixed deltas so a host clock cannot hide an ordering error.
 
 1. **vonk-window / vonk-runtime:** Compare the translated event with what the application receives. Check focus changes and a quit followed by elapsed time; quit skips update. For pointer errors check the centered viewport and odd padding in `src/frame.test.rs`. Desktop translation tests require `cargo test --locked -p vonk-window --features desktop --test desktop` and the desktop prerequisites.

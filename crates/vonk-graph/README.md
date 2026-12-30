@@ -31,3 +31,14 @@ its zero-based position in that slice. To supply flow edges, visit sources in
 ascending order and entries in slice order, assigning capacities separately.
 Rebuild the index mapping when junctions change and advance the route cache
 revision whenever topology, costs or restrictions change.
+
+Use `reachable` to check a directed trip. Use `weak_components` to group
+islands of infrastructure where the direction of travel is irrelevant.
+
+## Integration and checks
+
+For `vonk_core::graph`, enable `graph` on `vonk-core`.
+
+```sh
+cargo test --locked -p vonk-graph
+```

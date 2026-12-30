@@ -5,6 +5,11 @@ description: Check Vonk discrete board footprints, row compaction, pathfinding a
 
 # Separate the game rule from its caller
 
+For 3D agents run `bash scripts/verify.sh --package vonk-pathfinding --features ai --test navigation`.
+Compare portal clearance and obstacle bounds before diagnosing a blocked
+route. Check peer yielding separately. Run the `navigation` target on
+`vonk-core` with `ai` to verify scheduled movement and visibility.
+
 Capture one board or prior state and the exact requested move or transition. Exercise the public operation directly in the owner's `src/lib.test.rs`.
 
 - **vonk-board:** Use a rectangular board with a single off-axis occupied cell. Coordinates start at the top left; index rows by `y` and columns by `x`. Move the same footprint across an edge and onto the blocker. For row removal give surviving rows distinct contents and check their relative order.

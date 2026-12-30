@@ -1,5 +1,8 @@
 //! Fixed-width bitmap text for a [`Canvas`], with an embedded printable ASCII font.
 //!
+//! Measure the final label at the same scale used for drawing. Recompute the
+//! width when a score gains a digit so right alignment stays fixed.
+//!
 //! ```
 //! use vonk_render::{Canvas, Color};
 //! use vonk_text::{FONT, Font};
@@ -13,6 +16,11 @@
 //! ```
 
 #![forbid(unsafe_code)]
+
+#[cfg(feature = "scalable")]
+mod scalable;
+#[cfg(feature = "scalable")]
+pub use scalable::{ABEL, Label, OutlineFont};
 
 use std::fmt;
 use vonk_render::{Canvas, Color, Rect};

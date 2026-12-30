@@ -4,6 +4,8 @@
 
 ### Changed
 
+- Ignore controller axis events to preserve the existing button controls.
+
 - The sound menu and exit commands use the shared application lifecycle.
 
 - Replay playback and restoration now use the shared command tape. Existing `NR01` recordings remain compatible.

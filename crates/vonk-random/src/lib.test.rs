@@ -3,6 +3,18 @@
 use vonk_random::Random;
 
 #[test]
+fn previews_do_not_change_draws_across_refills() {
+    let mut previewed = vonk_random::ShuffleBag::new(73, ["key", "torch", "coin"]);
+    let mut uninterrupted = vonk_random::ShuffleBag::new(73, ["key", "torch", "coin"]);
+    for _ in 0..10 {
+        let expected = uninterrupted.draw();
+        assert_eq!(previewed.peek(), expected);
+        assert_eq!(previewed.peek(), expected);
+        assert_eq!(previewed.draw(), expected);
+    }
+}
+
+#[test]
 fn bag_restarts_from_canonical_order() {
     let mut random = Random::new(73);
     let mut bag = vonk_random::ShuffleBag::new(73, [1, 2, 3, 4]);
@@ -81,4 +93,57 @@ fn restoring_after_a_shuffle_reproduces_the_suffix_and_preserves_multiplicity() 
         assert_eq!(replay, sorted);
     }
     assert_eq!(random, restored);
+}
+
+#[path = "../tests/support/deck.rs"]
+mod deck;
+
+const FIRST_ROUND: [usize; 52] = [
+    6, 28, 12, 39, 40, 0, 26, 25, 22, 4, 46, 36, 27, 42, 31, 17, 14, 43, 18, 13, 19, 1, 33, 7, 16,
+    32, 51, 48, 29, 15, 35, 49, 3, 44, 45, 41, 20, 24, 47, 38, 30, 5, 50, 21, 23, 11, 2, 34, 37, 8,
+    10, 9,
+];
+
+#[test]
+fn deck_seed_and_first_bounded_draw_preserve_the_stream_position() {
+    let mut rng = Random::new(deck::SEED);
+    assert_eq!(rng.state(), 42);
+    assert_eq!(rng.state(), 42);
+    assert_eq!(rng.next_u64(), 0xbdd7_3226_2feb_6e95);
+    assert_eq!(rng.state(), 0x9e37_79b9_7f4a_7c3f);
+
+    let mut bounded = Random::new(deck::SEED);
+    assert_eq!(bounded.below(52), Some(9));
+    assert_eq!(bounded.state(), rng.state());
+    assert_eq!(Random::new(rng.state()).next_u64(), rng.next_u64());
+}
+
+#[test]
+fn first_shuffle_and_bag_round_match_the_seeded_deck() {
+    let mut rng = Random::new(deck::SEED);
+    let mut cards = deck::cards();
+    rng.shuffle(&mut cards);
+    assert_eq!(cards, FIRST_ROUND);
+    assert_eq!(rng.state(), 0x850d_3ff4_5bd6_b859);
+
+    let mut bag = vonk_random::ShuffleBag::new(deck::SEED, deck::cards());
+    for card in FIRST_ROUND {
+        assert_eq!(bag.peek(), card);
+        assert_eq!(bag.peek(), card);
+        assert_eq!(bag.draw(), card);
+    }
+    assert_eq!(bag.peek(), 23);
+}
+
+#[test]
+fn last_card_refills_from_the_original_deck_without_reseeding() {
+    let mut bag = deck::last_card();
+    assert_eq!(bag.peek(), 9);
+    assert_eq!(bag.draw(), 9);
+    assert_eq!(bag.peek(), 23);
+    let mut expected = deck::cards();
+    Random::new(0x850d_3ff4_5bd6_b859).shuffle(&mut expected);
+    let second: [usize; 52] = std::array::from_fn(|_| bag.draw());
+    assert_eq!(second, expected);
+    assert_eq!(&second[..4], &[23, 35, 1, 28]);
 }

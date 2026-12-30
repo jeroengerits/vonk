@@ -5,6 +5,8 @@ For [3D scenes](../../docs/3d.md), use `Ray3`, `Plane`, `Triangle3`, `Aabb3`,
 `TriangleMesh` describes a surface; use `ConvexPolyhedron` for a closed convex
 solid. See [mesh queries](src/meshes.test.rs) and [bounds tests](src/bounds.test.rs).
 
+For `vonk_core::geometry`, enable `geometry` on `vonk-core`.
+
 Use `vonk_geometry::prelude::*` alongside `vonk_math::prelude::*` to bring common
 query traits into scope. Import shapes directly, such as `vonk_geometry::Circle`.
 See the [query guide](src/lib.rs) for a task-to-trait reference.

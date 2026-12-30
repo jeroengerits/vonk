@@ -1,4 +1,8 @@
-//! Device-independent mixing of short, synthesized mono sound effects.
+//! Device-independent mono synthesis and spatial stereo sample playback.
+//!
+//! Reserve mixer capacity for overlapping cues. If `play` returns `false`,
+//! decide whether to drop that cue or retry it later. Retrying every frame can
+//! turn a single impact into repeated sounds.
 //!
 //! ```
 //! use vonk_audio::{Cue, Mixer};
@@ -12,6 +16,9 @@
 //! ```
 
 #![forbid(unsafe_code)]
+
+mod stereo;
+pub use stereo::{Emitter, Listener, Sample, StereoMixer, VoiceId, write_wav};
 
 use std::f32::consts::TAU;
 

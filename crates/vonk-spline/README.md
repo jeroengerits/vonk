@@ -23,6 +23,10 @@ the outer points determine the endpoint tangents. `position` and `tangent`
 take a parameter from 0 to 1 inclusive. The tangent is the derivative in
 coordinate units per unit parameter. Its magnitude can vary along the curve.
 
+Build an arc length table once per curve edit and reuse it for distance-based
+movement. Equal increments of the curve parameter can cover different
+distances.
+
 ## Distance and offsets
 
 `arc_length_table` sums straight chords over 1 to 4096 equal parameter
@@ -41,3 +45,11 @@ for the centerline. A zero derivative permits only the centerline sample.
 Queries return `None` for nonfinite inputs, out-of-range parameters, distances
 or subdivision counts, and points or vectors that overflow `f32`. Calculations
 and distance storage use `f64`.
+
+## Integration and checks
+
+For `vonk_core::spline`, enable `spline` on `vonk-core`.
+
+```sh
+cargo test --locked -p vonk-spline
+```

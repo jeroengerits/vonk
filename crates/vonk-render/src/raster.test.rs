@@ -12,6 +12,37 @@ fn face(z: f32) -> [Vertex3; 3] {
 }
 
 #[test]
+fn half_frame_includes_diagonal_and_clear_resets_depth() {
+    let mut frame = Canvas3::new(64, 64).unwrap();
+    assert_eq!(frame.canvas().size(), (64, 64));
+    assert!(frame.canvas().pixels().iter().all(|&b| b == 0));
+    frame.triangle(Matrix4::IDENTITY, face(0.5), WHITE, None);
+    for (i, &rgb) in frame
+        .canvas()
+        .pixels()
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .enumerate()
+    {
+        assert_eq!(
+            rgb,
+            if i % 64 + i / 64 <= 63 {
+                [255; 3]
+            } else {
+                [0; 3]
+            }
+        );
+    }
+    frame.overlay().rect(0, 0, 1, 1, RED);
+    assert_eq!(&frame.canvas().pixels()[..6], [230, 0, 0, 255, 255, 255]);
+    frame.clear(WHITE);
+    assert!(frame.canvas().pixels().iter().all(|&b| b == 255));
+    frame.triangle(Matrix4::IDENTITY, face(0.75), RED, None);
+    assert_eq!(&frame.canvas().pixels()[..3], [230, 0, 0]);
+}
+
+#[test]
 fn depth_is_order_independent_and_overlay_is_last() {
     assert!(Canvas3::new(0, 1).is_err());
     let mut frame = Canvas3::new(5, 3).unwrap();

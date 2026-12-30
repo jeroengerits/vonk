@@ -10,6 +10,7 @@ description = "Typed, step-driven event delivery and trace comparison"
 workspace = true
 
 [dev-dependencies]
+criterion.workspace = true
 stats_alloc = "0.1.10"
 
 [[test]]
@@ -27,3 +28,7 @@ path = "src/trace.test.rs"
 [[test]]
 name = "headless"
 path = "tests/headless.rs"
+
+[[bench]]
+name = "vonk-event"
+harness = false

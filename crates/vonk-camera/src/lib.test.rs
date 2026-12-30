@@ -17,6 +17,87 @@ fn check(matrix: Matrix4, point: Point3, expected: [f32; 4]) {
 }
 
 #[test]
+fn accumulated_orbit_pan_and_zoom_move_the_eye_in_world_space() {
+    let target = Point3::new(1., 2., 3.);
+    let mut c = OrbitCamera::new(target, 10., 1., 40.).unwrap();
+    assert_eq!(c.target(), target);
+    assert_eq!(c.distance(), 10.);
+    check(
+        c.view().unwrap(),
+        Point3::new(1., 2., 13.),
+        [0., 0., 0., 1.],
+    );
+
+    c.orbit(Radians::from_degrees(45.), Radians::from_degrees(30.))
+        .unwrap();
+    check(
+        c.view().unwrap(),
+        Point3::new(1., 4., 3.),
+        [0., 3_f32.sqrt(), -9., 1.],
+    );
+    c.orbit(Radians::from_degrees(45.), Radians::from_degrees(-30.))
+        .unwrap();
+    check(
+        c.view().unwrap(),
+        Point3::new(11., 2., 3.),
+        [0., 0., 0., 1.],
+    );
+    c.pan(Vector3::new(3., -3., 2.)).unwrap();
+    assert_eq!(c.target(), Point3::new(4., -1., 5.));
+    assert_eq!(c.distance(), 10.);
+    check(
+        c.view().unwrap(),
+        Point3::new(14., -1., 5.),
+        [0., 0., 0., 1.],
+    );
+    c.zoom(-2.).unwrap();
+    assert_eq!(c.distance(), 8.);
+    assert_eq!(c.target(), Point3::new(4., -1., 5.));
+    let view = c.view().unwrap();
+    check(view, Point3::new(12., -1., 5.), [0., 0., 0., 1.]);
+    check(view, c.target(), [0., 0., -8., 1.]);
+    check(view, Point3::new(4., 1., 1.), [4., 2., -8., 1.]);
+    c.zoom(-20.).unwrap();
+    assert_eq!(c.distance(), 1.);
+    c.zoom(50.).unwrap();
+    assert_eq!(c.distance(), 40.);
+}
+
+#[test]
+fn fixed_map_point_tracks_pan_and_zoom_in_both_projections() {
+    let point = Point3::new(4., 1., 1.);
+    let mut c = OrbitCamera::new(Point3::new(1., 2., 3.), 10., 1., 40.).unwrap();
+    c.orbit(Radians::new(FRAC_PI_2), Radians::ZERO).unwrap();
+    let project = |camera: &OrbitCamera, mode| {
+        camera.projection(mode, 4., 2., 14.).unwrap() * camera.view().unwrap()
+    };
+    check(
+        project(&c, Projection::Orthographic),
+        point,
+        [0.1, -0.2, 5. / 12., 1.],
+    );
+    check(project(&c, PERSPECTIVE), point, [0.5, -1., 35. / 6., 7.]);
+    c.pan(Vector3::new(3., -3., 2.)).unwrap();
+    check(
+        project(&c, Projection::Orthographic),
+        point,
+        [0.2, 0.4, 2. / 3., 1.],
+    );
+    check(project(&c, PERSPECTIVE), point, [1., 2., 28. / 3., 10.]);
+    c.zoom(-2.).unwrap();
+    let ortho = project(&c, Projection::Orthographic);
+    let perspective = project(&c, PERSPECTIVE);
+    check(ortho, point, [0.25, 0.5, 0.5, 1.]);
+    check(perspective, point, [1., 2., 7., 8.]);
+    let near = Point3::new(10., 1., 1.);
+    let far = Point3::new(-2., 1., 1.);
+    check(ortho, near, [0.25, 0.5, 0., 1.]);
+    check(ortho, far, [0.25, 0.5, 1., 1.]);
+    check(perspective, near, [1., 2., 0., 2.]);
+    check(perspective, far, [1., 2., 14., 14.]);
+}
+
+#[test]
 fn pan_translates_eye_and_target_in_world_space_after_yaw() {
     let mut c = camera();
     c.orbit(Radians::new(FRAC_PI_2), Radians::ZERO).unwrap();

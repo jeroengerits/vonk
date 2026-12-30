@@ -13,3 +13,15 @@ assert_eq!(crc32c(prefix, b"56789"), 0xe306_9283);
 
 An empty slice preserves the previous checksum. Use CRC-32C to detect
 accidental corruption. It provides no protection against deliberate changes.
+
+For a streamed record, start at zero once per record and carry the return value
+into each subsequent call. Resetting at a chunk boundary checks only the
+suffix.
+
+## Integration and checks
+
+For `vonk_core::checksum`, enable `data` on `vonk-core`.
+
+```sh
+cargo test --locked -p vonk-checksum
+```

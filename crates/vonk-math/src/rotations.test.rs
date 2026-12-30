@@ -8,6 +8,170 @@ use vonk_math::*;
 const TOLERANCE: f32 = 1e-6;
 
 #[test]
+fn signed_quaternion_components_distinguish_norm_and_inner_product() {
+    let q = Quaternion::new(1., 2., -2., 4.);
+    assert_eq!(q.to_array(), [1., 2., -2., 4.]);
+    assert_eq!(Quaternion::from_array([1., 2., -2., 4.]), q);
+    let other = Quaternion::new(2., -1., 3., 1.);
+    assert!(!q.abs_diff_eq(other, 0.001));
+    assert!(q.abs_diff_eq(q, 0.001));
+    assert_eq!(q.conjugate().to_array(), [-1., -2., 2., 4.]);
+    assert_eq!(q.dot(other), -2.);
+    assert_eq!(q.length_squared(), 25.);
+    assert_eq!(q.length(), 5.);
+    assert!(
+        q.try_normalize()
+            .unwrap()
+            .to_quaternion()
+            .abs_diff_eq(Quaternion::new(0.2, 0.4, -0.4, 0.8), TOLERANCE)
+    );
+    assert!(
+        q.try_inverse()
+            .unwrap()
+            .abs_diff_eq(Quaternion::new(-0.04, -0.08, 0.08, 0.16), TOLERANCE)
+    );
+}
+
+#[test]
+fn dual_translation_precedes_a_quarter_turn() {
+    let pose = Isometry3::new(Vector3::Y * 2., UnitQuaternion::IDENTITY);
+    let q = DualQuaternion::try_from_isometry(pose).unwrap();
+    let dual = Quaternion::new(0., 1., 0., 0.);
+    assert_eq!(q.real(), Quaternion::IDENTITY);
+    assert_eq!(q.dual(), dual);
+    assert_eq!(
+        DualQuaternion::try_new(Quaternion::IDENTITY, dual)
+            .unwrap()
+            .to_isometry(),
+        pose
+    );
+    assert_eq!(q.to_isometry(), pose);
+    assert_eq!(
+        q.inverse().unwrap().to_isometry().translation,
+        -2. * Vector3::Y
+    );
+    let turn = DualQuaternion::try_from_isometry(Isometry3::new(
+        Vector3::X,
+        UnitQuaternion::from_rotation_z(Radians::new(PI / 2.)),
+    ))
+    .unwrap();
+    let composed = turn.try_compose(q).unwrap().to_isometry();
+    assert!(composed.translation.abs_diff_eq(-Vector3::X, TOLERANCE));
+    assert!((composed.rotation * Vector3::X).abs_diff_eq(Vector3::Y, TOLERANCE));
+}
+
+#[test]
+fn planar_shortest_arc_limits_the_step() {
+    let r = Radians::new;
+    let a = Rotation2::try_new(r(0.3)).unwrap();
+    let b = Rotation2::try_new(r(1.2)).unwrap();
+    assert!(
+        Rotation2::try_new(r(0.5))
+            .unwrap()
+            .angle()
+            .approx_eq(r(0.5))
+    );
+    assert!(a.angle().approx_eq(r(0.3)));
+    assert!(a.inverse().angle().approx_eq(r(-0.3)));
+    let matrix = a.to_matrix2();
+    assert!((matrix * Vector2::X).abs_diff_eq(Vector2::new(0.9553365, 0.29552022), TOLERANCE));
+    assert!(
+        Rotation2::try_from_matrix2(matrix)
+            .unwrap()
+            .angle()
+            .approx_eq(r(0.3))
+    );
+    let v = Vector2::new(1.25, 2.5);
+    let between = Rotation2::rotation_between(v, Vector2::Y).unwrap();
+    assert!(between.angle().approx_eq(r(0.4636476)));
+    assert!(a.slerp(b, 0.5).unwrap().angle().approx_eq(r(0.75)));
+    assert!(
+        a.rotate_towards(b, r(0.5))
+            .unwrap()
+            .angle()
+            .approx_eq(r(0.8))
+    );
+}
+
+#[test]
+fn mixed_axes_recover_intrinsic_order_and_half_angles() {
+    let r = Radians::new;
+    let (a, b, c) = (r(0.5), r(-0.3), r(0.2));
+    let (x, y, z) = (Vector3::X, Vector3::Y, Vector3::Z);
+    let (s, cos) = a.sin_cos();
+    let q = UnitQuaternion::from_rotation_x(a);
+    let other = UnitQuaternion::from_rotation_y(c);
+    assert!((q * y).abs_diff_eq(cos * y + s * z, TOLERANCE));
+    assert!((UnitQuaternion::from_rotation_y(a) * z).abs_diff_eq(cos * z + s * x, TOLERANCE));
+    assert!((UnitQuaternion::from_rotation_z(a) * x).abs_diff_eq(cos * x + s * y, TOLERANCE));
+    assert!(
+        q.to_quaternion()
+            .abs_diff_eq(Quaternion::new(0.24740396, 0., 0., 0.9689124), TOLERANCE)
+    );
+    assert!((q.inverse() * y).abs_diff_eq(cos * y - s * z, TOLERANCE));
+    assert!(
+        q.to_matrix3()
+            .abs_diff_eq(Matrix3::from_rotation_x(0.5), TOLERANCE)
+    );
+    assert!(
+        UnitQuaternion::try_from_matrix3(q.to_matrix3())
+            .unwrap()
+            .rotation_eq(q, TOLERANCE)
+    );
+    assert!(!q.rotation_eq(other, 0.001));
+    assert!(q.nlerp(other, 0.5).unwrap().to_quaternion().abs_diff_eq(
+        Quaternion::new(0.12482827, 0.050371196, 0., 0.9908989),
+        TOLERANCE
+    ));
+    assert!(q.slerp(other, 0.25).unwrap().to_quaternion().abs_diff_eq(
+        Quaternion::new(0.18653736, 0.0252426, 0., 0.98212355),
+        TOLERANCE
+    ));
+    let step = q.rotate_towards(other, a).unwrap();
+    assert!(
+        AxisAngle::from_rotation(q.inverse() * step)
+            .angle()
+            .approx_eq(a)
+    );
+    assert!(!step.rotation_eq(other, 0.001));
+    let v = Vector3::new(1.25, 2.5, 3.75);
+    let between = UnitQuaternion::rotation_between(v, y).unwrap();
+    assert!((between * v.normalize()).abs_diff_eq(y, TOLERANCE));
+    assert!((UnitQuaternion::look_at(z, y).unwrap() * -z).abs_diff_eq(z, TOLERANCE));
+    let axis = AxisAngle::try_new(y, a).unwrap();
+    assert_eq!(axis.axis().into_inner(), y);
+    assert!(axis.angle().approx_eq(a));
+    let around_y = UnitQuaternion::try_from_axis_angle(y, a).unwrap();
+    assert!((around_y * z).abs_diff_eq(cos * z + s * x, TOLERANCE));
+    let around_z = AxisAngle::try_new(z, a).unwrap();
+    assert_eq!(around_z.axis().into_inner(), z);
+    assert!(around_z.angle().approx_eq(a));
+    assert!((around_z.to_rotation() * x).abs_diff_eq(cos * x + s * y, TOLERANCE));
+    let recovered = AxisAngle::from_rotation(other);
+    assert!(recovered.axis().into_inner().abs_diff_eq(y, TOLERANCE));
+    assert!(recovered.angle().approx_eq(c));
+    let order = EulerOrder::XYZ;
+    let e = EulerAngles::try_new(order, a, b, c).unwrap();
+    assert_eq!(e.order(), order);
+    assert_eq!(e.angles(), [a, b, c]);
+    let expected = Matrix3::from_rotation_x(0.5)
+        * Matrix3::from_rotation_y(-0.3)
+        * Matrix3::from_rotation_z(0.2);
+    assert!(
+        e.to_rotation()
+            .to_matrix3()
+            .abs_diff_eq(expected, TOLERANCE)
+    );
+    assert!(e.to_matrix3().abs_diff_eq(expected, TOLERANCE));
+    let restored = EulerAngles::try_from_matrix3(order, e.to_matrix3()).unwrap();
+    for (got, want) in restored.angles().into_iter().zip([a, b, c]) {
+        assert!(got.approx_eq(want));
+    }
+    let [first, middle, last] = EulerAngles::from_rotation(order, other).angles();
+    assert!(first.approx_eq(Radians::ZERO) && middle.approx_eq(c) && last.approx_eq(Radians::ZERO));
+}
+
+#[test]
 fn rotations_match_double_precision_reference_across_turns() {
     let v = Vector2::new(0.6, -0.8);
     for i in -5000..5000 {

@@ -23,3 +23,11 @@ leaves the previous relationship intact.
 `world_transform` composes `parent * local` using `vonk_math::Affine2`.
 Missing transforms contribute the identity. A despawned ancestor can leave
 a stale link, so handle `None` when resolving the chain.
+
+## Integration and checks
+
+For `vonk_core::hierarchy`, enable `hierarchy` on `vonk-core`.
+
+```sh
+cargo test --locked -p vonk-hierarchy
+```

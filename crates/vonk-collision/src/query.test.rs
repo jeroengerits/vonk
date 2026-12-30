@@ -1,5 +1,196 @@
 use vonk_collision::SpatialQuery as Query;
 
+#[path = "../tests/support/selection.rs"]
+mod selection;
+
+#[test]
+fn axis_contacts_distinguish_separation_touch_and_motion() {
+    use vonk_collision::{CollisionRay, SpatialQuery};
+    use vonk_geometry::{Circle, Ray2, Ray3, Sphere};
+    use vonk_math::{Point2, Point3, Vector2, Vector3};
+
+    macro_rules! check {
+        ($q:expr, $ball:ident, $point:ident, $ray:ident, $axis:expr, $offset:expr) => {{
+            let q = $q;
+            let axis = $axis;
+            let at = |t| $point::ORIGIN + axis * t;
+            let wide = |t| (axis * t).to_array().map(f64::from);
+            let ball = |t| $ball::try_new(at(t), 1.).unwrap();
+            let (a, near, tangent, far) = (ball(0.), ball($offset), ball(2.), ball(4.));
+            let gap = q.distance(&a, &far).unwrap();
+            assert_eq!(gap.distance, 2.);
+            assert_eq!((gap.a, gap.b), (wide(1.), wide(3.)));
+            assert_eq!(gap.try_points().unwrap(), (at(1.), at(3.)));
+            assert!(!q.intersects(&a, &far).unwrap());
+            assert!(q.intersects(&a, &tangent).unwrap());
+            assert!(q.intersects(&a, &near).unwrap());
+            let miss = q.intersection(&a, &far).unwrap();
+            assert!(!miss.intersects && miss.penetration.is_none());
+            let overlap = q.intersection(&a, &near).unwrap();
+            assert!(overlap.intersects);
+            let depth = 2. - $offset;
+            let p = q.penetration(&a, &near).unwrap().unwrap();
+            assert_eq!(overlap.penetration, Some(p));
+            assert_eq!((p.normal, p.depth), (wide(1.), f64::from(depth)));
+            assert_eq!((p.a, p.b), (wide(1.), wide($offset - 1.)));
+            assert_eq!(q.penetration(&near, &a).unwrap().unwrap().normal, wide(-1.));
+            let moved =
+                $ball::try_new(near.center() + p.try_translation_vector().unwrap(), 1.).unwrap();
+            assert_eq!(moved, tangent);
+            assert_eq!(q.penetration(&a, &moved).unwrap().unwrap().depth, 0.);
+            let half = q.penetration(&a, &ball(1.5)).unwrap().unwrap();
+            assert_eq!(half.translation(), wide(0.5));
+            assert_eq!(half.try_translation_vector().unwrap(), axis * 0.5);
+            assert!(q.manifold(&a, &far).unwrap().is_none());
+            let manifold = q.manifold(&a, &near).unwrap().unwrap();
+            assert_eq!(manifold.normal, wide(1.));
+            let [contact] = manifold.contacts.as_slice() else {
+                panic!("expected one ball contact")
+            };
+            assert_eq!((contact.a, contact.b, contact.depth), (p.a, p.b, p.depth));
+            let ray = $ray::try_new(at(0.), axis).unwrap();
+            assert_eq!(CollisionRay::at(ray, -2.), wide(-2.));
+            let entry = q.ray_cast(&far, ray).unwrap().unwrap();
+            assert_eq!((entry.distance, entry.point), (3., wide(3.)));
+            assert_eq!(entry.try_point().unwrap(), at(3.));
+            assert!(
+                q.ray_cast(&far, $ray::try_new(at(0.), -axis).unwrap())
+                    .unwrap()
+                    .is_none()
+            );
+            for hit in [
+                q.shape_cast(&a, wide(4.), &far),
+                q.shape_cast_vector(&a, axis * 4., &far),
+            ] {
+                let hit = hit.unwrap().unwrap();
+                assert_eq!(hit.fraction, 0.5);
+                let p = hit.contact.unwrap();
+                assert_eq!((p.a, p.b, p.depth), (wide(3.), wide(3.), 0.));
+            }
+            assert!(q.shape_cast(&a, wide(-4.), &far).unwrap().is_none());
+            assert!(q.shape_cast_vector(&a, -axis * 4., &far).unwrap().is_none());
+            let impact = q
+                .time_of_impact(&a, wide(3.), &far, wide(-1.))
+                .unwrap()
+                .unwrap();
+            assert_eq!(impact.time, 0.5);
+            let p = impact.contact.unwrap();
+            assert_eq!((p.a, p.b, p.depth), (wide(2.5), wide(2.5), 0.));
+            assert!(
+                q.time_of_impact(&a, wide(3.), &far, wide(3.))
+                    .unwrap()
+                    .is_none()
+            );
+            impact
+        }};
+    }
+    let planar = vonk_collision::Query::default();
+    let spatial = SpatialQuery::default();
+    let disk_hit = check!(planar, Circle, Point2, Ray2, Vector2::X, 1.);
+    let sphere_hit = check!(spatial, Sphere, Point3, Ray3, Vector3::Z, 1.5);
+    assert_eq!(
+        planar
+            .earliest_hit(selection::hits(disk_hit))
+            .unwrap()
+            .unwrap()
+            .1,
+        disk_hit
+    );
+    assert_eq!(
+        spatial
+            .earliest_hit(selection::hits(sphere_hit))
+            .unwrap()
+            .unwrap()
+            .1,
+        sphere_hit
+    );
+}
+
+#[test]
+fn swept_balls_round_both_endpoints_outward() {
+    use vonk_geometry::{Circle, Sphere};
+    use vonk_math::{Point2, Point3};
+    let disk = Circle::try_new(Point2::ORIGIN, 1.).unwrap();
+    let sphere = Sphere::try_new(Point3::ORIGIN, 1.).unwrap();
+    let planar = vonk_collision::Query::default();
+    let spatial = Query::default();
+    let pad = |v: f32, steps: usize| (0..steps).fold(v, |x, _| x.next_up());
+    let edge = pad(1., 5);
+    for bounds in [
+        planar.swept_bounds2(&disk, [4., 0.]),
+        spatial.swept_bounds2(&disk, [4., 0.]),
+    ] {
+        let b = bounds.unwrap();
+        assert_eq!(b.min(), Point2::new(-edge, -edge));
+        assert_eq!(b.max(), Point2::new(pad(5., 2), edge));
+    }
+    let edge = pad(1., 6);
+    let b = spatial.swept_bounds3(&sphere, [0., 0., 4.]).unwrap();
+    assert_eq!(b.min(), Point3::new(-edge, -edge, -edge));
+    assert_eq!(b.max(), Point3::new(edge, edge, pad(5., 2)));
+}
+
+#[test]
+fn impact_selection_filters_misses_breaks_ties_and_propagates_errors() {
+    use vonk_collision::{CollisionError, CollisionPair, TimeOfImpact};
+    macro_rules! check {
+        ($q:expr, $d:literal) => {{
+            let q = $q;
+            let hit = TimeOfImpact::<$d> {
+                time: 0.5,
+                contact: None,
+            };
+            let hits = selection::hits(hit);
+            let expected = Some((CollisionPair { a: 3, b: 4 }, hit));
+            assert_eq!(q.earliest_hit(hits).unwrap(), expected);
+            assert_eq!(q.earliest_hit(hits.into_iter().rev()).unwrap(), expected);
+            let [late, tied, winner] = hits.map(|(pair, h)| (pair, Ok(Some(h))));
+            let miss = (CollisionPair { a: 1, b: 3 }, Ok(None));
+            assert_eq!(
+                q.first_impact([late, miss, tied, winner]).unwrap(),
+                expected
+            );
+            let failure = (miss.0, Err(CollisionError::Stalled));
+            assert_eq!(
+                q.first_impact([winner, failure]),
+                Err(CollisionError::Stalled)
+            );
+            let mut close = hits;
+            close[2].1.time += q.time_tolerance * 0.5;
+            assert_eq!(q.earliest_hit(close).unwrap(), Some(close[2]));
+            close[2].1.time += q.time_tolerance;
+            assert_eq!(q.earliest_hit(close).unwrap(), Some(close[1]));
+        }};
+    }
+    check!(vonk_collision::Query::default(), 2);
+    check!(Query::default(), 3);
+}
+
+#[test]
+fn witnesses_and_cast_fractions_agree_with_axis_distances() {
+    use vonk_collision::CollisionRay;
+    use vonk_geometry::{Circle, Ray3, Sphere};
+    use vonk_math::{Point2, Point3, Vector2, Vector3};
+    let q = vonk_collision::Query::default();
+    let a = Circle::try_new(Point2::ORIGIN, 1.).unwrap();
+    let b = Circle::try_new(Point2::new(4., 0.), 1.).unwrap();
+    let closest = q.distance(&a, &b).unwrap();
+    assert_eq!(
+        closest.try_points().unwrap(),
+        (Point2::new(1., 0.), Point2::new(3., 0.))
+    );
+    let hit = q
+        .shape_cast_vector(&a, Vector2::X * 4., &b)
+        .unwrap()
+        .unwrap();
+    assert_eq!(hit.fraction, 0.5);
+    let sphere = Sphere::try_new(Point3::new(0., 0., 4.), 1.).unwrap();
+    let ray = Ray3::try_new(Point3::ORIGIN, Vector3::Z).unwrap();
+    let hit = Query::default().ray_cast(&sphere, ray).unwrap().unwrap();
+    assert_eq!(hit.try_point().unwrap(), Point3::new(0., 0., 3.));
+    assert_eq!(CollisionRay::at(ray, hit.distance), [0., 0., 3.]);
+}
+
 #[test]
 fn near_tangent_point_is_separated_until_the_end_of_the_cast() {
     use vonk_geometry::Circle;

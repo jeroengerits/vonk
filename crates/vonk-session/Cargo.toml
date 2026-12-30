@@ -9,7 +9,11 @@ description = "Seeded simulation recording and playback"
 [lints]
 workspace = true
 
+[features]
+multiplayer = ["dep:getrandom"]
+
 [dependencies]
+getrandom = { version = "0.4", optional = true }
 vonk-recording.workspace = true
 
 [dev-dependencies]
@@ -21,5 +25,14 @@ name = "vonk-session"
 harness = false
 
 [[test]]
+name = "rollback"
+path = "src/rollback.test.rs"
+
+[[test]]
 name = "lib"
 path = "src/lib.test.rs"
+
+[[test]]
+name = "multiplayer"
+path = "src/multiplayer.test.rs"
+required-features = ["multiplayer"]

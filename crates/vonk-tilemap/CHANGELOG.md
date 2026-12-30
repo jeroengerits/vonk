@@ -4,6 +4,12 @@
 
 ### Added
 
+- Tests and benchmarks share a two-layer map with distinct neighbor
+  frames. They cover replacement at a row edge, animation timing and
+  traversal of every occupied cell.
+
+- Guidance on refreshing frames after neighbor edits.
+
 - [Tilemap guide](README.md) for layered maps, animation and neighbor masks.
 
 ## Development history

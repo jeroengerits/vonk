@@ -34,3 +34,15 @@ positive frequency, lacunarity and persistence. Every octave must have a
 finite positive frequency and amplitude, a valid scaled position and finite
 running sums. Scaling a nonzero coordinate down to zero also fails.
 A failed octave invalidates the entire sample.
+
+Sample in world coordinates across chunk boundaries. For adjacent chunks,
+compute a shared edge from the same integer grid position before applying
+frequency scaling.
+
+## Integration and checks
+
+For `vonk_core::noise`, enable `noise` on `vonk-core`.
+
+```sh
+cargo test --locked -p vonk-noise
+```

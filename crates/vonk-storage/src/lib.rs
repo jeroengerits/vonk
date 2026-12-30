@@ -1,5 +1,9 @@
 //! Small persistent records in application-owned directories.
 //!
+//! Use `update` when a write depends on the previous value. Read that value
+//! inside the callback so another writer cannot change it between the read and
+//! the decision.
+//!
 //! ```
 //! # let dir = tempfile::tempdir()?;
 //! let path = dir.path().join("slot");

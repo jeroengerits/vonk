@@ -33,3 +33,19 @@ fn denied_request_keeps_owned_state_and_accepts_a_consuming_guard() {
     }));
     assert_eq!(state.current().0, 7);
 }
+
+#[test]
+fn integer_state_tracks_only_accepted_requests_and_checks_repeats_once() {
+    let mut state = State::new(0_i32);
+    assert_eq!(*state.current(), 0);
+    let mut calls = Vec::new();
+    for (next, accepted, current) in [(1, true, 1), (-2, false, 1), (1, false, 1), (3, true, 3)] {
+        let changed = state.transition(next, |from, to| {
+            calls.push((*from, *to));
+            to > from
+        });
+        assert_eq!(changed, accepted);
+        assert_eq!(*state.current(), current);
+    }
+    assert_eq!(calls, [(0, 1), (1, -2), (1, 1), (1, 3)]);
+}

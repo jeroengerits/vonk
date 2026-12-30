@@ -4,12 +4,28 @@
 
 ### Added
 
+- Desktop polling emits `Button::Axis` transitions with separate press
+  and release thresholds and releases held directions on disconnect.
+
+- Desktop tests and benchmarks share a focus-loss sequence and overlapping
+  scene layers. Queue reads and clears start with an oversized audio batch.
+  Device benchmarks skip unavailable playback or unsupported scene submission.
+
+- `Window::poll_ui` delivers committed text, wheel movement and editing
+  keys alongside platform events, preserving the existing `poll` interface.
+
+- Desktop benchmark cases for window creation, event polling and frame
+  presentation, including renderer invalidation with `gpu`.
+
+- Guidance on processing focus loss in event order.
+
 - [Window guide](README.md) covering focus changes and desktop setup.
 
 - `Window::audio` provides a desktop `AudioOutput` for managing the sample queue independently of drawing.
 
 ### Changed
 
+- Scene presentation starts with a fresh scene and prepared clear color.
 - **Breaking:** Call `queue_audio`, `clear_audio` and `queued_samples` on `window.audio()` instead of `window`.
 
 - **Breaking for minimal builds:** When disabling defaults, use `desktop,audio` for the playback queue. `desktop` alone now skips audio device initialization.

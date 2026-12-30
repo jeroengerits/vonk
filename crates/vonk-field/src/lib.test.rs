@@ -4,6 +4,47 @@ use vonk_math::{Point2, Vector2};
 const TOLERANCE: f64 = 1e-5;
 
 #[test]
+fn rectangular_storage_preserves_signed_zero_and_updates_one_cell() {
+    let negative = ScalarField::new(64, 48, -0.).unwrap();
+    assert_eq!(negative.dimensions(), (64, 48));
+    assert_eq!(negative.values().len(), 3072);
+    assert!(negative.values().iter().all(|v| v.to_bits() == 0x8000_0000));
+
+    let mut field = ScalarField::new(64, 48, 0.).unwrap();
+    assert!(field.set(31, 17, 8.));
+    assert_eq!(field.get(31, 17), Some(8.));
+    assert_eq!(field.get(17, 31), Some(0.));
+    assert_eq!(field.get(63, 47), Some(0.));
+    assert_eq!(field.get(64, 0), None);
+    assert_eq!(field.get(0, 48), None);
+    let mut expected = vec![0.; 3072];
+    expected[17 * 64 + 31] = 8.;
+    assert_eq!(field.values(), expected);
+    assert!(field.set(31, 17, 1.));
+    expected[17 * 64 + 31] = 1.;
+    assert!(!field.set(64, 17, 9.));
+    assert_eq!(field.values(), expected);
+}
+
+#[test]
+fn off_diagonal_impulse_uses_fractional_weights_and_one_diffusion_step() {
+    let mut field = ScalarField::new(64, 48, 0.).unwrap();
+    assert!(field.set(31, 17, 8.));
+    assert_eq!(field.sample(Point2::new(30.25, 17.5)), Some(1.));
+    assert_eq!(field.sample(Point2::new(30.5, 17.25)), Some(3.));
+    assert_eq!(field.sample(Point2::new(63., 47.)), Some(0.));
+    assert_eq!(field.sample(Point2::new(63., 47.25)), None);
+    assert!(field.diffuse(0.125));
+    let mut expected = vec![0.; 3072];
+    expected[17 * 64 + 31] = 4.;
+    for (x, y) in [(31, 16), (30, 17), (32, 17), (31, 18)] {
+        expected[y * 64 + x] = 1.;
+    }
+    assert_eq!(field.values(), expected);
+    assert_eq!(field.values().iter().sum::<f32>(), 8.);
+}
+
+#[test]
 fn dimensions_must_be_nonzero_and_fit_storage() {
     for (w, h) in [(0, 1), (1, 0), (usize::MAX, 2), (usize::MAX, 1)] {
         assert!(ScalarField::new(w, h, 0.).is_none());
@@ -43,6 +84,20 @@ fn vector_sampling_weights_both_axes_and_each_component() {
         field.sample(Point2::new(0.25, 0.5)),
         Some(Vector2::new(1.5, -2.))
     );
+}
+
+#[test]
+fn translated_vector_patch_preserves_weights_and_outer_centers() {
+    let mut field = VectorField::new(64, 48, Vector2::ZERO).unwrap();
+    assert!(field.set(31, 17, Vector2::new(4., 0.)));
+    assert!(field.set(30, 18, Vector2::new(0., -8.)));
+    assert!(field.set(31, 18, Vector2::new(8., 8.)));
+    assert_eq!(
+        field.sample(Point2::new(30.25, 17.5)),
+        Some(Vector2::new(1.5, -2.))
+    );
+    assert_eq!(field.sample(Point2::new(63., 47.)), Some(Vector2::ZERO));
+    assert_eq!(field.sample(Point2::new(63.25, 47.)), None);
 }
 
 #[test]
@@ -115,6 +170,9 @@ fn nonfinite_samples_only_block_computations_that_use_them() {
 
 #[test]
 fn heatmap_clamps_and_handles_the_full_finite_range() {
+    assert_eq!(heatmap(1., -2., 6.), Some(0.375));
+    assert_eq!(heatmap(-3., -2., 6.), Some(0.));
+    assert_eq!(heatmap(7., -2., 6.), Some(1.));
     assert_eq!(heatmap(-3., -2., 2.), Some(0.));
     assert_eq!(heatmap(-1., -2., 2.), Some(0.25));
     assert_eq!(heatmap(3., -2., 2.), Some(1.));

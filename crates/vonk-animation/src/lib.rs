@@ -1,5 +1,8 @@
 //! Sample animations from elapsed ticks without owning a clock.
 //!
+//! Sample `frame` for an atlas index and `tween` for a continuous value. To
+//! synchronize both, derive their inputs from the same elapsed tick count.
+//!
 //! ```
 //! use vonk_animation::{frame, Mode};
 //! assert_eq!(frame(13, 3, 4, Mode::Repeat), 0);
@@ -34,6 +37,16 @@ pub enum Easing {
     Smooth,
 }
 /// Interpolates scalar endpoints, clamping progress to the unit interval.
+///
+/// # Examples
+///
+/// ```
+/// use vonk_animation::{Easing, tween};
+///
+/// assert_eq!(tween(0., 64., 0.25, Easing::Linear), 16.);
+/// assert_eq!(tween(0., 64., 0.25, Easing::Smooth), 10.);
+/// assert_eq!(tween(0., 64., 1.5, Easing::Smooth), 64.);
+/// ```
 pub fn tween(start: f32, end: f32, progress: f32, easing: Easing) -> f32 {
     let t = progress.clamp(0., 1.);
     let t = match easing {

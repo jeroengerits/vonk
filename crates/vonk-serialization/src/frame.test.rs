@@ -1,5 +1,34 @@
 use vonk_checksum::crc32c;
 use vonk_serialization::{Error, decode, encode};
+#[path = "../tests/support/record.rs"]
+mod record;
+
+#[test]
+fn save_record_distinguishes_format_schema_and_checksum_coverage() {
+    use vonk_serialization::encoded_size;
+    let bytes = record::record();
+    let payload: Vec<u8> = (0..=127).collect();
+    assert_eq!(bytes.len(), 144);
+    assert_eq!(encoded_size(128), Some(144));
+    assert_eq!(encoded_size(0), Some(16));
+    assert_eq!(encoded_size(usize::MAX), None);
+    assert_eq!(encode(*b"SAVE", 0x0203, &payload, 128).unwrap(), bytes);
+    assert_eq!(encode(*b"SAVE", 0x0203, &payload, 127), Err(Error::Limit));
+    let frame = decode(&bytes, *b"SAVE", 128).unwrap();
+    assert_eq!(frame.schema, 0x0203);
+    assert_eq!(frame.payload, payload);
+    assert!(std::ptr::eq(frame.payload, &bytes[12..140]));
+    assert_eq!(decode(&bytes, *b"SAVE", 127), Err(Error::Limit));
+    assert_eq!(decode(&bytes[..143], *b"SAVE", 128), Err(Error::Truncated));
+    for i in [6, 12, 139, 143] {
+        let mut corrupt = bytes.clone();
+        corrupt[i] ^= 1;
+        assert_eq!(decode(&corrupt, *b"SAVE", 128), Err(Error::Checksum));
+    }
+    let mut wrong_format = bytes;
+    wrong_format[4] = 3;
+    assert_eq!(decode(&wrong_format, *b"SAVE", 128), Err(Error::Format(3)));
+}
 
 #[test]
 fn public_checksum_covers_metadata_and_payload() {

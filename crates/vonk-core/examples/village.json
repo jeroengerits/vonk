@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "nodes": [
+    {"depth": 0, "components": {"name": "Village"}},
+    {"depth": 1, "components": {"name": "House", "position": [3, 0, 4]}},
+    {"depth": 2, "components": {"name": "Lamp", "position": [0, 2, 1]}}
+  ]
+}

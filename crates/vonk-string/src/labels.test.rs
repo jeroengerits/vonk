@@ -6,6 +6,10 @@ use vonk_string::{ellipsize, format_named};
 /// Checks how a truncated label budgets space for the ellipsis.
 #[test]
 fn ellipsis_uses_one_character_of_the_budget_only_when_needed() {
+    let text = "aé中e\u{301}🚀Z";
+    assert_eq!(ellipsize(text, 5), "aé中e…");
+    assert_eq!(ellipsize(text, 6), "aé中e\u{301}…");
+    assert_eq!(ellipsize(text, 7), text);
     assert_eq!(ellipsize("猫🚀xyz", 3), "猫🚀…");
     assert_eq!(ellipsize("猫🚀", 2), "猫🚀");
     assert_eq!(ellipsize("猫🚀", 1), "…");

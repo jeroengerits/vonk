@@ -17,6 +17,9 @@
 //! Object indexes copy points or boxes. IDs refer back to data held
 //! by the caller. A ray candidate still needs a shape intersection test.
 //!
+//! Use a bounding box query to narrow the search, then test the candidate
+//! shapes. Two disjoint shapes can have overlapping bounds.
+//!
 //! ```
 //! use vonk_math::prelude::*;
 //! use vonk_geometry::{Aabb2, Ray2};

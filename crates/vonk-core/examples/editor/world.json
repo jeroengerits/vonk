@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "nodes": [
+    {"depth":0,"components":{
+      "name":"Terraced island",
+      "world":{
+        "version":1,"seed":42,"output":3,
+        "nodes":[
+          {"Noise":{"frequency":4}},
+          {"Island":{"radius":26}},
+          {"Mix":{"a":1,"b":0,"percent":48}},
+          {"Terrace":{"input":2,"steps":12}}
+        ]
+      }
+    }}
+  ]
+}

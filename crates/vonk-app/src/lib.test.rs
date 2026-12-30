@@ -5,16 +5,68 @@ fn lifecycle_preserves_mute_across_restart_and_quit_is_terminal() {
     let mut life = vonk_app::Lifecycle::default();
     assert!(!life.paused() && !life.muted() && !life.quitting());
     life.toggle_mute();
+    assert!(life.muted() && !life.paused() && !life.quitting());
+    life.toggle_mute();
     life.set_paused(true);
+    assert!(life.paused() && !life.muted() && !life.quitting());
+    life.toggle_mute();
+    assert!(life.paused() && life.muted());
+    life.request_restart();
+    assert!(life.paused() && life.muted() && !life.quitting());
+    assert!(life.take_restart());
+    assert!(life.muted() && !life.paused());
+    life.request_restart();
     life.request_restart();
     assert!(life.take_restart());
     assert!(!life.take_restart());
-    assert!(life.muted() && !life.paused());
+    life.set_paused(true);
+    assert!(!life.take_restart());
+    assert!(life.paused());
     life.request_restart();
     life.request_quit();
+    assert!(life.quitting() && !life.paused() && life.muted());
+    assert!(!life.take_restart());
+    life.set_paused(true);
+    assert!(!life.paused() && life.quitting());
+    life.set_paused(false);
     life.request_restart();
     assert!(!life.take_restart());
     assert!(life.quitting());
+}
+
+#[test]
+fn paused_frame_can_drain_discard_or_close_with_deferred_work() -> Result<(), FixedStepError> {
+    let paused = || -> Result<App, FixedStepError> {
+        let mut app = App::new(10_000_000, 2)?;
+        assert!(app.should_draw());
+        assert_eq!(app.advance(35_000_000)?, 2);
+        app.pause();
+        assert!(app.should_draw());
+        Ok(app)
+    };
+    let mut resumed = paused()?;
+    assert_eq!(resumed.advance(100_000_000)?, 0);
+    resumed.resume();
+    assert_eq!(resumed.advance(0)?, 1);
+    assert_eq!(resumed.advance(4_999_999)?, 0);
+    assert_eq!(resumed.advance(1)?, 1);
+
+    let mut reset = paused()?;
+    reset.reset();
+    assert_eq!(reset.advance(10_000_000)?, 0);
+    assert!(reset.should_draw());
+    reset.resume();
+    assert_eq!(reset.advance(0)?, 0);
+    assert_eq!(reset.advance(9_999_999)?, 0);
+    assert_eq!(reset.advance(1)?, 1);
+
+    let mut closed = paused()?;
+    assert!(closed.close());
+    assert!(!closed.should_draw());
+    closed.resume();
+    assert_eq!(closed.advance(35_000_000)?, 0);
+    assert!(!closed.close());
+    Ok(())
 }
 
 #[test]
@@ -98,6 +150,17 @@ impl Host {
             self.0.push("shutdown");
         }
     }
+}
+
+#[test]
+fn only_the_first_close_of_a_paused_app_requests_shutdown() -> Result<(), FixedStepError> {
+    let mut app = App::new(10, 2)?;
+    app.pause();
+    assert!(app.should_draw());
+    assert!(app.close());
+    assert!(!app.should_draw());
+    assert!(!app.close());
+    Ok(())
 }
 
 #[test]

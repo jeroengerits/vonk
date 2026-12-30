@@ -4,6 +4,8 @@
 
 ### Added
 
+- Guidance on choosing stack transitions for overlays and level changes.
+
 - [Scene guide](README.md) showing how a pause overlay affects lifecycle callbacks.
 
 ## Development history

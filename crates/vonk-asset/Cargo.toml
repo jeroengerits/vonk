@@ -12,3 +12,22 @@ workspace = true
 [[test]]
 name = "lib"
 path = "src/lib.test.rs"
+
+[[test]]
+name = "catalog"
+path = "src/catalog.test.rs"
+
+[[test]]
+name = "package"
+path = "src/package.test.rs"
+
+[dependencies]
+miniz_oxide = "=0.8.9"
+vonk-checksum.workspace = true
+
+[dev-dependencies]
+criterion.workspace = true
+
+[[bench]]
+name = "vonk-asset"
+harness = false

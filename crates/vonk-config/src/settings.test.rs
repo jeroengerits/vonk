@@ -38,6 +38,17 @@ impl Settings for Limits {
 }
 
 #[test]
+fn parsing_and_cross_field_validation_are_separate() {
+    let mut settings = Limits::default();
+    settings.apply("LOW", "6").unwrap();
+    assert_eq!(settings.validate(), Err(SettingError::InvalidCombination));
+    settings.apply("LOW", "3").unwrap();
+    assert_eq!(settings.validate(), Ok(()));
+    assert_eq!(settings.apply("LOW", "x"), Err(SettingError::InvalidValue));
+    assert_eq!(settings.low, 3);
+}
+
+#[test]
 fn overrides_repair_an_intermediate_conflict_before_validation() {
     let result = resolve::<Limits>(&[("LOW", "6")], &[("LOW", "3")]).unwrap();
     assert_eq!((result.low, result.high), (3, 5));
@@ -110,4 +121,54 @@ fn malformed_keys_never_reach_the_schema() {
         let error = resolve::<Limits>(&[(key, "1")], &[]).unwrap_err();
         assert_eq!(error, ConfigError::InvalidKey(Layer::Supplied));
     }
+}
+
+#[path = "../tests/support/health.rs"]
+mod health;
+use health::Health;
+
+#[test]
+fn health_parsing_preserves_the_previous_value_on_error() {
+    let mut rules = Health::default();
+    rules.apply("HEALTH", "30").unwrap();
+    assert_eq!(rules, Health(30));
+    assert_eq!(rules.apply("health", "45"), Err(SettingError::UnknownKey));
+    assert_eq!(
+        rules.apply("HEALTH", "65536"),
+        Err(SettingError::InvalidValue)
+    );
+    assert_eq!(rules, Health(30));
+    rules.apply("HEALTH", "65535").unwrap();
+    assert_eq!(rules, Health(u16::MAX));
+}
+
+#[test]
+fn health_validation_runs_after_the_last_override() {
+    let mut rules = Health(30);
+    assert_eq!(rules.validate(), Ok(()));
+    assert_eq!(rules.apply("HEALTH", "0"), Ok(()));
+    assert_eq!(rules.validate(), Err(SettingError::InvalidValue));
+    let supplied = [("HEALTH", "30")];
+    let overrides = [("HEALTH", "45")];
+    assert_eq!(resolve::<Health>(&supplied, &[]), Ok(Health(30)));
+    assert_eq!(resolve::<Health>(&supplied, &overrides), Ok(Health(45)));
+    assert_eq!(
+        resolve::<Health>(&[("HEALTH", "0")], &overrides),
+        Ok(Health(45))
+    );
+    assert_eq!(
+        resolve::<Health>(&supplied, &[("HEALTH", "0")]),
+        Err(ConfigError::Validation(SettingError::InvalidValue))
+    );
+    let error = resolve::<Health>(&supplied, &[("HEALTH", "private")]).unwrap_err();
+    assert_eq!(
+        error,
+        ConfigError::Entry {
+            layer: Layer::Overrides,
+            key: "HEALTH".into(),
+            reason: SettingError::InvalidValue,
+        }
+    );
+    assert!(!error.to_string().contains("private"));
+    assert!(!format!("{error:?}").contains("private"));
 }

@@ -4,13 +4,18 @@ version.workspace = true
 edition.workspace = true
 repository.workspace = true
 rust-version.workspace = true
-description = "Shortest steps on four-connected boards"
+description = "Shortest steps on boards and graphs with optional 3D navigation"
 
 [lints]
 workspace = true
 
+[features]
+ai = ["dep:vonk-geometry", "dep:vonk-math"]
+
 [dependencies]
 vonk-board.workspace = true
+vonk-geometry = { workspace = true, optional = true }
+vonk-math = { workspace = true, optional = true }
 
 [dev-dependencies]
 criterion.workspace = true
@@ -22,3 +27,8 @@ harness = false
 [[test]]
 name = "lib"
 path = "src/lib.test.rs"
+
+[[test]]
+name = "navigation"
+path = "src/navigation.test.rs"
+required-features = ["ai"]

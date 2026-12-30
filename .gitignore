@@ -35,6 +35,10 @@ GEMINI.md
 !/.opencode/commands/
 /.opencode/commands/*
 !/.opencode/commands/vonk.md
+!/.opencode/commands/vonk/
+!/.opencode/agents/
+/.opencode/agents/*
+!/.opencode/agents/vonk-*.md
 !/.opencode/skills/
 /.opencode/skills/*
 !/.opencode/skills/vonk-*/
@@ -45,6 +49,7 @@ GEMINI.md
 !/.opencode/skills/vonk-game-development/evals/
 opencode.json
 opencode.jsonc
+!/opencode.jsonc
 .aider*
 .windsurf/
 .windsurfrules

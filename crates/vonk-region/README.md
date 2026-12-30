@@ -32,6 +32,10 @@ Coincident or non-finite line points, misses, edge tangencies and single-vertex
 contacts yield `None`. Adjacency requires disjoint interiors and a shared segment
 of positive length. Partial segments count, including across subdivisions.
 
+Use `classify` when a point on a border needs a separate policy. For
+neighboring districts, check `is_adjacent` before using
+`shared_boundary_length` to price a common fence.
+
 ## Precision
 
 Coordinates use `f32` in one common unit. Lengths use that unit and areas use
@@ -41,3 +45,11 @@ scales or near-collinear inputs can lose precision. Each new crossing rounds
 once to `f32` for both outputs. This can slightly change total area; if rounding
 invalidates either ring, the split returns `None`. Reuse common vertices for
 neighboring regions to avoid gaps from independent rounding.
+
+## Integration and checks
+
+For `vonk_core::region`, enable `region` on `vonk-core`.
+
+```sh
+cargo test --locked -p vonk-region
+```

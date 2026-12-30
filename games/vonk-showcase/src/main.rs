@@ -1,4 +1,5 @@
 mod labs;
+mod stage;
 use std::{io::Write, path::PathBuf};
 use vonk_core::{
     math::{Matrix4, Point3, Projection3, Radians, Vector3},
@@ -8,17 +9,53 @@ use vonk_core::{
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 const W: u32 = 800;
 const H: u32 = 500;
-const PALETTE: [[f32; 3]; 3] = [[0.035, 0.38, 0.43], [0.94, 0.38, 0.08], [0.72, 0.82, 0.86]];
+const PALETTE: [[f32; 3]; 5] = [
+    [0.035, 0.38, 0.43],
+    [0.94, 0.38, 0.08],
+    [0.72, 0.82, 0.86],
+    [0.11, 0.12, 0.14],
+    [0.09, 0.39, 0.16],
+];
 
 #[derive(Clone, Copy, Debug)]
 enum Scene {
     Spire,
     Ring,
     Material,
+    Motion,
+    Waterfront,
 }
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Environment {
+    Off,
+    Probe,
+    Glass,
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+enum Path {
+    #[default]
+    Still,
+    Arc,
+    Dolly,
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+struct Shot {
+    path: Path,
+    ev: i8,
+    aa: bool,
+    focus: u8,
+}
+
+const NEAR: f32 = 0.1;
+const FAR: f32 = 50.;
 
 #[derive(Clone, Copy, Debug)]
 struct View {
+    shot: Option<Shot>,
+    environment: Environment,
     scene: Scene,
     seed: u64,
     tick: u64,
@@ -44,6 +81,11 @@ enum Action {
     Roughness,
     Coat,
     Shadows,
+    Environment,
+    Path,
+    Exposure(i8),
+    Focus(u8),
+    Aa,
     Step,
     Switch,
     Reset,
@@ -64,6 +106,7 @@ fn options(args: impl IntoIterator<Item = impl AsRef<str>>) -> Result<Options> {
     let mut opt = Options {
         view: View {
             scene: Scene::Spire,
+            shot: None,
             seed: 7,
             tick: 0,
             yaw: 25,
@@ -74,6 +117,7 @@ fn options(args: impl IntoIterator<Item = impl AsRef<str>>) -> Result<Options> {
             profile: false,
             rough: false,
             coat: false,
+            environment: Environment::Off,
             shadows: true,
         },
         capture: None,
@@ -97,7 +141,13 @@ fn options(args: impl IntoIterator<Item = impl AsRef<str>>) -> Result<Options> {
                     "spire" => Scene::Spire,
                     "ring" => Scene::Ring,
                     "material" => Scene::Material,
-                    _ => return Err("expected --scene spire, ring or material".into()),
+                    "motion" => Scene::Motion,
+                    "waterfront" => Scene::Waterfront,
+                    _ => {
+                        return Err(
+                            "expected --scene spire, ring, material, motion or waterfront".into(),
+                        );
+                    }
                 }
             }
             "--seed" => opt.view.seed = value()?.as_ref().parse()?,
@@ -106,8 +156,39 @@ fn options(args: impl IntoIterator<Item = impl AsRef<str>>) -> Result<Options> {
             "--capture" => opt.capture = Some(value()?.as_ref().into()),
             "--software" => opt.software = true,
             "--profile" => opt.view.profile = true,
+            "--shot" => {
+                opt.view.shot.get_or_insert_default().path = match value()?.as_ref() {
+                    "still" => Path::Still,
+                    "arc" => Path::Arc,
+                    "dolly" => Path::Dolly,
+                    _ => return Err("expected --shot still, arc or dolly".into()),
+                }
+            }
+            "--exposure" => {
+                let ev = value()?.as_ref().parse()?;
+                if !(-3..=3).contains(&ev) {
+                    return Err("expected exposure in whole stops from -3 to 3".into());
+                }
+                opt.view.shot.get_or_insert_default().ev = ev;
+            }
+            "--aa" => {
+                opt.view.shot.get_or_insert_default().aa = match value()?.as_ref() {
+                    "off" => false,
+                    "edge" => true,
+                    _ => return Err("expected --aa off or edge".into()),
+                }
+            }
+            "--focus" => {
+                let focus = value()?.as_ref().parse()?;
+                if focus > 12 {
+                    return Err("expected focus from 1 to 12, or 0 to disable".into());
+                }
+                opt.view.shot.get_or_insert_default().focus = focus;
+            }
             "--rough" => opt.view.rough = true,
             "--coat" => opt.view.coat = true,
+            "--probe" => opt.view.environment = Environment::Probe,
+            "--glass" => opt.view.environment = Environment::Glass,
             "--no-shadows" => opt.view.shadows = false,
             "--quality" => {
                 opt.view.reduced = match value()?.as_ref() {
@@ -146,45 +227,85 @@ impl View {
                 self.offset += self.direction() * distance;
             }
             Action::Camera => {
-                self.free = !self.free;
+                self.free = self.shot.take().is_none() && !self.free;
                 self.offset = Vector3::ZERO;
+            }
+            Action::Path => {
+                self.free = false;
+                self.offset = Vector3::ZERO;
+                let shot = self.shot.get_or_insert_default();
+                shot.path = match shot.path {
+                    Path::Still => Path::Arc,
+                    Path::Arc => Path::Dolly,
+                    Path::Dolly => Path::Still,
+                };
+            }
+            Action::Exposure(step) => {
+                let shot = self.shot.get_or_insert_default();
+                shot.ev = (shot.ev + step).clamp(-3, 3);
+            }
+            Action::Focus(step) => {
+                let shot = self.shot.get_or_insert_default();
+                shot.focus = (shot.focus + step) % 13;
+            }
+            Action::Aa => {
+                let shot = self.shot.get_or_insert_default();
+                shot.aa = !shot.aa;
             }
             Action::Quality => self.reduced = !self.reduced,
             Action::Light => self.moving_light = !self.moving_light,
             Action::Roughness => self.rough = !self.rough,
             Action::Coat => self.coat = !self.coat,
+            Action::Environment => {
+                self.environment = match self.environment {
+                    Environment::Off => Environment::Probe,
+                    Environment::Probe => Environment::Glass,
+                    Environment::Glass => Environment::Off,
+                }
+            }
             Action::Shadows => self.shadows = !self.shadows,
             Action::Step => self.tick = self.tick.wrapping_add(1),
             Action::Switch => {
                 self.scene = match self.scene {
                     Scene::Spire => Scene::Ring,
                     Scene::Ring => Scene::Material,
-                    Scene::Material => Scene::Spire,
+                    Scene::Material => Scene::Motion,
+                    Scene::Motion => Scene::Waterfront,
+                    Scene::Waterfront => Scene::Spire,
                 }
             }
             Action::Reset => *self = launch,
         }
     }
 
+    fn framing(self) -> (f32, f32) {
+        let yaw = (self.yaw as f32).to_radians();
+        let phase = (self.tick % 480) as f32 * (std::f32::consts::TAU / 480.);
+        match self.shot.unwrap_or_default().path {
+            Path::Still => (yaw, 7.),
+            Path::Arc => (yaw + 0.65 * phase.sin(), 7.),
+            Path::Dolly => (yaw, 7. + 1.25 * phase.sin()),
+        }
+    }
+
     fn direction(self) -> Vector3 {
-        (Matrix4::from_rotation_y(-(self.yaw as f32).to_radians())
-            * Matrix4::from_rotation_x(-0.32))
-        .transform_vector3(Vector3::Z)
+        (Matrix4::from_rotation_y(-self.framing().0) * Matrix4::from_rotation_x(-0.32))
+            .transform_vector3(Vector3::Z)
     }
 
     fn eye(self) -> Vector3 {
-        self.direction() * 7. + self.offset
+        self.direction() * self.framing().1 + self.offset
     }
 
     fn camera(self) -> Result<(Matrix4, Vector3)> {
-        let rotation = Matrix4::from_rotation_x(0.32)
-            * Matrix4::from_rotation_y((self.yaw as f32).to_radians());
+        let (yaw, distance) = self.framing();
+        let rotation = Matrix4::from_rotation_x(0.32) * Matrix4::from_rotation_y(yaw);
         let projection =
-            Projection3::perspective(Radians::from_degrees(44.), W as f32 / H as f32, 0.1, 50.)
+            Projection3::perspective(Radians::from_degrees(44.), W as f32 / H as f32, NEAR, FAR)
                 .ok_or("invalid showcase projection")?;
         Ok((
             projection.to_matrix4()
-                * Matrix4::from_translation(Vector3::new(0., 0., -7.))
+                * Matrix4::from_translation(Vector3::new(0., 0., -distance))
                 * rotation
                 * Matrix4::from_translation(-self.offset),
             self.eye(),
@@ -203,6 +324,7 @@ impl View {
             let t = i as f32 / 24.;
             let phase = ((self.seed % 360) as f32).to_radians();
             let (position, rotation, scale) = match self.scene {
+                Scene::Motion | Scene::Waterfront => unreachable!(),
                 Scene::Material if i == 3 => (
                     Vector3::new(0., -1.08, 0.),
                     Matrix4::IDENTITY,
@@ -227,11 +349,15 @@ impl View {
                     )
                 }
             };
-            let color = if lab { i % 3 } else { match i % 8 {
-                0 | 1 => 1,
-                2 => 2,
-                _ => 0,
-            }};
+            let color = if lab {
+                i % 3
+            } else {
+                match i % 8 {
+                    0 | 1 => 1,
+                    2 => 2,
+                    _ => 0,
+                }
+            };
             (color, Matrix4::from_translation(position) * rotation, scale)
         })
     }
@@ -267,10 +393,12 @@ fn srgb(linear: f32) -> u8 {
     (encoded * 255.).round() as u8
 }
 
-fn software(canvas: &mut Canvas3, view: View) -> Result<Vec<u8>> {
+fn software_frame(canvas: &mut Canvas3, view: View, stage: &mut stage::Stage) -> Result<Vec<u8>> {
     let (camera, _) = view.camera()?;
-    canvas.clear(Color::rgb(10, 17, 28));
-    for (index, pose, scale) in view.pieces() {
+    let pieces = stage.build(view)?;
+    let [r, g, b] = stage.sky.map_or([10, 17, 28], |sky| sky.map(srgb));
+    canvas.clear(Color::rgb(r, g, b));
+    for (index, pose, scale) in pieces {
         let transform = camera * pose * Matrix4::from_scale(scale);
         for (normal, corners) in faces() {
             let brightness = 0.16 + 0.84 * pose.transform_vector3(normal).dot(view.light()).max(0.);
@@ -386,28 +514,73 @@ fn accelerated(
         material.roughness = original;
     }
     println!("GPU PBR: {}", gpu.adapter_name());
-    let mut groups = [Vec::new(), Vec::new(), Vec::new()];
+    let mut groups = std::array::from_fn::<_, 5, _>(|_| Vec::new());
+    let mut stage = stage::Stage::default();
+    let mut mechanic = None;
+    let mut warned_profile = false;
     let display = std::array::from_fn::<_, 256, _>(|i| srgb(i as f32 / 255.));
     Ok(move |view: View| {
         let lab = matches!(view.scene, Scene::Material);
-        for finish in &mut finishes {
+        for (index, finish) in finishes.iter_mut().enumerate() {
             finish.clear_coat = view.coat;
+            finish.probe =
+                (view.environment != Environment::Off).then_some(vonk_core::render::LightProbe {
+                    sky: [0.28, 0.48, 0.78],
+                    ground: [0.14, 0.075, 0.035],
+                    center: [1.65, -1.05, -5.],
+                    radius: 0.78,
+                    radiance: [1.6, 0.9, 0.38],
+                    transmission: if index / 2 == 1 && view.environment == Environment::Glass {
+                        0.92
+                    } else {
+                        0.
+                    },
+                });
         }
         groups.iter_mut().for_each(Vec::clear);
-        for (index, pose, scale) in view.pieces() {
+        for (index, pose, mut scale) in stage.build(view)? {
+            if lab && index == 1 && view.environment != Environment::Off {
+                scale.z = 0.055;
+            }
             groups[index].push(pose * Matrix4::from_scale(scale));
         }
-        let batches = std::array::from_fn::<_, 3, _>(|i| GpuBatch {
-            mesh: &mesh,
-            material: if lab { &finishes[2*i + usize::from(view.rough)] } else { &materials[i] },
-            transforms: &groups[i],
-        });
+        let mut batches: Vec<_> = (0..groups.len())
+            .filter(|&i| !groups[i].is_empty())
+            .map(|i| GpuBatch {
+                mesh: &mesh,
+                material: if lab {
+                    &finishes[2 * i + usize::from(view.rough)]
+                } else {
+                    &materials[i]
+                },
+                transforms: &groups[i],
+            })
+            .collect();
+        let rig_transform = [Matrix4::from_translation(Vector3::new(-1.75, -1.08, 0.))];
+        if matches!(view.scene, Scene::Motion) {
+            if mechanic.is_none() {
+                let rig = vonk_core::render::Skin::from_cooked(include_bytes!("../mechanic.vskn"))?;
+                let skin = gpu.upload_skin(&rig)?;
+                let paint = gpu.upload_material(&rig.surface.material)?;
+                mechanic = Some((rig, skin, paint));
+            }
+            if let Some((rig, skin, paint)) = &mut mechanic {
+                let pose = stage::mechanic_pose(rig, view.tick)?;
+                batches.push(GpuBatch {
+                    mesh: gpu.skin_mesh(skin, &pose)?,
+                    material: paint,
+                    transforms: &rig_transform,
+                });
+            }
+        }
         let (transform, eye) = view.camera()?;
         let camera = PbrView {
             transform,
             eye: eye.to_array(),
             light: Lighting {
-                ambient: [0.22, 0.25, 0.32],
+                ambient: stage
+                    .sky
+                    .map_or([0.22, 0.25, 0.32], |sky| sky.map(|c| 0.19 + c * 0.5)),
                 directional: [3., 2.8, 2.6],
                 to_light: view.light().to_array(),
             },
@@ -416,14 +589,40 @@ fn accelerated(
                 let rotate = Matrix4::from_rotation_x(sun.y.asin())
                     * Matrix4::from_rotation_y(-sun.x.atan2(sun.z));
                 Some(vonk_core::render::DirectionalShadow {
-                    projection: Projection3::orthographic(-4.,4.,-4.,4.,0.1,16.)
-                        .ok_or("invalid light projection")?.to_matrix4()
-                        * Matrix4::from_translation(Vector3::new(0.,0.,-8.)) * rotate,
+                    projection: Projection3::orthographic(-4., 4., -4., 4., 0.1, 16.)
+                        .ok_or("invalid light projection")?
+                        .to_matrix4()
+                        * Matrix4::from_translation(Vector3::new(0., 0., -8.))
+                        * rotate,
                     bias: 0.0015,
                 })
-            } else { None },
+            } else {
+                None
+            },
         };
-        let rgba = if view.profile {
+        let rgba = if let Some(shot) = view.shot {
+            use vonk_core::render::{Fog, Hdr, Lens};
+            if view.profile && !warned_profile {
+                eprintln!("GPU timestamps unavailable for HDR shots");
+                warned_profile = true;
+            }
+            let focus_depth =
+                (shot.focus > 0).then(|| FAR / (FAR - NEAR) * (1. - NEAR / f32::from(shot.focus)));
+            gpu.render_lens(
+                &batches,
+                camera,
+                Hdr {
+                    exposure: 2_f32.powi(i32::from(shot.ev)),
+                    bloom: 0.,
+                    occlusion: 0.,
+                },
+                Fog::default(),
+                Lens {
+                    edge_aa: shot.aa,
+                    focus_depth,
+                },
+            )?
+        } else if view.profile {
             let mut profile = vonk_core::debug::Profile::new(2);
             let (rgba, duration) = profile.scope("render and readback", |_| {
                 gpu.render_profiled(&batches, camera)
@@ -440,7 +639,26 @@ fn accelerated(
         };
         let mut rgb = Vec::with_capacity((W * H * 3) as usize);
         for &[r, g, b, _] in rgba.as_chunks::<4>().0 {
-            rgb.extend([r, g, b].map(|c| display[usize::from(c)]));
+            let pixel = [r, g, b];
+            rgb.extend(if view.shot.is_some() {
+                pixel
+            } else {
+                pixel.map(|c| display[usize::from(c)])
+            });
+        }
+        if let Some(sky) = stage.sky {
+            let color = sky.map(|linear| {
+                let Some(shot) = view.shot else {
+                    return srgb(linear);
+                };
+                let exposed = linear * 2_f32.powi(i32::from(shot.ev));
+                srgb(exposed / (1. + exposed))
+            });
+            for pixel in rgb.as_chunks_mut::<3>().0 {
+                if *pixel == [0; 3] {
+                    *pixel = color;
+                }
+            }
         }
         Ok(rgb)
     })
@@ -461,6 +679,7 @@ fn renderer(force_software: bool, prop: Option<PathBuf>) -> impl FnMut(View) -> 
         println!("GPU support disabled at build time");
     }
     let mut canvas = None;
+    let mut stage = stage::Stage::default();
     move |view: View| {
         #[cfg(feature = "accelerated")]
         if !view.reduced && available && gpu.is_none() {
@@ -488,12 +707,12 @@ fn renderer(force_software: bool, prop: Option<PathBuf>) -> impl FnMut(View) -> 
         let target = match &mut canvas {
             Some(target) => target,
             None => {
-                println!("Software: diffuse lighting, no PBR or GPU timings");
+                println!("Software: diffuse lighting, no PBR, HDR lens effects or GPU timings");
                 canvas.insert(Canvas3::new(W, H)?)
             }
         };
         Ok((
-            software(target, view)?,
+            software_frame(target, view, &mut stage)?,
             if view.reduced {
                 "LOW CPU"
             } else {
@@ -545,15 +764,39 @@ fn overlay(frame: &mut Frame, view: View, playing: bool) -> Result<()> {
         "{:?}  {}  {}  {}  {}  T{}",
         view.scene,
         frame.1,
-        if view.free { "FREE" } else { "ORBIT" },
+        if view.shot.is_some() {
+            "SHOT"
+        } else if view.free {
+            "FREE"
+        } else {
+            "ORBIT"
+        },
         if view.moving_light { "SUN" } else { "FIXED" },
         if playing { "PLAY" } else { "PAUSE" },
         view.tick
     )
     .to_ascii_uppercase();
-    if matches!(view.scene, Scene::Material) {
+    if let Some(shot) = view.shot {
+        status.push_str(&format!("  {:?}", shot.path).to_ascii_uppercase());
         if frame.1 == "HIGH PBR" {
-            status.push_str(&format!("  ROUGH {} COAT {} SHADOW {}", if view.rough {84} else {23}, u8::from(view.coat), u8::from(view.shadows)));
+            status.push_str(&format!(
+                " EV{} AA{} F{}",
+                shot.ev,
+                u8::from(shot.aa),
+                shot.focus
+            ));
+        } else {
+            status.push_str(" LENS OFF");
+        }
+    } else if matches!(view.scene, Scene::Material) {
+        if frame.1 == "HIGH PBR" {
+            status.push_str(&format!(
+                "  ROUGH {} COAT {} SHADOW {} {:?}",
+                if view.rough { 84 } else { 23 },
+                u8::from(view.coat),
+                u8::from(view.shadows),
+                view.environment
+            ));
         } else {
             status.push_str("  PBR OFF");
         }
@@ -591,6 +834,7 @@ fn desktop(launch: View, mut draw: impl FnMut(View) -> Result<Frame>) -> Result<
     println!("Presented {W}x{H} desktop frame");
     let mut previous = std::time::Instant::now();
     let mut pending = Vec::new();
+    let mut last_weather = None;
     loop {
         let now = std::time::Instant::now();
         let mut dirty = playback.advance(&mut view, now - previous);
@@ -610,10 +854,23 @@ fn desktop(launch: View, mut draw: impl FnMut(View) -> Result<Frame>) -> Result<
                 Event::Button(Button::Key(key), true) if playback.focused => {
                     dirty = true;
                     let action = match key {
+                        Key::L if view.free || view.shot.is_some() => Action::Path,
+                        Key::Left if view.shot.is_some() => Action::Exposure(-1),
+                        Key::Right if view.shot.is_some() => Action::Exposure(1),
+                        Key::Up if view.shot.is_some() => Action::Focus(1),
+                        Key::Down if view.shot.is_some() => Action::Focus(12),
+                        Key::W if view.shot.is_some() => Action::Aa,
                         Key::Left => Action::Orbit(-10),
                         Key::Right => Action::Orbit(10),
-                        Key::Up if matches!(view.scene, Scene::Material) && !view.free => Action::Roughness,
-                        Key::Down if matches!(view.scene, Scene::Material) && !view.free => Action::Coat,
+                        Key::Up if matches!(view.scene, Scene::Material) && !view.free => {
+                            Action::Roughness
+                        }
+                        Key::Down if matches!(view.scene, Scene::Material) && !view.free => {
+                            Action::Coat
+                        }
+                        Key::W if matches!(view.scene, Scene::Material) && view.free => {
+                            Action::Environment
+                        }
                         Key::W if matches!(view.scene, Scene::Material) => Action::Shadows,
                         Key::Up => Action::Travel(-0.25),
                         Key::Down => Action::Travel(0.25),
@@ -645,8 +902,28 @@ fn desktop(launch: View, mut draw: impl FnMut(View) -> Result<Frame>) -> Result<
                         _ => continue,
                     };
                     view.apply(action, launch);
+                    if matches!(action, Action::Switch | Action::Reset) {
+                        last_weather = None;
+                        pending.clear();
+                        window.audio().clear_audio();
+                    }
                 }
                 _ => {}
+            }
+        }
+        if matches!(view.scene, Scene::Waterfront) {
+            if playback.playing && playback.focused {
+                let block = view.tick / 30;
+                if last_weather != Some(block) {
+                    let coast = labs::coast(view.seed, view.tick % 3600)?;
+                    let samples =
+                        labs::mix(&coast, view.eye().x, view.seed.wrapping_add(block), false)?;
+                    pending = samples.iter().map(|[l, r]| (l + r) * 0.5).collect();
+                    last_weather = Some(block);
+                }
+            } else if last_weather.take().is_some() {
+                pending.clear();
+                window.audio().clear_audio();
             }
         }
         if !pending.is_empty() {

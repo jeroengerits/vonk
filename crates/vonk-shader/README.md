@@ -1,5 +1,15 @@
 # vonk-shader
 
+`POST` binding 3 takes two `vec4f` values. The first carries exposure,
+bloom, occlusion and an edge smoothing flag. The second begins with
+projected focus depth (negative disables blur); the remaining lanes are padding.
+
+In the PBR mesh shader, `Scene.factor.rgb` multiplies the base color.
+Set `factor.w` to zero for the base surface or one for a dielectric clear coat.
+The last four vectors of the 320-byte mesh uniform hold sky RGB and enable
+flag, ground RGB and transmission, source center and radius, and source RGB
+with padding. A zero enable flag bypasses probe lighting.
+
 Embedded WGSL for Rust projects. The crate has no runtime dependencies.
 Use `vonk-shader.workspace = true` in a workspace member or a path dependency
 on `crates/vonk-shader` from another checkout. Vonk games with `gpu3d` can

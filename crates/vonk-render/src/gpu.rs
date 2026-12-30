@@ -559,8 +559,27 @@ impl Gpu3 {
     }
 }
 
+/// A world-space hemispherical light probe with a spherical radiance source.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct LightProbe {
+    /// Linear RGB above the horizon.
+    pub sky: [f32; 3],
+    /// Linear RGB below the horizon.
+    pub ground: [f32; 3],
+    /// World position of the source, independent of camera visibility.
+    pub center: [f32; 3],
+    /// World radius. Zero disables the source.
+    pub radius: f32,
+    /// Linear source radiance.
+    pub radiance: [f32; 3],
+    /// Fraction of light transmitted through a thin dielectric, in 0..=1.
+    pub transmission: f32,
+}
+
 /// A renderer-local snapshot of material factors, sampler and texture views.
 pub struct GpuMaterial {
+    /// Optional indirect lighting, reflection and thin glass environment.
+    pub probe: Option<LightProbe>,
     /// Enables a smooth dielectric top layer under direct PBR lighting. Disabled on upload.
     pub clear_coat: bool,
     owner: Arc<()>,
@@ -607,6 +626,15 @@ pub struct Fog {
     pub color: [f32; 3],
     /// Nonnegative extinction per world unit. Zero disables fog and sky.
     pub density: f32,
+}
+
+/// Optional screen-space controls for [`Gpu3::render_lens`].
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Lens {
+    /// Smooth high-contrast edges with a spatial filter.
+    pub edge_aa: bool,
+    /// Projected depth in 0..=1 that remains sharp, or `None` for all depths.
+    pub focus_depth: Option<f32>,
 }
 
 /// Linear lighting controls for [`Gpu3::render_hdr`].
@@ -986,6 +1014,7 @@ impl Gpu3 {
         };
         Ok(GpuMaterial {
             clear_coat: false,
+            probe: None,
             owner: self.owner.clone(),
             factor: material.factor,
             texture,
@@ -1334,6 +1363,24 @@ impl Gpu3 {
         settings: Hdr,
         fog: Fog,
     ) -> Result<Vec<u8>, GpuError> {
+        self.render_lens(batches, view, settings, fog, Lens::default())
+    }
+
+    /// Renders tone-mapped sRGB RGBA8 with optional depth blur and edge smoothing.
+    ///
+    /// # Errors
+    /// Rejects invalid projected focus depths and propagates HDR and fog errors.
+    pub fn render_lens(
+        &self,
+        batches: &[GpuBatch<'_>],
+        view: PbrView,
+        settings: Hdr,
+        fog: Fog,
+        lens: Lens,
+    ) -> Result<Vec<u8>, GpuError> {
+        if lens.focus_depth.is_some_and(|z| !(0.0..=1.0).contains(&z)) {
+            return Err(error("invalid focus depth"));
+        }
         if !fog.density.is_finite()
             || fog.density < 0.
             || !fog.color.iter().all(|v| (0.0..=65504.).contains(v))
@@ -1350,7 +1397,7 @@ impl Gpu3 {
             batches,
             view,
             &self.hdr,
-            Some((settings, fog)),
+            Some((settings, fog, lens)),
             None,
             Layers::default(),
         )
@@ -1361,7 +1408,7 @@ impl Gpu3 {
         batches: &[GpuBatch<'_>],
         view: PbrView,
         pipeline: &wgpu::RenderPipeline,
-        post: Option<(Hdr, Fog)>,
+        post: Option<(Hdr, Fog, Lens)>,
         timing: Option<&mut Option<Duration>>,
         Layers {
             coverage,
@@ -1380,10 +1427,11 @@ impl Gpu3 {
         if !(0.0..=1.0).contains(&bias) || !view.eye.iter().all(|v| v.is_finite()) {
             return Err(error("invalid camera or shadow bias"));
         }
-        let mut matrix = [0u8; 256];
-        let fog = post.map_or(Fog::default(), |(_, f)| f);
+        let mut matrix = [0u8; 320];
+        let fog = post.map_or(Fog::default(), |(_, f, _)| f);
         let [r, g, b] = fog.color;
-        matrix[240..].copy_from_slice([r, g, b, fog.density].map(f32::to_le_bytes).as_flattened());
+        matrix[240..256]
+            .copy_from_slice([r, g, b, fog.density].map(f32::to_le_bytes).as_flattened());
         for (offset, values) in [
             (80, view.light.ambient),
             (96, view.light.directional),
@@ -1464,10 +1512,30 @@ impl Gpu3 {
             }
             let instances = upload(&data, wgpu::BufferUsages::VERTEX);
             matrix[76..80].copy_from_slice(&f32::from(material.clear_coat).to_le_bytes());
+            let probe = material.probe.unwrap_or_default();
+            if !probe.center.iter().all(|v| v.is_finite())
+                || !(0.0..=1.0).contains(&probe.transmission)
+                || !probe
+                    .sky
+                    .into_iter()
+                    .chain(probe.ground)
+                    .chain(probe.radiance)
+                    .chain([probe.radius])
+                    .all(|v| v.is_finite() && v >= 0.)
+            {
+                return Err(error("invalid light probe"));
+            }
             for (start, values) in [
                 (64, &material.factor[..]),
                 (208, &material.emissive[..]),
                 (224, &material.surface[..]),
+                (256, &probe.sky[..]),
+                (268, &[f32::from(material.probe.is_some())][..]),
+                (272, &probe.ground[..]),
+                (284, &[probe.transmission][..]),
+                (288, &probe.center[..]),
+                (300, &[probe.radius][..]),
+                (304, &probe.radiance[..]),
             ] {
                 for (j, v) in values.iter().enumerate() {
                     let i = start + j * 4;
@@ -1553,7 +1621,7 @@ impl Gpu3 {
         }
         let display = self.color.create_view(&Default::default());
         let depth = self.depth.create_view(&Default::default());
-        let layers = post.map(|(settings, _)| {
+        let layers = post.map(|(settings, _, _)| {
             (
                 settings,
                 self.layers.get_or_init(|| {
@@ -1627,8 +1695,18 @@ impl Gpu3 {
                 batch.draw(&mut pass);
             }
         }
-        if let Some((s, [lit, ambient])) = layers {
-            let data = [s.exposure, s.bloom, s.occlusion, 0.].map(f32::to_le_bytes);
+        if let (Some((s, [lit, ambient])), Some((_, _, lens))) = (layers, post) {
+            let data = [
+                s.exposure,
+                s.bloom,
+                s.occlusion,
+                f32::from(lens.edge_aa),
+                lens.focus_depth.unwrap_or(-1.),
+                0.,
+                0.,
+                0.,
+            ]
+            .map(f32::to_le_bytes);
             let controls = upload(data.as_flattened(), wgpu::BufferUsages::UNIFORM);
             let texture = |binding, view| wgpu::BindGroupEntry {
                 binding,

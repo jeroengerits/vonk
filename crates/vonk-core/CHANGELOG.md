@@ -4,6 +4,8 @@
 
 ### Added
 
+- `gpu_scene --coat` demonstrates the optional clear coat on the blue tiles.
+
 - `render::FilmRenderer` exposes reusable packed geometry, HDR lighting,
   shadow and post-processing passes with `gpu3d`. Its `with_triangle_access`
   constructor supports per-face lighting without duplicating mesh data.

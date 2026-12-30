@@ -26,30 +26,30 @@ One integrator owns shared manifests, lockfile, exports, showcase registration, 
 
 | ID | Owner · needs | Deliverable and exit condition |
 |---|---|---|
-| R · unverified (live resize) | `vonk-render`, `vonk-runtime`, `vonk-window` · S | Quality switching, fallback, viewport tests and [desktop profiling](games/vonk-showcase/README.md#phase-1-labs) passed. Check live resize without losing the scene. |
+| R · done ([resize](games/vonk-showcase/README.md#verification)) | `vonk-render`, `vonk-runtime`, `vonk-window` · S | Live resize preserved tick 37. GPU and CPU presets, fallback and timestamp reporting checked. |
 | W · done ([replay](games/vonk-showcase/src/labs.test.rs)) | `vonk-core` environment, vegetation, water · S | Drive wind, rain, wetness and shoreline state from one seeded timeline. Reset restores the same surface state and buoy motion. |
 | A · done ([device and WAV](games/vonk-showcase/README.md#verification)) | `vonk-audio` · S | Route positional impacts and weather through bounded voices. Moving the listener changes stereo balance; check device playback separately and retain mono fallback. |
 | V · done ([braking](games/vonk-showcase/src/labs.test.rs)) | `vonk-physics` · S | Build a fixed-step suspension, steering and braking example with surface grip. Replay the same inputs on dry and wet ground; verify repeatability and different stopping distances. |
 | K · done ([panel](games/vonk-showcase/README.md#phase-1-labs)) | `vonk-asset`, render model/cooked modules · S | Carry material maps, tangents and scale from source to a cooked showcase prop. Invalid reload retains the last valid asset. Preserve VSKN v1/v2. |
-| U · unverified (live resize and keyboard) | Showcase controls and 2D overlay · S | [Controls and HUD](games/vonk-showcase/src/main.test.rs) implemented. Verify input focus and overlay placement after live resize. |
+| U · done ([SDL input](games/vonk-showcase/README.md#verification)) | Showcase controls and 2D overlay · S | SDL keyboard events exercised the resized window. Focus, header bounds and reset covered by tests. |
 
 ### Phase 2 — Integrate as dependencies land
 
 | ID | Owner · needs | Deliverable and exit condition |
 |---|---|---|
-| M | Renderer · R, U | **First milestone.** Material and lighting lab with roughness, clear coat, moving light and adjustable shadows. Inspect highlights and contact shadows on desktop. Reset reproduces the chosen view. |
-| L | Renderer · M, K | Add indirect probe lighting, rough reflections and glass transmission to the showroom. An offscreen object retains an environment fallback. |
-| C | Renderer · L | Add camera paths, exposure control, selectable anti-aliasing and focus. Disable distracting effects independently. Inspect a moving shot for shimmer and reset artifacts. |
+| M · done ([GPU checks](games/vonk-showcase/src/main.test.rs)) | Renderer · R, U | **First milestone.** Material lab with roughness, clear coat, moving light and directional shadows. Apple M4 Max desktop presentation and fixed-frame reset checked. |
+| L · done ([GPU test](crates/vonk-render/src/gpu.test.rs)) | Renderer · M, K | [Showroom](games/vonk-showcase/README.md#showroom-probe) uses hemispherical lighting, rough reflections and thin glass. Tested off-frustum spherical sources on Apple M4 Max. Arbitrary scene meshes are outside the probe. |
+| C · done ([shots](games/vonk-showcase/README.md#camera-shots)) | Renderer · L | Arc and dolly, exposure, edge AA and depth focus. Inspected ticks 23–25 on Apple M4 Max and verified exact reset pixels. |
 | P | `vonk-particle`, renderer · C, W | Connect rain and splashes to wind, water and depth. Bound particle counts and verify foreground geometry hides distant spray. |
-| T | Render skin modules, showcase motion scene · K, V | Blend clips and use IK for grounded movement. Animate steering and wheel travel from physics. Pause and resume without snapping. |
-| D | Showcase outdoor scene · W, A, U | Combine streamed terrain, foliage, water, changing sky and weather audio. Travel across a chunk boundary and reset without stale scenery or sound. |
+| T · done ([motion](games/vonk-showcase/src/stage.test.rs)) | Render skin modules, showcase motion scene · K, V | Two blended clips, ground-contact hand IK, wheel steering, suspension replay and restored pixels. |
+| D · done ([crossing](games/vonk-showcase/src/stage.test.rs)) | Showcase outdoor scene · W, A, U | Streamed banks, foliage, water, changing sky and weather audio. Crossing at tick 160 and rewind verified. |
 
 ### Phase 3 — Playable delivery
 
 | ID | Owner · needs | Deliverable and exit condition |
 |---|---|---|
 | F | Showcase integrator · P, T, D | Drive from the showroom to a rain-lit waterfront. Connect headlights, wet reflections, spray, handling and sound. Expose the labs through the scene browser. Verify reset and a reduced-effects route. |
-| G | Consumer maintainers · M | In parallel with later scenes, adopt a useful improvement in a suitable existing game or example. Check its original controls, style and fallback. Leave unrelated games alone. |
+| G · done ([gpu_scene](crates/vonk-core/examples/gpu_scene.rs)) | Consumer maintainers · M | Optional `--coat` on blue tiles. Original and coated runs passed the shadow checks. |
 | H | Integrator · F, G | Publish launch commands, controls, supported settings, fallback behavior and remaining gaps. Update existing evidence and roadmap entries. |
 
 ## Verification and tracking

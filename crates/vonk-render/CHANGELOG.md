@@ -4,6 +4,12 @@
 
 ### Added
 
+- `Lens` and `Gpu3::render_lens` for optional spatial edge smoothing and projected-depth focus in the HDR resolve.
+
+- Optional `GpuMaterial::probe` for hemispherical bounce light, rough reflections and thin glass transmission from a world-space environment.
+
+- `GpuMaterial::clear_coat` switches a smooth dielectric layer on for direct PBR lighting. Uploads start with the layer disabled.
+
 - `FilmRenderer::with_triangle_access` exposes the packed vertices and indices
   to the scene vertex shader for calculations across a complete triangle.
 

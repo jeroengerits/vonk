@@ -495,6 +495,8 @@ the bundled meshes. Place additional self-contained glTF/GLB files in an
 Use `gpu3d` for [offscreen indexed rendering](../../docs/3d.md#offscreen-gpu-rendering).
 The [scene example](examples/gpu_scene.rs) reuses uploaded meshes and materials
 and verifies that two instances shadow a separate floor.
+Pass `--coat` before the optional capture path to enable direct-light clear coat
+on the blue tiles. Omitting it preserves the original surface.
 It includes `render3d` and can run without the desktop window feature.
 Enable `gltf` for the [lit model example](../../docs/3d.md#import-a-lit-model).
 The same feature runs the [skeletal example](../../docs/3d.md#skeletal-animation)

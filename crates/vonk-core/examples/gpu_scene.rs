@@ -39,7 +39,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let matte = gpu.upload_material(&PbrMaterial::default())?;
     let mut paint = PbrMaterial::default();
     paint.base.factor = [0.1, 0.45, 0.9];
-    let blue = gpu.upload_material(&paint)?;
+    let mut blue = gpu.upload_material(&paint)?;
+    let mut args = std::env::args_os().skip(1).peekable();
+    blue.clear_coat = args.next_if(|arg| arg == "--coat").is_some();
     let batches = [
         GpuBatch {
             mesh: &floor,
@@ -82,7 +84,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             return Err("missing cross-object shadow".into());
         }
     }
-    if let Some(path) = std::env::args_os().nth(1) {
+    if let Some(path) = args.next() {
         let mut ppm = b"P6\n320 240\n255\n".to_vec();
         for pixel in pixels.as_chunks::<4>().0 {
             ppm.extend_from_slice(&pixel[..3]);

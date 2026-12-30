@@ -1,13 +1,83 @@
 include!("main.rs");
 
+fn software(canvas: &mut Canvas3, view: View) -> Result<Vec<u8>> {
+    software_frame(canvas, view, &mut stage::Stage::default())
+}
+
+#[test]
+fn camera_paths_loop_and_leave_time_unchanged() -> Result<()> {
+    let launch = options(["--tick", "23"])?.view;
+    let mut v = launch;
+    v.apply(Action::Camera, launch);
+    v.apply(Action::Path, launch);
+    let arc = v.eye();
+    assert!((arc - launch.eye()).length() > 0.1);
+    assert!((arc.length() - 7.).abs() < 0.00001);
+    v.tick += 480;
+    assert_eq!(v.eye(), arc);
+    v.apply(Action::Path, launch);
+    assert!(v.eye().length() > 7.);
+    v.apply(Action::Path, launch);
+    assert_eq!(v.eye(), launch.eye());
+    v.apply(Action::Camera, launch);
+    assert!(v.shot.is_none() && !v.free);
+    assert_eq!(v.tick, 503);
+    Ok(())
+}
+
+#[cfg(feature = "accelerated")]
+#[test]
+#[ignore = "requires a graphics adapter"]
+fn shot_controls_and_rewind_reproduce_pixels() -> Result<()> {
+    let launch = options([
+        "--scene", "material", "--shot", "arc", "--tick", "23", "--glass",
+    ])?
+    .view;
+    let mut draw = accelerated(None)?;
+    let mut v = launch;
+    v.moving_light = false;
+    let still_light = draw(v)?;
+    v.apply(Action::Step, launch);
+    assert!(draw(v)? != still_light);
+    let initial = draw(launch)?;
+    for action in [
+        Action::Exposure(1),
+        Action::Aa,
+        Action::Focus(6),
+        Action::Path,
+    ] {
+        v = launch;
+        v.apply(action, launch);
+        assert!(draw(v)? != initial);
+        assert_eq!(v.tick, launch.tick);
+    }
+    v.apply(Action::Step, launch);
+    v.apply(Action::Reset, launch);
+    assert!(draw(v)? == initial);
+    Ok(())
+}
+
 #[cfg(feature = "accelerated")]
 #[test]
 #[ignore = "requires a graphics adapter"]
 fn material_controls_change_pixels_and_reset() -> Result<()> {
-    let launch = options(["--scene","material","--tick","23"])?.view;
+    let launch = options(["--scene", "material", "--tick", "23"])?.view;
     let mut draw = accelerated(None)?;
     let initial = draw(launch)?;
-    for action in [Action::Roughness, Action::Coat, Action::Shadows, Action::Light] {
+    let mut showroom = launch;
+    showroom.apply(Action::Environment, launch);
+    let opaque = draw(showroom)?;
+    assert!(opaque != initial);
+    showroom.apply(Action::Environment, launch);
+    assert!(draw(showroom)? != opaque);
+    showroom.apply(Action::Environment, launch);
+    assert!(draw(showroom)? == initial);
+    for action in [
+        Action::Roughness,
+        Action::Coat,
+        Action::Shadows,
+        Action::Light,
+    ] {
         let mut v = launch;
         v.apply(action, launch);
         assert!(draw(v)? != initial);
@@ -120,6 +190,10 @@ fn display_encodes_linear_midtones() {
 fn rejects_unknown_or_incomplete_arguments() {
     for args in [
         ["--scene", "missing"],
+        ["--shot", "random"],
+        ["--exposure", "-4"],
+        ["--aa", "unknown"],
+        ["--focus", "13"],
         ["--tick", "-1"],
         ["--yaw", "NaN"],
         ["--unknown", "1"],

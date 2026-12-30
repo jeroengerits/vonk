@@ -26,8 +26,8 @@ mod gpu;
 #[cfg(feature = "gpu3d")]
 pub use gpu::{
     DirectionalShadow, FilmRenderer, Fog, Gpu3, GpuBatch, GpuError, GpuMaterial, GpuMesh,
-    GpuVertex, Hdr, Hlod, HlodStats, IndexedMesh, Lighting, LitVertex, Material, PbrMaterial,
-    PbrView, Surface,
+    GpuVertex, Hdr, Hlod, HlodStats, IndexedMesh, Lens, LightProbe, Lighting, LitVertex, Material,
+    PbrMaterial, PbrView, Surface,
 };
 #[cfg(feature = "gpu3d")]
 pub use vonk_particle::{Emitter, WorldEmitter};

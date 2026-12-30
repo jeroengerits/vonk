@@ -1,5 +1,31 @@
 # vonk-render
 
+`Gpu3::render_lens(batches, view, hdr, fog, lens)` returns tone-mapped
+sRGB RGBA8. `Lens::default()` preserves `render_fog` output. Set `edge_aa`
+to smooth contrast edges and `focus_depth` to a projected depth in `[0, 1]`
+to soften out-of-focus pixels. For a perspective camera with positive
+near and far distances, use `far / (far - near) * (1 - near / distance)`.
+The 5×5 spatial blur can blend across silhouettes. Neither filter retains
+previous frames. Set `focus_depth` to `None` for uniform sharpness.
+
+Assign `Some(LightProbe { sky, ground, center, radius, radiance, transmission })`
+to `GpuMaterial::probe` after upload. Sky and ground supply linear RGB
+hemispherical illumination. The spherical source uses a world-space center
+and radius. Increasing material roughness spreads and dims its reflection.
+Use nonnegative finite colors and radius, a finite center, and transmission
+from zero (opaque) to one (thin glass, IOR 1.5). Zero radius disables the source.
+`None` preserves direct lighting and the existing ambient term.
+
+The probe works outside the camera frustum. It approximates the environment
+without sampling other meshes or tracking occlusion. Glass writes depth and
+casts an opaque shadow. The probe belongs to the uploaded material; VSUR
+files need no migration.
+
+Set `material.clear_coat = true` on the `GpuMaterial` returned by
+`Gpu3::upload_material` to layer a smooth dielectric highlight over direct
+PBR lighting. This per-upload option defaults to false. It leaves cooked
+materials and the ambient and emissive terms unchanged.
+
 With `gpu3d`, `vonk_render::shader` exposes the [WGSL collection](../vonk-shader/README.md).
 Include `shader::FULLSCREEN` in a `FilmRenderer` source to supply `vs_full`.
 

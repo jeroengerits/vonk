@@ -39,45 +39,58 @@ impl Tide {
         sky.advance(seed % 3600);
         let bed = HeightMap::new(9, 7, (0..63).map(|i| ((i % 9) as f32 - 7.) * 0.4).collect())?;
         Ok(Self {
-            seed, tick: 0, sky, water: Water::new(bed, 0.)?,
-            buoy: Buoy { center: [4,3], bottom: -0.5, velocity: 0., area: 1., height: 1., mass: 500. },
-            wetness: 0., wind: 0.,
+            seed,
+            tick: 0,
+            sky,
+            water: Water::new(bed, 0.)?,
+            buoy: Buoy {
+                center: [4, 3],
+                bottom: -0.5,
+                velocity: 0.,
+                area: 1.,
+                height: 1.,
+                mass: 500.,
+            },
+            wetness: 0.,
+            wind: 0.,
         })
     }
 
     pub fn advance(&mut self, ticks: u64) -> LabResult<Coast> {
-    if ticks > 3600 {
-        return Err("coast replay supports up to 3600 ticks".into());
-    }
-    if ticks < self.tick { *self = Self::new(self.seed)?; }
-    let (sky, water, buoy) = (&mut self.sky, &mut self.water, &mut self.buoy);
-    let (mut wetness, mut wind, seed) = (self.wetness, self.wind, self.seed);
-    for tick in self.tick..ticks {
-        match tick % 360 {
-            0 => sky.transition(Weather::Storm, 90),
-            180 => sky.transition(Weather::Clear, 90),
-            _ => {}
+        if ticks > 3600 {
+            return Err("coast replay supports up to 3600 ticks".into());
         }
-        sky.advance(1);
-        let rain = sky.sample().rain;
-        wetness = (wetness + (rain * 2. - 1.) / 90.).clamp(0., 1.);
-        wind = (0.25 + rain) * ((seed % 360) as f32 + tick as f32 * 0.04).sin();
-        if tick % 12 == 0 {
-            water.disturb(2, 3, f64::from(wind * 0.04 + rain * 0.02))?;
+        if ticks < self.tick {
+            *self = Self::new(self.seed)?;
         }
-        water.step_coupled(std::slice::from_mut(buoy), 1000.)?;
-    }
-    self.tick = ticks;
-    self.wetness = wetness;
-    self.wind = wind;
-    Ok(Coast {
-        sky: sky.sample().sky,
-        wind,
-        rain: sky.sample().rain,
-        wetness,
-        shore: water.surface(6.9, 3.),
-        buoy: *buoy,
-    })
+        let (sky, water, buoy) = (&mut self.sky, &mut self.water, &mut self.buoy);
+        let (mut wetness, mut wind, seed) = (self.wetness, self.wind, self.seed);
+        for tick in self.tick..ticks {
+            match tick % 360 {
+                0 => sky.transition(Weather::Storm, 90),
+                180 => sky.transition(Weather::Clear, 90),
+                _ => {}
+            }
+            sky.advance(1);
+            let rain = sky.sample().rain;
+            wetness = (wetness + (rain * 2. - 1.) / 90.).clamp(0., 1.);
+            wind = (0.25 + rain) * ((seed % 360) as f32 + tick as f32 * 0.04).sin();
+            if tick % 12 == 0 {
+                water.disturb(2, 3, f64::from(wind * 0.04 + rain * 0.02))?;
+            }
+            water.step_coupled(std::slice::from_mut(buoy), 1000.)?;
+        }
+        self.tick = ticks;
+        self.wetness = wetness;
+        self.wind = wind;
+        Ok(Coast {
+            sky: sky.sample().sky,
+            wind,
+            rain: sky.sample().rain,
+            wetness,
+            shore: water.surface(6.9, 3.),
+            buoy: *buoy,
+        })
     }
 }
 
@@ -138,7 +151,14 @@ fn replay(wetness: f32, mut sample: impl FnMut(u32, Wheels)) -> LabResult<Stop> 
         };
         heading += speed * steer.tan() / 2.7 * DT;
         roll += speed * DT / 0.32;
-        sample(tick, Wheels { steer, lift: displacement, roll });
+        sample(
+            tick,
+            Wheels {
+                steer,
+                lift: displacement,
+                roll,
+            },
+        );
         body.velocity.x = heading.sin() * speed;
         body.velocity.z = -heading.cos() * speed;
         step3(
@@ -164,7 +184,12 @@ pub(crate) fn sound(coast: &Coast, listener_x: f32, seed: u64) -> LabResult<Vec<
     mix(coast, listener_x, seed, true)
 }
 
-pub(crate) fn mix(coast: &Coast, listener_x: f32, seed: u64, hit: bool) -> LabResult<Vec<[f32; 2]>> {
+pub(crate) fn mix(
+    coast: &Coast,
+    listener_x: f32,
+    seed: u64,
+    hit: bool,
+) -> LabResult<Vec<[f32; 2]>> {
     let mut mixer = StereoMixer::new(2, 2);
     if !mixer.set_listener(Listener {
         position: [listener_x, 0., 0.],
@@ -187,7 +212,11 @@ pub(crate) fn mix(coast: &Coast, listener_x: f32, seed: u64, hit: bool) -> LabRe
         (0..7200)
             .map(|i| {
                 let t = i as f32 / 48000.;
-        [if hit {0.6 * (t * 650.).sin() * (-32. * t).exp()} else {0.}; 2]
+                [if hit {
+                    0.6 * (t * 650.).sin() * (-32. * t).exp()
+                } else {
+                    0.
+                }; 2]
             })
             .collect(),
     )

@@ -1,6 +1,16 @@
 include!("labs.rs");
 
 #[test]
+fn suspension_and_steering_are_sampled_at_display_ticks() -> LabResult<()> {
+    let track = wheel_track(0.)?;
+    assert!(track[55].lift > 0.07);
+    assert!(track[110].steer > 0.);
+    assert!(track[111].roll > track[110].roll);
+    assert_eq!(track, wheel_track(0.)?);
+    Ok(())
+}
+
+#[test]
 fn weather_restores_buoy_and_wet_shore() -> LabResult<()> {
     let storm = coast(72, 150)?;
     assert!(storm.wetness > 0.5 && storm.rain > 0.9);

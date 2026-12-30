@@ -18,6 +18,10 @@ struct Scene {
     emission_shadow: vec4<f32>,
     surface: vec4<f32>,
     fog: vec4f,
+    sky_enabled: vec4f,
+    ground_transmission: vec4f,
+    source_radius: vec4f,
+    radiance: vec4f,
 }
 @group(0) @binding(0) var<uniform> scene: Scene;
 @group(0) @binding(1) var albedo: texture_2d<f32>;
@@ -124,6 +128,18 @@ struct LightParts {
     emission: vec3f,
 }
 
+fn environment(origin: vec3f, ray: vec3f, roughness: f32) -> vec3f {
+    let delta = scene.source_radius.xyz - origin;
+    let radius = scene.source_radius.w;
+    let width = max(radius, 0.0001) + roughness * roughness * length(delta);
+    let perpendicular = length(delta - ray * max(dot(delta, ray), 0.0));
+    let weight = (1.0 - smoothstep(0.8, 1.0, perpendicular / width)) * pow(radius / width, 2.0);
+    let horizon = 0.04 + roughness;
+    let background = mix(scene.ground_transmission.rgb, scene.sky_enabled.rgb,
+                         smoothstep(-horizon, horizon, ray.y));
+    return background + scene.radiance.rgb * weight;
+}
+
 fn lighting(in: VertexOut) -> LightParts {
     let base = textureSample(albedo, surface_sampler, in.uv).rgb * scene.factor.rgb * in.color;
     let mr = textureSample(metal_rough, surface_sampler, in.uv).bg * scene.surface.xy;
@@ -159,6 +175,18 @@ fn lighting(in: VertexOut) -> LightParts {
     }
     let direct = brdf * scene.directional.rgb * nl * visibility(in.object_position);
     let ambient = scene.ambient.rgb * base * (1.0 - mr.x);
+    if scene.sky_enabled.w > 0.0 {
+        let glass = scene.ground_transmission.w;
+        let bounce = mix(scene.ground_transmission.rgb, scene.sky_enabled.rgb, n.y * 0.5 + 0.5);
+        let indirect = ambient + bounce * base * (1.0 - mr.x);
+        let surface_f0 = mix(f0, vec3f(0.04), glass);
+        let f = surface_f0 + (1.0 - surface_f0) * pow(1.0 - nv, 5.0);
+        let reflection = environment(in.object_position, reflect(-v, n), mr.y);
+        let through = environment(in.object_position, refract(-v, n, 1.0 / 1.5), mr.y);
+        let transmitted = through * mix(vec3f(1.0), base, 0.25) * glass;
+        return LightParts(indirect * (1.0 - glass), direct * (1.0 - glass),
+                          emission + f * reflection + (1.0 - f) * transmitted);
+    }
     return LightParts(ambient, direct, emission);
 }
 

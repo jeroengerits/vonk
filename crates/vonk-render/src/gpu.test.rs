@@ -1,5 +1,72 @@
 #[test]
 #[ignore = "requires a graphics adapter"]
+fn probe_lights_reflects_and_transmits_beyond_the_view_volume() {
+    use vonk_math::Matrix4;
+    use vonk_render::{GpuBatch, LightProbe, Lighting, LitVertex, PbrMaterial, PbrView};
+    let gpu = Gpu3::new(65, 65).unwrap();
+    let vertices = face(0.5, [1.; 3]).map(|vertex| LitVertex {
+        vertex,
+        normal: [0., 0., -1.],
+        uv: [0.; 2],
+    });
+    let mesh = gpu
+        .upload_mesh(&IndexedMesh::lit(vertices.to_vec(), vec![0, 1, 2]).unwrap())
+        .unwrap();
+    let view = PbrView {
+        transform: Matrix4::IDENTITY,
+        eye: [0., 0., -2.],
+        shadow: None,
+        light: Lighting {
+            ambient: [0.; 3],
+            directional: [0.; 3],
+            to_light: [0., 0., -1.],
+        },
+    };
+    let sample = |probe, metallic, roughness| {
+        let mut material = gpu
+            .upload_material(&PbrMaterial {
+                metallic,
+                roughness,
+                ..Default::default()
+            })
+            .unwrap();
+        material.probe = probe;
+        gpu.render_scene(
+            &[GpuBatch {
+                mesh: &mesh,
+                material: &material,
+                transforms: &[Matrix4::IDENTITY],
+            }],
+            view,
+        )
+        .map(|rgba| {
+            let center = 4 * (32 * 65 + 32);
+            rgba[center..center + 3].to_vec()
+        })
+    };
+    let mut probe = LightProbe {
+        sky: [0., 0.4, 0.],
+        ground: [0., 0.1, 0.],
+        ..Default::default()
+    };
+    assert_eq!(sample(None, 0., 0.1).unwrap(), [0; 3]);
+    assert!(sample(Some(probe), 0., 0.1).unwrap()[1] > 50);
+    probe.center = [0., 0., -4.];
+    probe.radius = 0.6;
+    probe.radiance = [0.8, 0., 0.];
+    let sharp = sample(Some(probe), 1., 0.1).unwrap();
+    let rough = sample(Some(probe), 1., 0.9).unwrap();
+    assert!(sharp[0] > 150 && rough[0] < 20);
+    probe.center[2] = 4.;
+    assert_eq!(sample(Some(probe), 0., 0.1).unwrap()[0], 0);
+    probe.transmission = 1.;
+    assert!(sample(Some(probe), 0., 0.1).unwrap()[0] > 150);
+    probe.transmission = f32::NAN;
+    assert!(sample(Some(probe), 0., 0.1).is_err());
+}
+
+#[test]
+#[ignore = "requires a graphics adapter"]
 fn world_particles_obey_scene_depth_camera_and_replay() {
     use vonk_math::Matrix4;
     use vonk_render::{GpuBatch, Lighting, PbrMaterial, PbrView, WorldEmitter};
@@ -298,6 +365,28 @@ fn hdr_retains_highlights_blooms_across_edges_and_occludes_only_ambient() {
     };
     let draw = |settings| gpu.render_hdr(&batches, view, settings).unwrap();
     let base = draw(plain);
+    let lens = |edge_aa, focus_depth| {
+        gpu.render_lens(
+            &batches,
+            view,
+            plain,
+            vonk_render::Fog::default(),
+            vonk_render::Lens {
+                edge_aa,
+                focus_depth,
+            },
+        )
+    };
+    assert_eq!(lens(false, None).unwrap(), base);
+    let aa = lens(true, None).unwrap();
+    let focused = lens(false, Some(0.5)).unwrap();
+    let edge = (32 * 64 + 24) * 4;
+    assert!(aa[edge] < base[edge] && aa[edge - 4] > base[edge - 4]);
+    assert_eq!(aa[0], base[0]);
+    assert_eq!(focused[edge], base[edge]);
+    assert!(focused[edge - 4] > base[edge - 4]);
+    assert!(lens(false, Some(0.55)).unwrap()[edge] < base[edge]);
+    assert!(lens(false, Some(f32::NAN)).is_err());
     let fog = vonk_render::Fog {
         color: [0., 0., 1.],
         density: 0.4,
@@ -437,6 +526,24 @@ fn shared_shadows_follow_instances_across_frames() {
     let moved = draw(&[place(-0.25, 0.25, 0.3), place(-0.25, -0.25, 0.3)]).unwrap();
     let empty = draw(&[]).unwrap();
     let models = [place(-0.5, 0.25, 0.3), place(-0.5, -0.25, 0.3)];
+    let mut coated = gpu.upload_material(&paint).unwrap();
+    assert!(!coated.clear_coat);
+    let render_tile = |material: &vonk_render::GpuMaterial| {
+        gpu.render_scene(
+            &[GpuBatch {
+                mesh: &tile,
+                material,
+                transforms: &models,
+            }],
+            view,
+        )
+        .unwrap()
+    };
+    let base = render_tile(&coated);
+    coated.clear_coat = true;
+    assert!(render_tile(&coated) != base);
+    coated.clear_coat = false;
+    assert!(render_tile(&coated) == base);
     let proxy = quad(0.12);
     let batches = [
         GpuBatch {

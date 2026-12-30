@@ -2,7 +2,16 @@
 
 [Implementation prompt](IMPROVE_PROMPT.md) · [Feature guide](docs/features.md) · [Existing evidence](docs/engine-evidence.md) · [Known limits](docs/engine-roadmap.md)
 
-**First milestone:** run `vonk-showcase` on desktop, change a material under moving light, reset the camera and reproduce the scene at a fixed tick. Then build one playable waterfront scene with weather, motion and sound.
+**Complete:** all 16 tasks in phases 0–3 have evidence below. Run
+`cargo run --locked --release -p vonk-showcase -- --scene drive` for the
+playable waterfront route. See the [controls](games/vonk-showcase/README.md#drive).
+
+The integration check at `df334fd` passed 20 showcase tests with native
+graphics checks enabled and 12 with defaults disabled. At seed 7, tick 150,
+the Apple M4 Max presented an 800×500 Drive frame. The inspected capture
+showed the vehicle, wet road, headlamp markings and spray. The tests cover
+material changes, reset, braking and reduced rendering. Physical keyboard
+input and listening quality remain unverified.
 
 ## What to reuse
 
@@ -12,9 +21,7 @@
 
 ## Execution
 
-Unmarked rows are **pending**. Start a row as soon as its prerequisites land. Phase numbers indicate priority. After **S**, **R, W, A, V, K and U** can proceed together. Limit concurrency to available resources.
-
-One integrator owns shared manifests, lockfile, exports, showcase registration, shared docs and changelog merges. One renderer owner sequences edits to `gpu.rs`, shared shaders and bindings. Other contributors work in separate modules and scene files. Hand off changes to shared files with the task ID. Merge each working slice independently.
+The tables retain each task's owner, prerequisites and verification evidence.
 
 ### Phase 0 — Establish the shared contract
 

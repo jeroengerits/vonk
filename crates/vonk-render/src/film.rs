@@ -62,11 +62,11 @@ struct Pipelines {
 }
 
 fn checked<T>(device: &wgpu::Device, build: impl FnOnce() -> T) -> Result<T, GpuError> {
-    device.push_error_scope(wgpu::ErrorFilter::Internal);
-    device.push_error_scope(wgpu::ErrorFilter::Validation);
+    let internal = device.push_error_scope(wgpu::ErrorFilter::Internal);
+    let validation = device.push_error_scope(wgpu::ErrorFilter::Validation);
     let value = build();
-    let validation = pollster::block_on(device.pop_error_scope());
-    let internal = pollster::block_on(device.pop_error_scope());
+    let validation = pollster::block_on(validation.pop());
+    let internal = pollster::block_on(internal.pop());
     match validation.or(internal) {
         Some(e) => Err(error(e)),
         None => Ok(value),
@@ -86,11 +86,11 @@ impl Pipelines {
                 source: wgpu::ShaderSource::Wgsl(source.into()),
             })
         })?;
-        let buffers = [wgpu::VertexBufferLayout {
+        let buffers = [Some(wgpu::VertexBufferLayout {
             array_stride: 16,
             step_mode: wgpu::VertexStepMode::Vertex,
             attributes: &wgpu::vertex_attr_array![0 => Float32x3, 1 => Unorm8x4],
-        }];
+        })];
         let pipeline = |layout,
                         vertex,
                         fragment: Option<&str>,
@@ -118,14 +118,14 @@ impl Pipelines {
                 }),
                 depth_stencil: geometry.then_some(wgpu::DepthStencilState {
                     format: DEPTH,
-                    depth_write_enabled: true,
-                    depth_compare: wgpu::CompareFunction::Less,
+                    depth_write_enabled: Some(true),
+                    depth_compare: Some(wgpu::CompareFunction::Less),
                     stencil: Default::default(),
                     bias: Default::default(),
                 }),
                 primitive: Default::default(),
                 multisample: Default::default(),
-                multiview: None,
+                multiview_mask: None,
                 cache: None,
             })
         };
@@ -221,9 +221,8 @@ fn upload(
     let mut dst = queue
         .write_buffer_with(target, 0, size)
         .ok_or_else(|| error("GPU upload failed"))?;
-    for (bytes, word) in dst.as_chunks_mut::<4>().0.iter_mut().zip(words) {
-        *bytes = word.to_le_bytes();
-    }
+    dst.slice(..)
+        .write_iter(words.iter().copied().flat_map(u32::to_le_bytes));
     Ok(())
 }
 
@@ -326,8 +325,8 @@ impl FilmRenderer {
         let pipeline_layout = |bindings: &[&wgpu::BindGroupLayout]| {
             device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                 label: None,
-                bind_group_layouts: bindings,
-                push_constant_ranges: &[],
+                bind_group_layouts: &bindings.iter().copied().map(Some).collect::<Vec<_>>(),
+                immediate_size: 0,
             })
         };
         let layouts = [
@@ -353,6 +352,7 @@ impl FilmRenderer {
                 format,
                 usage,
                 view_formats: &[],
+                texture_binding_view_dimension: None,
             })
         };
         let sampled = TextureUsages::TEXTURE_BINDING | TextureUsages::RENDER_ATTACHMENT;

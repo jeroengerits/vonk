@@ -91,9 +91,8 @@ Unknown, deleted or shared paths and empty diffs select all packages. Omit
   Both binary and library builds treat rustdoc warnings as errors.
 - **Dependencies:** cargo-deny checks RustSec advisories, yanks, wildcard
   requirements and sources. cargo-machete checks for unused dependencies.
-  The two unmaintained transitive dependency exceptions in `deny.toml`
-  expire on 2027-03-31. Review `metal` and `owned_ttf_parser` updates
-  before that date.
+  The `ttf-parser` maintenance exception in `deny.toml` expires on
+  2027-03-31. Review `owned_ttf_parser` updates before that date.
   The license gate reviews exact expressions for every external package in
   Cargo metadata, including development dependencies. Missing or unfamiliar
   expressions need review. The workspace itself has no declared license.

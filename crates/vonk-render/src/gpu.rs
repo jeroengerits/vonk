@@ -727,6 +727,7 @@ impl Gpu3 {
                 format,
                 usage,
                 view_formats: &[],
+                texture_binding_view_dimension: None,
             })
         };
         let color = target(
@@ -758,21 +759,21 @@ impl Gpu3 {
                 module: &shader,
                 entry_point: Some(vertex),
                 compilation_options: Default::default(),
-                buffers: &[wgpu::VertexBufferLayout {
+                buffers: &[Some(wgpu::VertexBufferLayout {
                     array_stride: 44,
                     step_mode: wgpu::VertexStepMode::Vertex,
                     attributes: &wgpu::vertex_attr_array![0=>Float32x3,1=>Float32x3,2=>Float32x3,3=>Float32x2],
-                },wgpu::VertexBufferLayout {
+                }),Some(wgpu::VertexBufferLayout {
                     array_stride:112,
                     step_mode:wgpu::VertexStepMode::Instance,
                     attributes:&wgpu::vertex_attr_array![4=>Float32x4,5=>Float32x4,6=>Float32x4,7=>Float32x4,8=>Float32x4,9=>Float32x4,10=>Float32x4],
-                }],
+                })],
             },
             primitive: wgpu::PrimitiveState::default(),
             depth_stencil: Some(wgpu::DepthStencilState {
                 format: depth.format(),
-                depth_write_enabled: true,
-                depth_compare: wgpu::CompareFunction::Less,
+                depth_write_enabled: Some(true),
+                depth_compare: Some(wgpu::CompareFunction::Less),
                 stencil: Default::default(),
                 bias: Default::default(),
             }),
@@ -783,7 +784,7 @@ impl Gpu3 {
                 compilation_options: Default::default(),
                 targets: &targets,
             }),
-            multiview: None,
+            multiview_mask: None,
             cache: None,
         })
         };
@@ -809,7 +810,7 @@ impl Gpu3 {
             primitive: Default::default(),
             depth_stencil: None,
             multisample: Default::default(),
-            multiview: None,
+            multiview_mask: None,
             cache: None,
         });
         let shadow = make_pipeline("light_vertex", None);
@@ -982,6 +983,7 @@ impl Gpu3 {
                     format,
                     usage: wgpu::TextureUsages::TEXTURE_BINDING,
                     view_formats: &[],
+                    texture_binding_view_dimension: None,
                 },
                 wgpu::util::TextureDataOrder::LayerMajor,
                 rgba,
@@ -1245,13 +1247,13 @@ impl Gpu3 {
                 primitive: Default::default(),
                 depth_stencil: depth.map(|_| wgpu::DepthStencilState {
                     format: self.depth.format(),
-                    depth_write_enabled: false,
-                    depth_compare: wgpu::CompareFunction::Less,
+                    depth_write_enabled: Some(false),
+                    depth_compare: Some(wgpu::CompareFunction::Less),
                     stencil: Default::default(),
                     bias: Default::default(),
                 }),
                 multisample: Default::default(),
-                multiview: None,
+                multiview_mask: None,
                 cache: None,
             })
         });
@@ -1637,6 +1639,7 @@ impl Gpu3 {
                                 usage: wgpu::TextureUsages::RENDER_ATTACHMENT
                                     | wgpu::TextureUsages::TEXTURE_BINDING,
                                 view_formats: &[],
+                                texture_binding_view_dimension: None,
                             })
                             .create_view(&Default::default())
                     })
@@ -1829,11 +1832,13 @@ impl Readback {
         slice.map_async(wgpu::MapMode::Read, move |result| {
             let _ = tx.send(result);
         });
-        device.poll(wgpu::PollType::Wait).map_err(error)?;
+        device
+            .poll(wgpu::PollType::wait_indefinitely())
+            .map_err(error)?;
         rx.recv().map_err(error)?.map_err(error)?;
         let width = color.width() as usize * 4;
         let mut pixels = Vec::with_capacity(width * color.height() as usize);
-        let mapped = slice.get_mapped_range();
+        let mapped = slice.get_mapped_range().map_err(error)?;
         let (image, stamps) = mapped.split_at(image_size as usize);
         if let (Some(result), [start, end]) = (timing, stamps.as_chunks::<8>().0) {
             let period = f64::from(queue.get_timestamp_period());

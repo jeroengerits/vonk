@@ -10,7 +10,7 @@ description = "Reusable WGSL sources for mesh, skinning, particle and fullscreen
 workspace = true
 
 [dev-dependencies]
-naga = { version = "26", features = ["wgsl-in"] }
+naga = { version = "31.0.1", features = ["wgsl-in"] }
 
 [[test]]
 name = "lib"

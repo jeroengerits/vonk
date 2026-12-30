@@ -4,7 +4,7 @@
 
 ### Added
 
-- Tests check empty footprints and the offset index reported on overflow.
+- Tests check empty footprints, overflow offsets and retries with overlapping, restricted and out-of-bounds cells.
 
 - Guidance on rechecking competing build requests.
 

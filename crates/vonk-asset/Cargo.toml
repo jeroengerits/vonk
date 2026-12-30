@@ -22,7 +22,7 @@ name = "package"
 path = "src/package.test.rs"
 
 [dependencies]
-miniz_oxide = "=0.8.9"
+miniz_oxide = "=0.9.1"
 vonk-checksum.workspace = true
 
 [dev-dependencies]

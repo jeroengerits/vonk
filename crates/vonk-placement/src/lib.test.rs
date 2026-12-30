@@ -1,6 +1,36 @@
 use vonk_placement::{Cell, PlacementError, PlacementIssue, QuarterTurn, preview};
 
 #[test]
+fn rejected_previews_do_not_affect_a_retry_on_the_same_board() {
+    let check = |offsets: &[Cell]| {
+        preview(
+            offsets,
+            (1, 0),
+            QuarterTurn::One,
+            |(x, _)| x >= 0,
+            |(x, _)| x == 0,
+            |(_, y)| y == 0,
+        )
+    };
+    assert_eq!(check(&[]), Err(PlacementError::Empty));
+    assert_eq!(
+        check(&[(0, i32::MIN)]),
+        Err(PlacementError::Overflow { index: 0 })
+    );
+    let mixed = check(&[(0, 0), (1, 1), (0, 2), (0, 2)]).unwrap();
+    assert_eq!(
+        mixed.issues,
+        [
+            PlacementIssue::Occupied((0, 1)),
+            PlacementIssue::Restricted((0, 1)),
+            PlacementIssue::OutOfBounds((-1, 0)),
+            PlacementIssue::Duplicate((-1, 0)),
+        ]
+    );
+    assert!(check(&[(0, 0)]).unwrap().issues.is_empty());
+}
+
+#[test]
 fn placement_diagnostics_locate_the_failed_offset() {
     assert_eq!(PlacementError::Empty.to_string(), "empty footprint");
     assert_eq!(

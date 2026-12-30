@@ -4,6 +4,12 @@
 
 ### Added
 
+- `FilmRenderer::with_triangle_access` exposes the packed vertices and indices
+  to the scene vertex shader for calculations across a complete triangle.
+
+- `gpu3d` exposes the renderer's embedded WGSL via `vonk_render::shader`,
+  including a fullscreen vertex stage for custom film passes.
+
 - `FilmRenderer` (`gpu3d`) draws packed indexed geometry with custom WGSL,
   optional shadows, a linear HDR environment, post-processing, atomic shader
   reload and optional GPU timings.

@@ -1,0 +1,32 @@
+[package]
+name = "vonk-showcase"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "Interactive Vonk lighting and camera showcase"
+publish = false
+
+[lints]
+workspace = true
+
+[features]
+default = ["desktop", "accelerated"]
+desktop = ["vonk-core/desktop"]
+accelerated = ["vonk-core/gpu3d", "vonk-core/debug-tools", "vonk-core/data"]
+cook = ["accelerated", "vonk-core/gltf"]
+
+[[example]]
+name = "cook_rig"
+required-features = ["cook"]
+
+[dependencies]
+vonk-core = { path = "../../crates/vonk-core", version = "0.1.0", default-features = false, features = ["render3d", "audio", "simulation", "streaming", "physics"] }
+
+[[test]]
+name = "labs"
+path = "src/labs.test.rs"
+
+[[test]]
+name = "main"
+path = "src/main.test.rs"

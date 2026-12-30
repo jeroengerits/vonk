@@ -11,10 +11,11 @@ workspace = true
 
 [features]
 render3d = ["dep:vonk-math"]
-gpu3d = ["render3d", "dep:wgpu", "dep:pollster", "dep:vonk-particle"]
+gpu3d = ["render3d", "dep:wgpu", "dep:pollster", "dep:vonk-particle", "dep:vonk-shader"]
 gltf = ["gpu3d", "dep:gltf", "dep:base64", "dep:image"]
 
 [dependencies]
+vonk-shader = { workspace = true, optional = true }
 vonk-particle = { workspace = true, optional = true }
 gltf = { version = "1.4", default-features = false, features = ["utils"], optional = true }
 base64 = { version = "0.22", optional = true }

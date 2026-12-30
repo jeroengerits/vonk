@@ -15,6 +15,8 @@ const MODULES: [(&str, &str); 5] = [
 
 fn source(quality: u8, dir: Option<&PathBuf>) -> std::io::Result<String> {
     let mut shader = format!("const PRESET: f32 = {quality}.0;\n");
+    shader.push_str(vonk_core::render::shader::FULLSCREEN);
+    shader.push('\n');
     for (name, embedded) in MODULES {
         if let Some(path) = dir {
             shader.push_str(&std::fs::read_to_string(path.join(name))?);
@@ -87,7 +89,7 @@ impl Film {
             return Err("COL_DOR_EXPOSURE must be 0.1..4".into());
         }
         let shader = source(quality, None)?;
-        let device = match FilmRenderer::new(WIDTH, HEIGHT, &shader) {
+        let device = match FilmRenderer::with_triangle_access(WIDTH, HEIGHT, &shader) {
             Ok(device) => device,
             Err(error) => {
                 if std::env::var_os("COL_DOR_REQUIRE_GPU").is_some() {

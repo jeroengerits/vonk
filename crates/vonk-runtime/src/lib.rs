@@ -214,24 +214,34 @@ pub fn run<A: Application>(
         let now = Instant::now();
         let delta = now.duration_since(last).as_nanos();
         last = now;
-        let frame = advance(app, window.poll(), u64::try_from(delta).unwrap_or(u64::MAX))?;
+        let events = window.poll();
+        let polled = profile.then(Instant::now);
+        let frame = advance(app, events, u64::try_from(delta).unwrap_or(u64::MAX))?;
         if frame.quit {
             break;
         }
+        let updated = profile.then(Instant::now);
         #[cfg(feature = "audio")]
         pump_audio(window.audio(), app, frame.clear_audio, &mut samples);
+        let mixed = profile.then(Instant::now);
         if view.update(app)
             || frame.refresh
             || now.duration_since(presented) >= Duration::from_secs(1)
         {
             let pre = profile.then(Instant::now);
             window.present(view.pixels())?;
-            if let Some(pre) = pre {
+            if let (Some(pre), Some(polled), Some(updated), Some(mixed)) =
+                (pre, polled, updated, mixed)
+            {
                 let end = Instant::now();
                 eprintln!(
-                    "loop {i} {delta} {} {}",
+                    "loop {i} {delta} {} {} {} {} {} {}",
                     end.duration_since(now).as_nanos(),
-                    end.duration_since(pre).as_nanos()
+                    end.duration_since(pre).as_nanos(),
+                    polled.duration_since(now).as_nanos(),
+                    updated.duration_since(polled).as_nanos(),
+                    mixed.duration_since(updated).as_nanos(),
+                    pre.duration_since(mixed).as_nanos()
                 );
             }
             presented = now;

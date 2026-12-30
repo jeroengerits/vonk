@@ -1,0 +1,130 @@
+include!("main.rs");
+
+#[cfg(feature = "accelerated")]
+#[test]
+#[ignore = "requires a graphics adapter"]
+fn material_controls_change_pixels_and_reset() -> Result<()> {
+    let launch = options(["--scene","material","--tick","23"])?.view;
+    let mut draw = accelerated(None)?;
+    let initial = draw(launch)?;
+    for action in [Action::Roughness, Action::Coat, Action::Shadows, Action::Light] {
+        let mut v = launch;
+        v.apply(action, launch);
+        assert!(draw(v)? != initial);
+        v.apply(Action::Reset, launch);
+        assert!(draw(v)? == initial);
+    }
+    Ok(())
+}
+
+#[test]
+fn free_turn_keeps_eye_and_quality_preserves_timeline() -> Result<()> {
+    let launch = options(["--tick", "59"])?.view;
+    let mut v = launch;
+    v.apply(Action::Travel(-1.), launch);
+    let eye = v.eye();
+    v.apply(Action::Orbit(30), launch);
+    assert!((v.eye() - eye).length() < 0.00001);
+    v.apply(Action::Camera, launch);
+    assert!(!v.free);
+    v.apply(Action::Light, launch);
+    let light = v.light();
+    v.apply(Action::Step, launch);
+    assert_eq!(light, v.light());
+    v.apply(Action::Quality, launch);
+    assert!(v.reduced);
+    assert_eq!(v.tick, 60);
+    let mut cpu = renderer(true, None);
+    let (a, preset) = cpu(v)?;
+    assert_eq!(preset, "LOW CPU");
+    v.apply(Action::Quality, launch);
+    let (b, preset) = cpu(v)?;
+    assert_eq!(preset, "CPU FALLBACK");
+    assert!(a == b);
+    Ok(())
+}
+
+#[cfg(feature = "accelerated")]
+#[test]
+fn cooked_panel_preserves_maps_scale_and_last_valid_reload() -> Result<()> {
+    let original = cook_prop(1.)?;
+    let scaled = cook_prop(0.75)?;
+    assert_ne!(original, scaled);
+    let panel = load_prop(Some(scaled.clone()))?;
+    assert!(panel.material.normal.is_some() && panel.material.base.texture.is_some());
+    assert!(panel.material.metallic_roughness.is_some());
+    assert_eq!(panel.cook()?, scaled);
+    assert_eq!(load_prop(Some(vec![0; 20]))?.cook()?, original);
+    Ok(())
+}
+
+#[cfg(feature = "desktop")]
+#[test]
+fn focus_and_pause_freeze_time_and_overlay_stays_in_header() -> Result<()> {
+    let mut v = options(["--tick", "17"])?.view;
+    let mut play = Playback {
+        focused: false,
+        playing: true,
+        remainder: 0,
+    };
+    let second = std::time::Duration::from_secs(1);
+    assert!(!play.advance(&mut v, second));
+    play.focused = true;
+    assert!(play.advance(&mut v, second));
+    play.playing = false;
+    assert!(!play.advance(&mut v, second));
+    assert_eq!(v.tick, 77);
+    let mut frame = (vec![99; (W * H * 3) as usize], "HIGH PBR");
+    overlay(&mut frame, v, false)?;
+    let (bar, scene) = frame.0.split_at(24 * W as usize * 3);
+    assert!(bar.contains(&240));
+    assert!(scene.iter().all(|&b| b == 99));
+    Ok(())
+}
+
+#[test]
+fn reset_restores_launch_frame_after_scene_camera_and_time_changes() -> Result<()> {
+    let launch = options([
+        "--scene", "ring", "--seed", "73", "--tick", "92", "--yaw", "30",
+    ])?
+    .view;
+    let mut canvas = Canvas3::new(W, H)?;
+    let mut view = launch;
+    let original = software(&mut canvas, view)?;
+    assert_eq!(original.len(), (W * H * 3) as usize);
+    assert!(
+        original
+            .as_chunks::<3>()
+            .0
+            .iter()
+            .any(|p| p != &original[..3])
+    );
+    for action in [Action::Orbit(15), Action::Step, Action::Switch] {
+        let before = software(&mut canvas, view)?;
+        view.apply(action, launch);
+        assert!(software(&mut canvas, view)? != before);
+    }
+    view.apply(Action::Reset, launch);
+    assert!(software(&mut canvas, view)? == original);
+    view.seed += 1;
+    assert!(software(&mut canvas, view)? != original);
+    Ok(())
+}
+
+#[test]
+fn display_encodes_linear_midtones() {
+    assert_eq!([0., 0.003, 0.18, 0.5, 1.].map(srgb), [0, 10, 118, 188, 255]);
+}
+
+#[test]
+fn rejects_unknown_or_incomplete_arguments() {
+    for args in [
+        ["--scene", "missing"],
+        ["--tick", "-1"],
+        ["--yaw", "NaN"],
+        ["--unknown", "1"],
+    ] {
+        assert!(options(args).is_err());
+    }
+    assert!(options(["--capture"]).is_err());
+}

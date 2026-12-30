@@ -5,6 +5,10 @@ description: Diagnose Vonk 3D software rendering, camera and projection setup, h
 
 # Isolate a missing fragment
 
+For [shared WGSL](../../../crates/vonk-shader/README.md), validate entry points
+with `bash scripts/verify.sh --package vonk-shader --test lib`. Check the
+matching pipeline in `vonk-render` and the Col d'Or film pass for `vs_full`.
+
 For [world particles](../../../crates/vonk-render/README.md#world-space-particles)
 run `cargo test --locked -p vonk-render --features gpu3d --test gpu world_particles -- --ignored`.
 Compare the edge mask before and after a camera shift. Equal depths keep

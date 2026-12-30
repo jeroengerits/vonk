@@ -1,6 +1,33 @@
 include!("main.rs");
 
 #[test]
+fn profile_tour_advances_three_courses_at_the_original_pace() {
+    let mut game = Game::new(None).unwrap();
+    game.profile_tour = true;
+    game.start();
+    let mut expected = Race::new(SEED);
+    for stage in 0..3 {
+        game.event(Event::Focus(false));
+        game.event(Event::Button(Button::Key(Key::R), true));
+        assert!(game.mode == Mode::Countdown);
+        for _ in 0..3 * HZ {
+            game.update(STEP).unwrap();
+        }
+        assert!(game.mode == Mode::Riding);
+        while expected.riders[0].finish == 0 {
+            expected.tick(START_INPUT);
+            game.update(STEP).unwrap();
+            assert!(expected.ticks < 600 * HZ);
+        }
+        assert_eq!(game.race, expected);
+        assert!(game.mode == Mode::Results);
+        game.update(0).unwrap();
+        assert_eq!(game.quitting(), stage == 2);
+        expected.next();
+    }
+}
+
+#[test]
 fn desktop_pose_interpolates_without_changing_race_ticks() {
     let mut game = Game::new(None).unwrap();
     game.mode = Mode::Riding;

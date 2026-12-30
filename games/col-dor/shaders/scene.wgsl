@@ -1,11 +1,14 @@
 @group(0) @binding(1) var ride_shadow: texture_depth_2d;
 @group(0) @binding(2) var ride_compare: sampler_comparison;
+@group(1) @binding(0) var<storage, read> vertices: array<vec4u>;
+@group(1) @binding(1) var<storage, read> indices: array<u32>;
 
 struct RideVertex {
     @builtin(position) clip: vec4f,
     @location(0) world: vec3f,
     @location(1) paint: vec3f,
     @location(2) @interpolate(flat) id: u32,
+    @location(3) @interpolate(flat) normal: vec3f,
 }
 
 @vertex
@@ -14,10 +17,17 @@ fn vs_shadow(@location(0) p: vec3f, @location(1) color: vec4f) -> @builtin(posit
 }
 
 @vertex
-fn vs_scene(@location(0) p: vec3f, @location(1) color: vec4f) -> RideVertex {
-    let id = u32(round(color.a * 255.0));
-    let world = ride_position(p, id);
-    return RideVertex(project(world), world, color.rgb, id);
+fn vs_scene(@builtin(vertex_index) corner: u32) -> RideVertex {
+    let first = corner - corner % 3u;
+    let a = vertices[indices[first]];
+    let b = vertices[indices[first + 1u]];
+    let c = vertices[indices[first + 2u]];
+    let p = ride_position(bitcast<vec3f>(a.xyz), a.w >> 24u);
+    let q = ride_position(bitcast<vec3f>(b.xyz), b.w >> 24u);
+    let r = ride_position(bitcast<vec3f>(c.xyz), c.w >> 24u);
+    let world = select(select(p, q, corner == first + 1u), r, corner == first + 2u);
+    let color = unpack4x8unorm(select(select(a.w, b.w, corner == first + 1u), c.w, corner == first + 2u));
+    return RideVertex(project(world), world, color.rgb, a.w >> 24u, cross(q - p, r - p));
 }
 
 fn ride_visibility(world: vec3f, face: vec3f, light: vec3f) -> f32 {
@@ -53,14 +63,25 @@ fn fs_scene(input: RideVertex) -> @location(0) vec4f {
     let delta = frame.eye.xyz - p;
     let dist = length(delta);
     let v = delta / max(dist, 0.0001);
-    let dx = dpdxFine(p);
-    let dy = dpdyFine(p);
-    let geometric = cross(dx, dy);
+    let a = frame.angles;
+    let pixel = 2.0 / (frame.info.y * 2.0056897);
+    let right = vec3f(a.y, 0, -a.x);
+    let up = vec3f(-a.x * a.z, a.w, -a.y * a.z);
+    let geometric = input.normal;
     let sign_view = select(-1.0, 1.0, dot(geometric, v) >= 0.0);
     let face = geometric * sign_view * inverseSqrt(max(dot(geometric, geometric), 1e-24));
-    let m = ride_material(p, input.paint, id, max(length(dx), length(dy)));
-    let displaced = cross(dx + face * dpdxFine(m.height), dy + face * dpdyFine(m.height));
-    let bumped = displaced * sign_view * inverseSqrt(max(dot(displaced, displaced), 1e-24));
+    let tangent = v / max(dot(face, v), 0.0001);
+    let dx = (right - tangent * dot(face, right)) * (pixel / input.clip.w);
+    let dy = (up - tangent * dot(face, up)) * (-pixel / input.clip.w);
+    let footprint = max(length(dx), length(dy));
+    let m = ride_material(p, input.paint, id, footprint);
+    var slope = vec2f(0);
+    if m.height != 0.0 {
+        slope = vec2f(ride_material(p + dx, input.paint, id, footprint).height,
+                      ride_material(p + dy, input.paint, id, footprint).height) - m.height;
+    }
+    let displaced = cross(dx + face * slope.x, dy + face * slope.y);
+    let bumped = displaced * inverseSqrt(max(dot(displaced, displaced), 1e-24));
     let n = select(face, bumped, dot(bumped, v) > 0.0);
     if id == 7u {
         return vec4f(atmosphere(m.base * 2.1, -v, dist), 0.0);

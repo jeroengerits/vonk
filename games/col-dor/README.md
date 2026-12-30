@@ -106,6 +106,25 @@ The desktop view interpolates rider positions and pedal angles between
 50 Hz simulation ticks at a target of 60 presentations per second.
 See the [runtime timing fields](../../crates/vonk-runtime/README.md).
 
+`--profile-tour` rides all three courses at the starting effort with the
+normal clock, countdown, audio and results. It ignores control and focus
+changes. Q or closing the window interrupts the run and returns an error.
+Use a release build, run presets in sequence and keep the window open:
+
+```sh
+for q in low medium high ultra; do
+  VONK_FRAME_STATS=1 COL_DOR_FRAME_STATS=1 COL_DOR_REQUIRE_GPU=1 \
+    COL_DOR_QUALITY="$q" target/release/col-dor --profile-tour \
+    2>"target/tour-$q.log" || break
+  LC_ALL=C awk -f games/col-dor/portfolio/tour-stats.awk "target/tour-$q.log"
+done
+```
+
+The scene shader fetches triangle corners from the existing geometry buffers.
+It computes one face normal per triangle and samples material height along
+the projected pixel axes. This avoids dependence on neighboring fragment
+invocations for shading small silhouettes. The shadow pass remains indexed.
+
 `COL_DOR_QUALITY` selects a compiled variant at startup:
 
 | Value | Rendering |
@@ -119,6 +138,8 @@ See the [runtime timing fields](../../crates/vonk-runtime/README.md).
 GPU initialization failures select software unless `COL_DOR_REQUIRE_GPU` is
 set. `COL_DOR_EXPOSURE` accepts 0.1–4 (default 0.78). To edit live, point
 `COL_DOR_SHADERS` at a directory containing all five [WGSL files](shaders).
+The game adds `vs_full` from `vonk_core::render::shader::FULLSCREEN` on
+every load. Remove any local `vs_full` definition from older shader copies.
 The game checks every 500 ms and keeps the last working pipelines on failure.
 
 The [game adapter](src/view/film.rs) uploads a generated linear HDR panorama

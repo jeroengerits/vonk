@@ -39,6 +39,7 @@ pub struct FilmRenderer {
     pipelines: Pipelines,
     shadow_group: wgpu::BindGroup,
     scene_group: wgpu::BindGroup,
+    triangles: Option<(wgpu::BindGroupLayout, Option<wgpu::BindGroup>)>,
     unshadowed_group: wgpu::BindGroup,
     post_group: wgpu::BindGroup,
     environment: wgpu::Texture,
@@ -76,6 +77,7 @@ impl Pipelines {
     fn compile(
         device: &wgpu::Device,
         layouts: &[wgpu::PipelineLayout; 3],
+        pull: bool,
         source: &str,
     ) -> Result<Self, GpuError> {
         let module = checked(device, || {
@@ -102,7 +104,11 @@ impl Pipelines {
                     module: &module,
                     entry_point: Some(vertex),
                     compilation_options: Default::default(),
-                    buffers: if geometry { &buffers } else { &[] },
+                    buffers: if geometry && !(pull && vertex == "vs_scene") {
+                        &buffers
+                    } else {
+                        &[]
+                    },
                 },
                 fragment: fragment.map(|name| wgpu::FragmentState {
                     module: &module,
@@ -204,7 +210,11 @@ fn upload(
             size.get()
                 .max(target.size().saturating_add(target.size() / 4))
                 .next_multiple_of(65536)
-                .min(device.limits().max_buffer_size),
+                .min(if target.usage().contains(BufferUsages::STORAGE) {
+                    u64::from(device.limits().max_storage_buffer_binding_size)
+                } else {
+                    device.limits().max_buffer_size
+                }),
             target.usage(),
         );
     }
@@ -247,7 +257,34 @@ impl FilmRenderer {
     /// Returns [`GpuError`] for unsupported dimensions, adapter or device failure,
     /// invalid WGSL or a pipeline incompatible with the binding and vertex layouts.
     pub fn new(width: u32, height: u32, source: &str) -> Result<Self, GpuError> {
+        Self::open(width, height, source, false)
+    }
+
+    /// Gives `vs_scene` access to all three corners for stable per-face normals.
+    ///
+    /// Group 1 contains read-only storage arrays of packed `vec4u` vertices
+    /// and `u32` indices at bindings 0 and 1. `vertex_index` addresses the
+    /// index array. The shadow pass keeps the indexed vertex layout.
+    ///
+    /// # Errors
+    /// Returns [`GpuError`] for the failures of [`Self::new`] or insufficient storage bindings.
+    pub fn with_triangle_access(width: u32, height: u32, source: &str) -> Result<Self, GpuError> {
+        Self::open(width, height, source, true)
+    }
+
+    fn open(width: u32, height: u32, source: &str, pull: bool) -> Result<Self, GpuError> {
         let (adapter, device, queue, stride) = open_target(width, height)?;
+        if pull && device.limits().max_storage_buffers_per_shader_stage < 2 {
+            return Err(error("triangle access requires two storage bindings"));
+        }
+        let triangles = pull.then(|| {
+            let storage = BindingType::Buffer {
+                ty: wgpu::BufferBindingType::Storage { read_only: true },
+                has_dynamic_offset: false,
+                min_binding_size: None,
+            };
+            (layout(&device, &[(0, storage), (1, storage)]), None)
+        });
         let uniform = (
             0,
             BindingType::Buffer {
@@ -286,14 +323,22 @@ impl FilmRenderer {
                 env,
             ],
         );
-        let layouts = [&shadow_layout, &scene_layout, &post_layout].map(|layout| {
+        let pipeline_layout = |bindings: &[&wgpu::BindGroupLayout]| {
             device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                 label: None,
-                bind_group_layouts: &[layout],
+                bind_group_layouts: bindings,
                 push_constant_ranges: &[],
             })
-        });
-        let pipelines = Pipelines::compile(&device, &layouts, source)?;
+        };
+        let layouts = [
+            pipeline_layout(&[&shadow_layout]),
+            match &triangles {
+                Some((geometry, _)) => pipeline_layout(&[&scene_layout, geometry]),
+                None => pipeline_layout(&[&scene_layout]),
+            },
+            pipeline_layout(&[&post_layout]),
+        ];
+        let pipelines = Pipelines::compile(&device, &layouts, pull, source)?;
         let texture = |width, height, format, usage| {
             device.create_texture(&wgpu::TextureDescriptor {
                 label: None,
@@ -377,9 +422,15 @@ impl FilmRenderer {
                 (6, BindingResource::TextureView(&sky)),
             ],
         );
+        let extra = if pull {
+            BufferUsages::STORAGE
+        } else {
+            BufferUsages::empty()
+        };
         Ok(Self {
-            vertices: buffer(&device, 16, BufferUsages::VERTEX),
-            indices: buffer(&device, 4, BufferUsages::INDEX),
+            triangles,
+            vertices: buffer(&device, 16, BufferUsages::VERTEX | extra),
+            indices: buffer(&device, 4, BufferUsages::INDEX | extra),
             readback: Readback::new(&device, stride, height, true),
             adapter,
             device,
@@ -421,7 +472,12 @@ impl FilmRenderer {
     /// # Errors
     /// Returns [`GpuError`] on shader or pipeline failure and keeps the previous pipelines.
     pub fn reload(&mut self, source: &str) -> Result<(), GpuError> {
-        self.pipelines = Pipelines::compile(&self.device, &self.layouts, source)?;
+        self.pipelines = Pipelines::compile(
+            &self.device,
+            &self.layouts,
+            self.triangles.is_some(),
+            source,
+        )?;
         Ok(())
     }
 
@@ -469,7 +525,14 @@ impl FilmRenderer {
         indices: &[u32],
         uniforms: &[[f32; 4]; 12],
     ) -> Result<Vec<u8>, GpuError> {
-        let limit = self.device.limits().max_buffer_size;
+        let limits = self.device.limits();
+        let limit = if self.triangles.is_some() {
+            u64::from(limits.max_storage_buffer_binding_size)
+        } else {
+            limits.max_buffer_size
+        };
+        let resize = self.vertices.size() < size_of_val(vertices) as u64
+            || self.indices.size() < size_of_val(indices) as u64;
         let count = u32::try_from(indices.len()).map_err(error)?;
         if size_of_val(vertices) as u64 > limit
             || size_of_val(indices) as u64 > limit
@@ -482,6 +545,9 @@ impl FilmRenderer {
         {
             return Err(error("invalid film geometry or uniforms"));
         }
+        if resize && let Some((_, binding)) = &mut self.triangles {
+            *binding = None;
+        }
         upload(
             &self.device,
             &self.queue,
@@ -489,6 +555,18 @@ impl FilmRenderer {
             vertices.as_flattened(),
         )?;
         upload(&self.device, &self.queue, &mut self.indices, indices)?;
+        let triangle_group = self.triangles.as_mut().map(|(layout, binding)| {
+            binding.get_or_insert_with(|| {
+                group(
+                    &self.device,
+                    layout,
+                    &[
+                        (0, self.vertices.as_entire_binding()),
+                        (1, self.indices.as_entire_binding()),
+                    ],
+                )
+            })
+        });
         upload(
             &self.device,
             &self.queue,
@@ -499,9 +577,15 @@ impl FilmRenderer {
         let shadows = uniforms[0][3] >= 1.;
         let draw = |mut pass: wgpu::RenderPass<'_>,
                     pipeline: &wgpu::RenderPipeline,
-                    group: &wgpu::BindGroup| {
+                    group: &wgpu::BindGroup,
+                    geometry: Option<&wgpu::BindGroup>| {
             pass.set_pipeline(pipeline);
             pass.set_bind_group(0, group, &[]);
+            if let Some(binding) = geometry {
+                pass.set_bind_group(1, binding, &[]);
+                pass.draw(0..count, 0..1);
+                return;
+            }
             pass.set_vertex_buffer(0, self.vertices.slice(..));
             pass.set_index_buffer(self.indices.slice(..), wgpu::IndexFormat::Uint32);
             pass.draw_indexed(0..count, 0, 0..1);
@@ -512,7 +596,7 @@ impl FilmRenderer {
                 timestamp_writes: self.readback.timestamps(true, false),
                 ..Default::default()
             });
-            draw(pass, &self.pipelines.shadow, &self.shadow_group);
+            draw(pass, &self.pipelines.shadow, &self.shadow_group, None);
         }
         let pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             color_attachments: &[color_attachment(&self.hdr)],
@@ -532,6 +616,7 @@ impl FilmRenderer {
             } else {
                 &self.unshadowed_group
             },
+            triangle_group.as_deref(),
         );
         {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {

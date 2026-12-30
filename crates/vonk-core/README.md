@@ -8,7 +8,8 @@ Enable `debug-tools` for `debug::Profile`. Add `gltf` to run the
 [CPU, GPU and memory trace example](../vonk-debug/README.md#capture-a-profile).
 
 With `gpu3d`, use `vonk_core::render::FilmRenderer` for custom WGSL over
-packed indexed meshes. See [Col d’Or’s pipeline](../../games/col-dor/README.md#race-rendering).
+packed indexed meshes. Use `FilmRenderer::with_triangle_access` when the
+vertex shader needs all three corners. See [Col d’Or’s pipeline](../../games/col-dor/README.md#race-rendering).
 
 ## Cooked scene
 

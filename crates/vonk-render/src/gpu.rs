@@ -7,6 +7,13 @@ use std::{
 use vonk_math::Matrix4;
 use wgpu::util::DeviceExt;
 
+fn wgsl(label: &'static str, source: &'static str) -> wgpu::ShaderModuleDescriptor<'static> {
+    wgpu::ShaderModuleDescriptor {
+        label: Some(label),
+        source: wgpu::ShaderSource::Wgsl(source.into()),
+    }
+}
+
 #[derive(Default)]
 struct Layers<'a> {
     coverage: &'a [&'a [[u8; 2]]],
@@ -476,7 +483,7 @@ impl Gpu3 {
             indices: upload(&source.indices, U::INDEX),
             count: source.count,
         };
-        let shader = device.create_shader_module(wgpu::include_wgsl!("skin.wgsl"));
+        let shader = device.create_shader_module(wgsl("skin.wgsl", vonk_shader::SKIN));
         let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
             label: Some("joint deformation"),
             layout: None,
@@ -554,6 +561,8 @@ impl Gpu3 {
 
 /// A renderer-local snapshot of material factors, sampler and texture views.
 pub struct GpuMaterial {
+    /// Enables a smooth dielectric top layer under direct PBR lighting. Disabled on upload.
+    pub clear_coat: bool,
     owner: Arc<()>,
     factor: [f32; 3],
     texture: wgpu::TextureView,
@@ -700,7 +709,7 @@ impl Gpu3 {
             wgpu::TextureFormat::Depth32Float,
             wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
         );
-        let shader = device.create_shader_module(wgpu::include_wgsl!("mesh.wgsl"));
+        let shader = device.create_shader_module(wgsl("mesh.wgsl", vonk_shader::MESH));
         let shadow_map = target(
             wgpu::TextureFormat::Depth32Float,
             wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
@@ -753,13 +762,13 @@ impl Gpu3 {
         let pipeline = make_pipeline("vertex", Some("fragment"));
         let physical = make_pipeline("vertex", Some("physical"));
         let hdr = make_pipeline("vertex", Some("hdr"));
-        let post = device.create_shader_module(wgpu::include_wgsl!("post.wgsl"));
+        let post = device.create_shader_module(wgsl("post.wgsl", vonk_shader::POST));
         let resolve = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("HDR resolve"),
             layout: None,
             vertex: wgpu::VertexState {
                 module: &post,
-                entry_point: Some("screen"),
+                entry_point: Some("vs_full"),
                 buffers: &[],
                 compilation_options: Default::default(),
             },
@@ -976,6 +985,7 @@ impl Gpu3 {
             None
         };
         Ok(GpuMaterial {
+            clear_coat: false,
             owner: self.owner.clone(),
             factor: material.factor,
             texture,
@@ -1182,7 +1192,8 @@ impl Gpu3 {
             (&self.particles, "particle")
         };
         let pipeline = cache.get_or_init(|| {
-            let shader = device.create_shader_module(wgpu::include_wgsl!("particles.wgsl"));
+            let shader =
+                device.create_shader_module(wgsl("particles.wgsl", vonk_shader::PARTICLES));
             device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                 label: Some(entry),
                 layout: None,
@@ -1452,6 +1463,7 @@ impl Gpu3 {
                 }
             }
             let instances = upload(&data, wgpu::BufferUsages::VERTEX);
+            matrix[76..80].copy_from_slice(&f32::from(material.clear_coat).to_le_bytes());
             for (start, values) in [
                 (64, &material.factor[..]),
                 (208, &material.emissive[..]),

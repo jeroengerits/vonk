@@ -8,7 +8,7 @@ def allowed:
     ecs: ["id"], hierarchy: ["ecs","math"], prefab: ["ecs","hierarchy"],
     recording: ["checksum","storage"], session: ["recording"],
     debug: ["checksum","render","session","text"],
-    render: ["math"], text: ["render"], tilemap: ["animation"],
+    render: ["math","shader"], text: ["render"], tilemap: ["animation"],
     pathfinding: ["board"], score: ["serialization","storage"], serialization: ["checksum"],
     app: ["time"], runtime: ["app","audio","render","window"], window: ["input","render"],
     sandbox: ["core"]
@@ -46,6 +46,6 @@ else empty end,
  elif (["animation","audio","particle","render","text","tilemap","ecs","hierarchy","prefab","scene","ui"] | index($name)) != null then
    if $dep.kind == "dev" and (["criterion","tempfile"] | index($dep.name)) != null then empty
    else "\($p.name) -> \($dep.name): external dependency outside the platform boundary" end
- elif $dep.kind != "dev" and (["math","geometry","spatial","collision","collection","string"] | index($name)) != null then
+  elif $dep.kind != "dev" and (["math","geometry","spatial","collision","collection","string","shader"] | index($name)) != null then
    "\($p.name) -> \($dep.name): external runtime dependency"
  else empty end)

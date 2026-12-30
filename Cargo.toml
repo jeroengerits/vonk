@@ -59,6 +59,7 @@ members = [
     "crates/vonk-animation",
     "crates/vonk-audio",
     "crates/vonk-particle",
+    "crates/vonk-shader",
     "crates/vonk-render",
     "crates/vonk-text",
     "crates/vonk-ui",
@@ -81,11 +82,13 @@ members = [
     "games/emberfall",
     "games/lantern",
     "games/neon-descent",
+    "games/plons",
     "games/relay",
     "games/ricochet",
     "games/second-hand",
     "games/starbounder",
     "games/tidewick",
+    "games/vonk-showcase",
 ]
 resolver = "3"
 
@@ -132,6 +135,7 @@ vonk-asset = { path = "crates/vonk-asset", version = "0.1.0" }
 vonk-audio = { path = "crates/vonk-audio", version = "0.1.0" }
 vonk-input = { path = "crates/vonk-input", version = "0.1.0" }
 vonk-random = { path = "crates/vonk-random", version = "0.1.0" }
+vonk-shader = { path = "crates/vonk-shader", version = "0.1.0" }
 vonk-render = { path = "crates/vonk-render", version = "0.1.0" }
 vonk-state = { path = "crates/vonk-state", version = "0.1.0" }
 vonk-text = { path = "crates/vonk-text", version = "0.1.0" }

@@ -3,12 +3,6 @@
 @group(0) @binding(2) var depth: texture_depth_2d;
 @group(0) @binding(3) var<uniform> settings: vec4f;
 
-@vertex
-fn screen(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
-    let xy = array(vec2f(-1,-1), vec2f(3,-1), vec2f(-1,3));
-    return vec4f(xy[i], 0, 1);
-}
-
 fn bounded(p: vec2i) -> vec2i {
     return clamp(p, vec2i(0), vec2i(textureDimensions(lit)) - 1);
 }

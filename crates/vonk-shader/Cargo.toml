@@ -1,0 +1,17 @@
+[package]
+name = "vonk-shader"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "Reusable WGSL sources for mesh, skinning, particle and fullscreen passes"
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+naga = { version = "26", features = ["wgsl-in"] }
+
+[[test]]
+name = "lib"
+path = "src/lib.test.rs"

@@ -1,5 +1,8 @@
 # vonk-render
 
+With `gpu3d`, `vonk_render::shader` exposes the [WGSL collection](../vonk-shader/README.md).
+Include `shader::FULLSCREEN` in a `FilmRenderer` source to supply `vs_full`.
+
 ## Cooked skins
 
 With `gltf`, call `import_skin(bytes)?.cook()?` during the asset build.
@@ -119,7 +122,7 @@ See [the town example and transition limits](../../docs/3d.md#hierarchical-objec
 ## Programmable HDR rendering
 
 With `gpu3d`, pass one WGSL source to `FilmRenderer::new(width, height, source)`.
-See the [complete test shader](tests/film.wgsl) and [packed triangle](src/film.test.rs).
+See the [test shader](tests/film.wgsl) and [packed triangle](src/film.test.rs).
 `reload` replaces all pipelines together on success. A rejected shader leaves
 the previous pipelines and uploaded environment usable.
 
@@ -127,6 +130,14 @@ the previous pipelines and uploaded environment usable.
 `[x.to_bits(), y.to_bits(), z.to_bits(), u32::from_le_bytes([r, g, b, material])]`.
 Locations 0 and 1 receive `vec3f` and normalized `vec4f`. All passes use group
 0 binding 0 for twelve uniform `vec4f`s.
+
+Use `FilmRenderer::with_triangle_access(width, height, source)` for flat
+normals or other per-face calculations. Only `vs_scene` changes its input:
+`@builtin(vertex_index)` addresses the corner in the index list. Group 1
+provides read-only storage arrays of `vec4u` vertices at binding 0 and
+`u32` indices at binding 1. See [the vertex stage](tests/triangle-access.wgsl).
+This reuses the shadow pass buffers and requires two storage bindings.
+The device's storage binding size limits each geometry buffer.
 
 | Entry points | Target | Additional bindings |
 |---|---|---|

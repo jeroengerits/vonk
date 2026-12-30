@@ -2,7 +2,15 @@
 
 ## Unreleased
 
+### Fixed
+
+- Triangle normals and material height gradients now use the triangle's
+  geometry, eliminating the observed pixel drift in repeated GPU captures.
+
 ### Added
+
+- `--profile-tour` rides all three courses automatically and records each
+  finish for timing analysis. It never writes scores.
 
 - Four GPU presets shade the peloton and courses with HDR lighting,
   moving shadows, wet roads, coastal water and atmospheric effects.
@@ -33,6 +41,11 @@
   vary their cheering poses along the course.
 
 ### Changed
+
+- The game supplies `vs_full` from the shared shader crate. Remove that
+  function from older custom `post.wgsl` files before live reload.
+  Update custom `vs_scene` functions to fetch triangles from group 1 as
+  shown in [scene.wgsl](shaders/scene.wgsl).
 
 - The desktop view interpolates riders at a target of 60 Hz while the race
   stays at 50 Hz. Draw nearby riders before the course and distant scenery

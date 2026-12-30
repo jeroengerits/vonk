@@ -38,7 +38,7 @@ check_scope() {
     fi
 }
 all=$(bash .github/ci/scope.sh)
-games=(abyss col-dor emberfall lantern neon-descent relay ricochet second-hand starbounder tidewick)
+games=(abyss col-dor emberfall lantern neon-descent plons relay ricochet second-hand starbounder tidewick vonk-showcase)
 for game in "${games[@]}"; do
     check_scope "[\"$game\"]" "games/$game/src/main.rs"
 done
@@ -53,6 +53,7 @@ check_scope "$(engine collection string)" crates/vonk-string/src/words.rs crates
 check_scope "$(engine app runtime time)" crates/vonk-time/src/fixed.rs
 check_scope "$(engine app runtime)" crates/vonk-app/src/lib.rs
 check_scope "$(engine debug ecs hierarchy prefab render runtime text window)" crates/vonk-render/src/lib.rs
+check_scope "$(engine debug ecs hierarchy prefab render runtime shader text window)" crates/vonk-shader/src/fullscreen.wgsl
 check_scope "$(engine animation debug ecs hierarchy prefab render runtime text tilemap window)" crates/vonk-animation/src/lib.rs
 check_scope "$(engine input runtime window)" crates/vonk-input/src/lib.rs
 check_scope "$(engine window runtime)" crates/vonk-window/src/lib.rs

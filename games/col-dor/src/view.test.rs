@@ -79,17 +79,10 @@ fn check_replay(quality: &str) {
     let sun = draw("1");
     let rain = draw("2");
     assert!(sun.iter().zip(&rain).filter(|(a, b)| a != b).count() > 500000);
-    let replay = draw("1");
-    if quality == "software" {
-        assert!(sun == replay);
-    } else {
-        let differences = sun.iter().zip(replay).map(|(a, b)| a.abs_diff(b));
-        let changed = differences.clone().filter(|&delta| delta != 0).count();
-        let peak = differences.max().unwrap();
-        assert!(
-            changed <= 64 && peak <= 5,
-            "{changed} changed channels, peak delta {peak}"
-        );
+    assert!(sun == draw("1"), "Provence replay changed");
+    if quality != "software" {
+        assert!(rain == draw("2"), "rain replay changed");
+        assert!(draw("3") == draw("3"), "Riviera replay changed");
     }
     let jersey = sun
         .as_chunks::<3>()

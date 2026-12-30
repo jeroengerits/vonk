@@ -26,6 +26,9 @@ edge deny vonk-event vonk-recording normal
 edge allow vonk-recording vonk-event dev
 edge deny vonk-session vonk-render normal
 edge deny vonk-render vonk-core normal
+edge allow vonk-render vonk-shader normal
+edge deny vonk-shader wgpu normal
+edge allow vonk-shader naga dev
 edge deny vonk-app vonk-window build
 edge allow vonk-session vonk-recording normal
 edge deny vonk-render sdl2 normal

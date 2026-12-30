@@ -74,7 +74,7 @@ score and hull indicators.
 ## Packages
 
 The [workspace](Cargo.toml) contains 56 engine and tool packages and
-[ten games](#games). Select a package name for its setup, examples and API.
+[eleven games and a showcase](#games). Select a package name for its setup, examples and API.
 Use hyphens in
 [Cargo.toml](Cargo.toml) (`vonk-collection`) and underscores
 in [Rust imports](#imports) (`vonk_collection::prelude::*`).
@@ -174,6 +174,7 @@ trips. Add `flow` to allocate capacity on the same roads.
 | [vonk-animation](crates/vonk-animation/README.md) | Frame selection, looping and scalar easing. |
 | [vonk-audio](crates/vonk-audio/README.md) | Mono synthesis, PCM16 WAV samples and streams, stereo buses and spatial emitters. |
 | [vonk-particle](crates/vonk-particle/README.md) | Tick-based motion, expiry and seeded screen- and world-space emitters. |
+| [vonk-shader](crates/vonk-shader/README.md) | Embedded WGSL for meshes, skinning, particles and fullscreen passes. |
 | [vonk-render](crates/vonk-render/README.md) | RGB24 canvas, sprites, layered scenes, software 3D, GPU materials and optional glTF import. |
 | [vonk-text](crates/vonk-text/README.md) | Bitmap and scalable font decoding, layout and drawing. |
 | [vonk-ui](crates/vonk-ui/README.md) | Menu navigation and [responsive widget trees](crates/vonk-ui/README.md#widget-trees) with focus, scrolling, text and sliders. |
@@ -198,10 +199,10 @@ trips. Add `flow` to allocate capacity on the same roads.
 
 ### Games
 
-All ten games can be [built from source](#build-from-source).
+All eleven games and the showcase can be [built from source](#build-from-source).
 The [games-6dd1301 release](https://github.com/jeroengerits/vonk/releases/tag/games-6dd1301)
 includes six of them. Build [Col d'Or](games/col-dor/README.md), [Neon Descent](#render-a-3d-scene),
-[Second Hand](games/second-hand/README.md) and
+[Plons!](games/plons/README.md), [Second Hand](games/second-hand/README.md) and
 [Tidewick](games/tidewick/README.md) from source.
 
 #### Downloads
@@ -237,10 +238,12 @@ and checksums.
 | [Lantern](games/lantern/README.md) | Grab the key and escape the guardian in as few turns as possible. | `cargo run --locked -p lantern` |
 | [Neon Descent](games/neon-descent/README.md) | Race through rotating gates in a 3D tunnel. | `cargo run --locked --release -p neon-descent` |
 | [Night Relay](games/relay/README.md) | Play the CPU or a local opponent, then replay the match. | `cargo run --locked -p relay` |
+| [Plons!](games/plons/README.md) | Ring three canal bells by bike, bathtub and glider. | `cargo run --locked -p plons` |
 | [Ricochet](games/ricochet/README.md) | Break 125 bricks across three stages. | `cargo run --locked -p ricochet` |
 | [Second Hand](games/second-hand/README.md) | Learn how watches tick and keep a repair shop open for five days. | `cargo run --locked -p second-hand` |
 | [Starbounder](games/starbounder/README.md) | Navigate three asteroid fields before running out of fuel. | `cargo run --locked -p starbounder` |
 | [Tidewick](games/tidewick/README.md) | Grow a riverside city to 240 residents with a balanced budget. | `cargo run --locked -p tidewick` |
+| [Vonk Showcase](games/vonk-showcase/README.md) | Explore lit sculptures and capture repeatable frames. | `cargo run --locked -p vonk-showcase` |
 
 ## Sprites, developer tools and entities
 
@@ -443,6 +446,7 @@ for common query traits. Import concrete shapes and indexes explicitly.
 | Sprites and scenes | `vonk_render` | `Canvas`, `Texture`, `Atlas`, `Camera`, `Scene` |
 | Tile layers | `vonk_tilemap` | `Tile`, `TileMap` |
 | Motion and effects | `vonk_animation`, `vonk_particle` | `Mode`, `Easing`, `tween`; `Particle`, `Emitter`, `Emission`, `Sample` |
+| [WGSL sources](crates/vonk-shader/README.md) | `vonk_shader` or `vonk_core::render::shader` (`gpu3d`) | `FULLSCREEN`, `MESH`, `PARTICLES`, `POST`, `SKIN` |
 | [GPU particles](crates/vonk-render/README.md#gpu-particle-emitters) | `vonk_render` | `Gpu3::render_particles`, `Emitter`, `Gpu3::render_world_particles`, `WorldEmitter` |
 | Bitmap text | `vonk_text` | `Font`, `FONT` |
 | Scalable text (`scalable`) | `vonk_text` | `OutlineFont`, `Label`, `ABEL` |

@@ -5,7 +5,8 @@
 ### Added
 
 - `render::FilmRenderer` exposes reusable packed geometry, HDR lighting,
-  shadow and post-processing passes with `gpu3d`.
+  shadow and post-processing passes with `gpu3d`. Its `with_triangle_access`
+  constructor supports per-face lighting without duplicating mesh data.
 
 - `TerrainStream::from_graph` streams connected terrain in camera-selected
   chunks with `procedural,streaming`. `Graph::generate_field` evaluates
@@ -200,7 +201,7 @@
 ### Changed
 
 - Desktop `runtime::run` compensates for sleep overshoot. `VONK_FRAME_STATS`
-  enables per-presentation diagnostics.
+  enables per-presentation diagnostics including polling, update, audio and draw time.
 
 - **Breaking for exhaustive `procedural::Node` matches:** handle `Join`.
   Version 1 recipes remain readable and keep their original format. Adding

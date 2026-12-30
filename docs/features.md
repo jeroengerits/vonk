@@ -37,6 +37,9 @@ feature includes `scene-file`, `scripting`, `timeline`, `procedural`, `gltf`,
 
 ## Rendering and animation
 
+With `gpu3d`, use `vonk_core::render::shader` for the [shared WGSL sources](../crates/vonk-shader/README.md).
+Standalone renderers can depend directly on `vonk-shader`.
+
 | Features | What to use |
 |---|---|
 | `gpu3d` | [Indexed GPU meshes and depth](3d.md#offscreen-gpu-rendering), [PBR texture maps, lighting and directional shadows](3d.md#metallic-roughness-and-shadows), [instanced scenes](3d.md#instanced-scenes) and [HDR post-processing](3d.md#hdr-lighting). |

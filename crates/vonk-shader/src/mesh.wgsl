@@ -147,7 +147,17 @@ fn lighting(in: VertexOut) -> LightParts {
     let gl = nv * sqrt(nl * nl * (1.0 - a2) + a2);
     let specular = fresnel * distribution * (0.5 / max(gv + gl, 1e-6));
     let diffuse = (1.0 - fresnel) * (1.0 - mr.x) * base / pi;
-    let direct = (diffuse + specular) * scene.directional.rgb * nl * visibility(in.object_position);
+    var brdf = diffuse + specular;
+    if scene.factor.w > 0.0 {
+        let coat_f = 0.04 + 0.96 * pow(1.0 - vh, 5.0);
+        let coat_a2 = 0.0025;
+        let coat_d = nh * nh * (coat_a2 - 1.0) + 1.0;
+        let coat_v = nl * sqrt(nv * nv * (1.0 - coat_a2) + coat_a2)
+                   + nv * sqrt(nl * nl * (1.0 - coat_a2) + coat_a2);
+        let coat = coat_f * coat_a2 * 0.5 / (pi * coat_d * coat_d * max(coat_v, 1e-6));
+        brdf = brdf * (1.0 - coat_f) + vec3f(coat);
+    }
+    let direct = brdf * scene.directional.rgb * nl * visibility(in.object_position);
     let ambient = scene.ambient.rgb * base * (1.0 - mr.x);
     return LightParts(ambient, direct, emission);
 }

@@ -28,7 +28,8 @@
 ### Changed
 
 - Desktop pacing uses successive deadlines to limit drift from late wakeups.
-  Set `VONK_FRAME_STATS` to log frame intervals, work and presentation time.
+  Set `VONK_FRAME_STATS` to log frame intervals, work, presentation, polling,
+  update, audio and drawing times.
 
 - View updates now start from a blank frame, and presentation prepares the scene and buffer before timing.
 - **Breaking for minimal builds:** With defaults disabled, enable `audio` for `Controls::mixer`, `Application::mixer` and desktop playback. The frame loop and lifecycle controls work without a mixer.

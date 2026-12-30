@@ -31,6 +31,8 @@ pub use gpu::{
 };
 #[cfg(feature = "gpu3d")]
 pub use vonk_particle::{Emitter, WorldEmitter};
+#[cfg(feature = "gpu3d")]
+pub use vonk_shader as shader;
 #[cfg(feature = "gltf")]
 mod model;
 #[cfg(feature = "gltf")]

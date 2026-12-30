@@ -39,6 +39,7 @@ enum Mode {
 }
 
 struct Game {
+    profile_tour: bool,
     race: Race,
     previous: Option<Race>,
     mode: Mode,
@@ -64,6 +65,7 @@ impl Game {
             .transpose()?
             .flatten();
         Ok(Self {
+            profile_tour: false,
             race: Race::new(SEED),
             previous: None,
             mode: Mode::Title,
@@ -227,6 +229,9 @@ impl Application for Game {
         }
     }
     fn event(&mut self, e: Event) {
+        if self.profile_tour && !matches!(e, Event::Button(Button::Key(Key::Q), true)) {
+            return;
+        }
         match e {
             Event::Focus(false) => {
                 self.clear();
@@ -277,6 +282,18 @@ impl Application for Game {
         }
     }
     fn update(&mut self, ns: u64) -> Result<()> {
+        if self.profile_tour && self.mode == Mode::Results {
+            eprintln!(
+                "finish {} {}",
+                self.race.stage + 1,
+                self.race.riders[0].finish
+            );
+            if self.race.stage == 2 {
+                self.controls.lifecycle.request_quit();
+            } else {
+                self.advance_stage();
+            }
+        }
         if matches!(self.mode, Mode::Countdown | Mode::Riding) {
             for _ in 0..self.clock.advance(ns.min(STEP * 10))? {
                 self.previous = (self.mode == Mode::Riding).then(|| self.race.clone());
@@ -344,7 +361,10 @@ pub(crate) fn main() -> Result<()> {
             return screen.export(&out);
         }
     }
-    if smoke {
+    if mode.as_deref() == Some("--profile-tour") {
+        game.profile_tour = true;
+        game.start();
+    } else if smoke {
         game.event(Event::Button(Button::Key(Key::Enter), true));
         for _ in 0..4 * HZ {
             game.update(STEP)?;
@@ -358,7 +378,7 @@ pub(crate) fn main() -> Result<()> {
             game.race.riders[0].speed * 3.6
         );
     } else if mode.is_some() && !profile {
-        return Err("usage: col-dor [--smoke | --preview FILE.ppm [STAGE [METRES [FRAMES]]] | --profile [STAGE [METRES]]]".into());
+        return Err("usage: col-dor [--smoke | --preview FILE.ppm [STAGE [METRES [FRAMES]]] | --profile [STAGE [METRES]] | --profile-tour]".into());
     }
     screen.draw(&game)?;
     #[cfg(feature = "desktop")]
@@ -373,6 +393,9 @@ pub(crate) fn main() -> Result<()> {
             smoke.then_some(3)
         },
     )?;
+    if game.profile_tour && (game.race.stage != 2 || game.mode != Mode::Results) {
+        return Err("tour interrupted before the final result".into());
+    }
     #[cfg(not(feature = "desktop"))]
     if !smoke {
         return Err("enable desktop or use --smoke".into());

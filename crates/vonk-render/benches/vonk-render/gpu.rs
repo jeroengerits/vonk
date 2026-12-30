@@ -5,7 +5,21 @@ use vonk_render::{Gpu3, GpuVertex, IndexedMesh, Lighting, LitVertex, Material};
 fn film_benches(c: &mut Criterion) {
     use std::hint::black_box;
     use vonk_render::FilmRenderer;
-    let shader = include_str!("../../tests/film.wgsl");
+    let source = [
+        vonk_render::shader::FULLSCREEN,
+        include_str!("../../tests/film.wgsl"),
+    ]
+    .join("\n");
+    let shader = source.as_str();
+    let triangles = shader.replace("fn vs_scene(", "fn indexed_scene(")
+        + include_str!("../../tests/triangle-access.wgsl");
+    c.bench_function("FilmRenderer/with_triangle_access", |b| {
+        b.iter_batched(
+            || (),
+            |()| FilmRenderer::with_triangle_access(320, 240, black_box(&triangles)).unwrap(),
+            BatchSize::PerIteration,
+        )
+    });
     let mut film = FilmRenderer::new(320, 240, shader).unwrap();
     let sky = vec![[1.; 4]; 128 * 64];
     let vertices = [[-1_f32, -1.], [1., -1.], [0., 1.]]

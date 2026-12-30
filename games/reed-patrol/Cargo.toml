@@ -1,0 +1,30 @@
+[package]
+name = "reed-patrol"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "A real-time squad expedition through a flooded radio network"
+publish = false
+
+[lints]
+workspace = true
+
+[features]
+default = ["desktop"]
+desktop = ["vonk-core/desktop"]
+
+[dependencies]
+vonk-core = { path = "../../crates/vonk-core", version = "0.1.0", default-features = false, features = ["presentation", "platform", "audio"] }
+
+[[test]]
+name = "main"
+path = "src/main.test.rs"
+
+[[test]]
+name = "game"
+path = "src/game.test.rs"
+
+[[test]]
+name = "view"
+path = "src/view.test.rs"

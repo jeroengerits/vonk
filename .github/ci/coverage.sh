@@ -7,7 +7,7 @@ CARGO_LLVM_COV_TARGET_DIR=$(mktemp -d "$PWD/target/coverage-build.XXXXXX")
 trap 'rm -rf "$CARGO_LLVM_COV_TARGET_DIR"' EXIT
 cargo llvm-cov --locked --workspace --lib --bins --tests --all-features --no-report -- --include-ignored
 export SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
-for game in abyss col-dor emberfall emberfall2 plons ricochet starbounder tidewick; do
+for game in abyss col-dor emberfall emberfall2 plons reed-patrol ricochet starbounder tidewick; do
     cargo llvm-cov run --locked --no-report --all-features -p "$game" -- --smoke
 done
 cargo llvm-cov run --locked --no-report --all-features -p col-dor -- --preview "$CARGO_LLVM_COV_TARGET_DIR/storm.ppm" 2 1050

@@ -1200,6 +1200,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "reed-patrol"
+version = "0.1.0"
+dependencies = [
+ "vonk-core",
+]
+
+[[package]]
 name = "regex"
 version = "1.13.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"

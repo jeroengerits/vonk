@@ -84,6 +84,7 @@ members = [
     "games/lantern",
     "games/neon-descent",
     "games/plons",
+    "games/reed-patrol",
     "games/relay",
     "games/ricochet",
     "games/second-hand",

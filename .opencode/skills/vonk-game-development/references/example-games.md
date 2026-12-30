@@ -1,5 +1,7 @@
 # Select a working example
 
+- **Mouse orders and squad movement:** [Reed Patrol](../../../../games/reed-patrol/README.md) uses ordered pointer events, tile routes and a formation trail. See the `game` and `main` targets.
+
 Run `cargo run --locked -p NAME` and `cargo test --locked -p NAME --test TARGET` from the root. Follow each linked source to the sibling test. Desktop is default except for Lantern. Reuse lifecycle and API patterns; design new rules, values, names and graphics.
 
 - **Board, encoding, idle ticks, replay:** [Emberfall](../../../../games/emberfall/README.md) (`desktop`, `debug-tools`, `sprites`). [Host](../../../../games/emberfall/src/host.rs) → [Rules::encode and tick](../../../../games/emberfall/src/session.rs) → `Game::tick` resolves falling pieces and rows → `View::update`. Check `session` / [continue_and_replay_preserve_every_tick](../../../../games/emberfall/src/session.test.rs), including rejected replacements. Targets `lib`, `host`, `session`, `view`, `main`.

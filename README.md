@@ -74,7 +74,7 @@ score and hull indicators.
 ## Packages
 
 The [workspace](Cargo.toml) contains 56 engine and tool packages and
-[eleven games and a showcase](#games). Select a package name for its setup, examples and API.
+[games and a showcase](#games). Select a package name for its setup, examples and API.
 Use hyphens in
 [Cargo.toml](Cargo.toml) (`vonk-collection`) and underscores
 in [Rust imports](#imports) (`vonk_collection::prelude::*`).
@@ -199,10 +199,10 @@ trips. Add `flow` to allocate capacity on the same roads.
 
 ### Games
 
-All eleven games and the showcase can be [built from source](#build-from-source).
+All games and the showcase can be [built from source](#build-from-source).
 The [games-6dd1301 release](https://github.com/jeroengerits/vonk/releases/tag/games-6dd1301)
 includes six of them. Build [Col d'Or](games/col-dor/README.md), [Neon Descent](#render-a-3d-scene),
-[Plons!](games/plons/README.md), [Second Hand](games/second-hand/README.md) and
+[Plons!](games/plons/README.md), [Reed Patrol](games/reed-patrol/README.md), [Second Hand](games/second-hand/README.md) and
 [Tidewick](games/tidewick/README.md) from source.
 
 #### Downloads
@@ -238,8 +238,9 @@ and checksums.
 | [Emberfall 2](games/emberfall2/README.md) | Restore three mountain forges with frost and vent powers in a 3D kiln. | `cargo run --locked --release -p emberfall2` |
 | [Lantern](games/lantern/README.md) | Grab the key and escape the guardian in as few turns as possible. | `cargo run --locked -p lantern` |
 | [Neon Descent](games/neon-descent/README.md) | Race through rotating gates in a 3D tunnel. | `cargo run --locked --release -p neon-descent` |
-| [Night Relay](games/relay/README.md) | Play the CPU or a local opponent, then replay the match. | `cargo run --locked -p relay` |
 | [Plons!](games/plons/README.md) | Ring three canal bells by bike, bathtub and glider. | `cargo run --locked -p plons` |
+| [Reed Patrol](games/reed-patrol/README.md) | Lead three rangers across flooded islands, disable relays and extract. | `cargo run --locked -p reed-patrol` |
+| [Night Relay](games/relay/README.md) | Play the CPU or a local opponent, then replay the match. | `cargo run --locked -p relay` |
 | [Ricochet](games/ricochet/README.md) | Break 125 bricks across three stages. | `cargo run --locked -p ricochet` |
 | [Second Hand](games/second-hand/README.md) | Learn how watches tick and keep a repair shop open for five days. | `cargo run --locked -p second-hand` |
 | [Starbounder](games/starbounder/README.md) | Navigate three asteroid fields before running out of fuel. | `cargo run --locked -p starbounder` |

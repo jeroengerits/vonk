@@ -24,6 +24,10 @@ required-features = ["cook"]
 vonk-core = { path = "../../crates/vonk-core", version = "0.1.0", default-features = false, features = ["render3d", "audio", "simulation", "streaming", "physics"] }
 
 [[test]]
+name = "stage"
+path = "src/stage.test.rs"
+
+[[test]]
 name = "labs"
 path = "src/labs.test.rs"
 

@@ -4,6 +4,8 @@
 
 ### Added
 
+- Tests check account identifiers and reasons in rejected postings.
+
 - Tests and benchmarks share a six-entry journal. Each posting starts
   from the preceding balances, and tests distinguish an exact transfer
   from an overdraft of one minor unit.

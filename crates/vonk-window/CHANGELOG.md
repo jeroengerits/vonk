@@ -4,6 +4,8 @@
 
 ### Added
 
+- The desktop input regression checks wheel direction using a single native scroll step across SDL platforms.
+
 - Desktop polling emits `Button::Axis` transitions with separate press
   and release thresholds and releases held directions on disconnect.
 

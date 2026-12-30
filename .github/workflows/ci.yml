@@ -67,6 +67,9 @@ jobs:
         env:
           HOMEBREW_NO_AUTO_UPDATE: '1'
         run: brew install sdl2 pkgconf
+      - name: Install software Vulkan adapter
+        if: runner.os == 'Linux'
+        run: sudo apt-get install -y mesa-vulkan-drivers
       - run: rustup toolchain install stable --profile minimal --no-self-update
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
@@ -111,6 +114,8 @@ jobs:
         with:
           save-if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
           key: compatibility
+      - name: Install software Vulkan adapter
+        run: sudo apt-get install -y mesa-vulkan-drivers
       - name: Test default features on minimum Rust
         run: RUSTUP_TOOLCHAIN="$MSRV" bash .github/ci/rust.sh default
       - name: Test without default features on stable
@@ -154,6 +159,8 @@ jobs:
         with:
           tool: cargo-llvm-cov
           fallback: none
+      - name: Install software Vulkan adapter
+        run: sudo apt-get install -y mesa-vulkan-drivers
       - name: Require 95% line coverage
         run: bash .github/ci/coverage.sh
         env:

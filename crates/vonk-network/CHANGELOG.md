@@ -4,6 +4,8 @@
 
 ### Added
 
+- Tests distinguish missing handles from invalid geometry in edit diagnostics.
+
 - Tests and benchmarks split a reversed segment at a crossing with a
   coincident isolated junction. Tests check endpoint order, parallel
   segments, distant handles and rejected edits.

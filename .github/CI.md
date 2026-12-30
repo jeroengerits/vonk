@@ -83,9 +83,17 @@ Unknown, deleted or shared paths and empty diffs select all packages. Omit
   Aim for 100%. The seven-day artifact contains `summary.txt` with missing
   lines and `lcov.info`. Local reports live in `target/coverage/`. Each run
   uses a fresh build directory to avoid obsolete binaries. The filter excludes
-  the sibling `*.test.rs` test harnesses.
+  the sibling `*.test.rs` test harnesses. Coverage runs adapter tests with
+  `--include-ignored` and exercises game startup with SDL dummy drivers.
+  Linux jobs install Mesa Vulkan for headless rendering. Keep ignored tests
+  suitable for CI and leave benchmarks outside the test targets.
+- **Documentation:** library builds deny missing public documentation.
+  Both binary and library builds treat rustdoc warnings as errors.
 - **Dependencies:** cargo-deny checks RustSec advisories, yanks, wildcard
   requirements and sources. cargo-machete checks for unused dependencies.
+  The two unmaintained transitive dependency exceptions in `deny.toml`
+  expire on 2027-03-31. Review `metal` and `owned_ttf_parser` updates
+  before that date.
   The license gate reviews exact expressions for every external package in
   Cargo metadata, including development dependencies. Missing or unfamiliar
   expressions need review. The workspace itself has no declared license.

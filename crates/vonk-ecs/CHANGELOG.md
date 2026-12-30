@@ -4,6 +4,8 @@
 
 ### Added
 
+- Regression tests distinguish plugin, task queue and world access errors.
+
 - ECS tests and benchmarks share a sparse world with a recycled entity and
   two free slots. Tests check component visit order, allocator restoration
   and continued command delivery after stale writes. Query and join

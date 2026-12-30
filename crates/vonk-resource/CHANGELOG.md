@@ -4,6 +4,8 @@
 
 ### Added
 
+- Tests cover default storage and resource identifiers in stock errors.
+
 - Tests and benchmarks share a two-bin inventory and conversion cases
   for five, ten and twelve bars at a capacity of ten. Tests check both
   balances after a late failure and distinguish overflow from excess stock.

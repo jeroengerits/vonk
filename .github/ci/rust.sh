@@ -38,26 +38,29 @@ examples=$(jq -r --argjson selected "$selected" '
     .targets[] | select(.kind | index("example")) |
     [$pkg,.name,((."required-features" // []) | join(","))] | @tsv' <<<"$metadata" | tr -d '\r')
 if [[ -n $examples ]]; then
+    mkdir -p target
+    output=$(mktemp -d "target/examples-$mode.XXXXXX")
+    trap 'rm -rf "$output"' EXIT
     while IFS=$'\t' read -r package example required; do
         run=(cargo run --locked -p "$package" --example "$example" ${features[@]+"${features[@]}"})
         if [[ -n $required && $mode != all ]]; then
             run+=(--features "$required")
         fi
         if [[ $package == vonk-render && $example == particles ]]; then
-            "${run[@]}" -- target/particles.ppm world=true tick=90 seed=17
+            "${run[@]}" -- "$output/particles.ppm" world=true tick=90 seed=17
         elif [[ $package == vonk-core && $example == scene_file ]]; then
             "${run[@]}" -- crates/vonk-core/examples/village.json
         elif [[ $package == vonk-core && $example == editor ]]; then
-            "${run[@]}" -- crates/vonk-core/examples/editor/ui.json target/editor.ppm --ui
+            "${run[@]}" -- crates/vonk-core/examples/editor/ui.json "$output/editor.ppm" --ui
         elif [[ $package == vonk-core && $example == profile ]]; then
-            "${run[@]}" -- target/profile.json
+            "${run[@]}" -- "$output/profile.json"
         elif [[ $package == vonk-core && $example == cooked_scene ]]; then
-            "${run[@]}" --features gltf -- cook target/gallery.vpkz target/source.rgba
-            "${run[@]}" -- load target/gallery.vpkz target/cooked.rgba
-            cmp target/source.rgba target/cooked.rgba
+            "${run[@]}" --features gltf -- cook "$output/gallery.vpkz" "$output/source.rgba"
+            "${run[@]}" -- load "$output/gallery.vpkz" "$output/cooked.rgba"
+            cmp "$output/source.rgba" "$output/cooked.rgba"
         elif [[ $package == vonk-core && $example == packaged_scene ]]; then
-            "${run[@]}" --features gltf -- build target/stage.vpak
-            "${run[@]}" -- render target/stage.vpak target/stage.ppm
+            "${run[@]}" --features gltf -- build "$output/stage.vpak"
+            "${run[@]}" -- render "$output/stage.vpak" "$output/stage.ppm"
         elif [[ $package == vonk-recording && $example == save_load ]]; then
             "${run[@]}" -- memory
             if [[ $mode == all ]]; then "${run[@]}" -- sqlite; fi
